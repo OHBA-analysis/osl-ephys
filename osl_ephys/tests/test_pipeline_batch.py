@@ -87,3 +87,43 @@ def test_run_batch_with_only_group_steps(tmp_path):
         assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
     assert not list((tmp_path / "logs").glob("*.log*"))
     assert summary.read_text() == "id,status,seconds,message\nsub-01_run-01,ok,1.0,\n"
+
+
+@pytest.mark.parametrize(
+    "config, sessions, expected",
+    [
+        (CONFIG, [{"id": "a", "raw_file": "x.fif"}], []),
+        (
+            "parcellation:\n  - parcellate: {parcellation_file: x.nii.gz}",
+            [{"id": "a", "smri_file": "t1.nii.gz"}],
+            ["mask", "parcellation"],
+        ),
+        (
+            "coreg:\n  - coregister: {}",
+            [{"id": "a", "smri_file": "t1.nii.gz"}, {"id": "b"}],
+            ["surface/mni152"],
+        ),
+    ],
+    ids=["preproc", "parcellation", "coreg without an MRI"],
+)
+def test_the_data_a_config_needs_is_fetched_up_front(config, sessions, expected, monkeypatch):
+    from osl_ephys.files import _fetch
+    from osl_ephys.pipeline import batch, config as cfg
+
+    fetched = []
+    monkeypatch.setattr(_fetch, "fetch_directory", fetched.append)
+    batch._fetch_data(cfg.load_config(config), sessions)
+    assert fetched == expected
+
+
+def test_a_failed_download_stops_the_run_before_the_sessions(sessions, tmp_path, monkeypatch):
+    from osl_ephys.files import _fetch
+
+    def offline(subdirectory):
+        raise _fetch.DownloadError("no network")
+
+    monkeypatch.setattr(_fetch, "fetch_directory", offline)
+    config = "source_recon:\n  - forward_model: {model: Single Layer}"
+    with pytest.raises(_fetch.DownloadError):
+        run_batch(config, sessions[:1], tmp_path, qc_dir=False)
+    assert not (tmp_path / "logs").exists()

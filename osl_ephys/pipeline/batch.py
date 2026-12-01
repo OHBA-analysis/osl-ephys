@@ -87,6 +87,7 @@ def run_batch(
     logger.info(
         f"Running {len(sessions)} sessions with {n_workers} workers; logs in {log_dir}"
     )
+    _fetch_data(config, sessions)
 
     if random_seed == "auto":
         from osl_ephys.utils.misc import set_random_seed
@@ -176,6 +177,43 @@ def _split_by_scope(config, extra_funcs):
 def _has_steps(config):
     """Whether a config has any step in any section."""
     return any(cfg.steps(config, s) for s in cfg.SECTION_ORDER)
+
+
+# The osl-files data each section reads: the masks of the source grid, and the
+# atlases and masks of the parcellation and of the GLM adjacency and plots
+_SECTION_DATA = {
+    "source_recon": ("mask",),
+    "parcellation": ("mask", "parcellation"),
+    "group": ("mask", "parcellation"),
+}
+
+
+def _fetch_data(config, sessions):
+    """Download the osl-files data the config needs, before any session runs.
+
+    The files are otherwise downloaded on first use inside the workers: each
+    worker fetches the same files, and without a network connection every
+    session fails after the steps before the download have run. Fetching here
+    stops the run straight away with the download error instead. With the
+    files cached this only checks them.
+    """
+    from osl_ephys.files import _fetch
+
+    subdirectories = {
+        subdirectory
+        for section, needed in _SECTION_DATA.items()
+        if cfg.steps(config, section)
+        for subdirectory in needed
+    }
+    # Sessions without a structural MRI use the MNI152 surfaces
+    if any(
+        cfg.steps(config, section)
+        for section in ("coreg", "source_recon", "parcellation")
+    ) and any(not session.get("smri_file") for session in sessions):
+        subdirectories.add("surface/mni152")
+    for subdirectory in sorted(subdirectories):
+        logger.info(f"Checking the osl-files data in '{subdirectory}'")
+        _fetch.fetch_directory(subdirectory)
 
 
 def _run_group(config, sessions, outdir, extra_funcs, covs, overwrite, qc_dir):
