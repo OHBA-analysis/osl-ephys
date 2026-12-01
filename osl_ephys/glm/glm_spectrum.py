@@ -23,6 +23,7 @@ from .glm_base import (
     SensorMaxStatPerm,
 )
 from ..parcellation import parcellation
+from ..parcellation.plotting import plot_source_topo
 
 import nibabel as nib
 from nilearn.plotting import plot_glass_brain, plot_markers
@@ -893,7 +894,7 @@ def plot_joint_spectrum_clusters(
 
         for topo, topo_ax in zip(data_toplot, topo_ax_toplot):
             if np.any(["parcel" in ch for ch in info["ch_names"]]):  # source level data
-                im = parcellation.plot_source_topo(topo, axis=topo_ax, cmap=topo_cmap)
+                im = plot_source_topo(topo, axis=topo_ax, cmap=topo_cmap)
             else:
                 im, cn = mne.viz.plot_topomap(
                     topo,
@@ -1063,7 +1064,7 @@ def plot_joint_spectrum(
 
         dat = psd[topo_freq_inds[idx], :]
         if np.any(["parcel" in ch for ch in info["ch_names"]]):  # source data
-            im = parcellation.plot_source_topo(dat, axis=topo_ax, cmap=topo_cmap)
+            im = plot_source_topo(dat, axis=topo_ax, cmap=topo_cmap)
         else:
             im, cn = mne.viz.plot_topomap(
                 dat, info, axes=topo_ax, show=False, cmap=topo_cmap
