@@ -19,7 +19,9 @@ stats_sessions = [
     }
     for session in sessions
 ]
-covs = {"Subject": [session["subject"] for session in sessions]}
+# The subject of each session as a number: the Categorical regressors of
+# glmtools match numeric codes, and "sub001" cannot be one
+covs = {"Subject": [int(session["subject"][3:]) for session in sessions]}
 
 config = """
 meta:
