@@ -3,6 +3,7 @@
 import csv
 
 import mne
+import numpy as np
 import pytest
 
 from osl_ephys import files
@@ -61,3 +62,28 @@ def test_run_batch_with_the_report(sessions, tmp_path):
     assert (tmp_path / "qc" / "report.html").exists()
     assert (tmp_path / "qc" / "preproc" / "elekta" / "summary.json").exists()
     assert (tmp_path / "qc" / "preproc" / "elekta" / "psd.webp").exists()
+
+
+def test_run_batch_with_only_group_steps(tmp_path):
+    # Parcel time courses as the parcellation writes them
+    rng = np.random.default_rng(0)
+    info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
+    ids = ["sub-01_run-01", "sub-01_run-02", "sub-02_run-01"]
+    for id_ in ids:
+        (tmp_path / id_).mkdir()
+        raw = mne.io.RawArray(rng.standard_normal((5, 1000)), info, verbose=False)
+        raw.save(tmp_path / id_ / f"{id_}_parc-raw.fif", verbose=False)
+
+    # The summary of an earlier run in the same log directory
+    (tmp_path / "logs").mkdir()
+    summary = tmp_path / "logs" / "summary.csv"
+    summary.write_text("id,status,seconds,message\nsub-01_run-01,ok,1.0,\n")
+
+    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    results = run_batch(config, [{"id": id_} for id_ in ids], tmp_path, qc_dir=False)
+
+    assert results == []
+    for id_ in ids:
+        assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
+    assert not list((tmp_path / "logs").glob("*.log*"))
+    assert summary.read_text() == "id,status,seconds,message\nsub-01_run-01,ok,1.0,\n"

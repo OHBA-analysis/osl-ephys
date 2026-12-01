@@ -65,7 +65,9 @@ def run_batch(
     -------
     results : list of tuple
         For each session: its id, status ("ok", "partial" or "failed"),
-        time taken in seconds, and the warnings or error message.
+        time taken in seconds, and the warnings or error message. Empty
+        when the config has no per-session steps (only group or per-subject
+        steps).
     """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -107,7 +109,7 @@ def run_batch(
     # Steps that run once per subject go first, on the first session of each
     # subject; the sessions then share their output
     subject_config, session_config = _split_by_scope(config, extra_funcs)
-    if any(cfg.steps(subject_config, s) for s in cfg.SECTION_ORDER):
+    if _has_steps(subject_config):
         firsts = [rows[0] for rows in manifest.by_subject(sessions).values()]
         runner.run(
             partial(_process, config=subject_config, **common),
@@ -116,12 +118,25 @@ def run_batch(
             log_dir / "subjects",
         )
 
-    results = runner.run(
-        partial(_process, config=session_config, **common), sessions, n_workers, log_dir
-    )
+    # A config with only group (or per-subject) steps has no per-session pass;
+    # summary.csv then keeps the statuses of the last run that had one
+    if _has_steps(session_config):
+        results = runner.run(
+            partial(_process, config=session_config, **common),
+            sessions,
+            n_workers,
+            log_dir,
+        )
+        ok = {id_ for id_, status, _, _ in results if status != "failed"}
+    else:
+        logger.info(
+            f"No per-session steps: the group steps run on all {len(sessions)} "
+            f"sessions; summary.csv in {log_dir} is left as it is"
+        )
+        results = []
+        ok = {s["id"] for s in sessions}
 
     if cfg.steps(config, "group"):
-        ok = {id_ for id_, status, _, _ in results if status != "failed"}
         _run_group(
             config,
             [s for s in sessions if s["id"] in ok],
@@ -156,6 +171,11 @@ def _split_by_scope(config, extra_funcs):
             target = subject_config if step.per == "subject" else session_config
             target.setdefault(section, []).append({name: kwargs})
     return subject_config, session_config
+
+
+def _has_steps(config):
+    """Whether a config has any step in any section."""
+    return any(cfg.steps(config, s) for s in cfg.SECTION_ORDER)
 
 
 def _run_group(config, sessions, outdir, extra_funcs, covs, overwrite, qc_dir):
