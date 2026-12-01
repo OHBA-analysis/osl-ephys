@@ -75,3 +75,52 @@ def test_parcel_raw_channels_are_named_parcels():
     raw = mne.io.RawArray(np.zeros((2, 100)), info, verbose=False)
     parc_raw = parc.convert_to_mne_raw(np.ones((3, 100)), raw, extra_chans="stim")
     assert parc_raw.ch_names == ["parcel_0", "parcel_1", "parcel_2", "STI101"]
+
+
+def _misc_info(names):
+    return mne.create_info(list(names) + ["STI101"], 100.0, ["misc"] * len(names) + ["stim"])
+
+
+def test_recorded_parcellation_survives_saving_and_epoching(tmp_path):
+    info = _misc_info([f"channel_{i}" for i in range(3)])
+    info["description"] = "(meg) a scanner"
+    raw = mne.io.RawArray(np.zeros((4, 1000)), info, verbose=False)
+    parc.record_parcellation(raw.info, f"/data/{PARCELLATION}", source_method="lcmv")
+    raw.save(tmp_path / "x_parc-raw.fif", verbose=False)
+
+    raw = mne.io.read_raw_fif(tmp_path / "x_parc-raw.fif", preload=True, verbose=False)
+    raw.info["description"] += "\n\nOSL-EPHYS BATCH PROCESSING APPLIED ..."
+    epochs = mne.Epochs(raw, np.array([[100, 0, 1]]), tmax=0.1, picks="misc", verbose=False)
+    record = parc.get_parcellation(epochs.info)
+    assert record["parcellation_file"] == PARCELLATION  # only the name
+    assert record["source_method"] == "lcmv" and record["freesurfer"] is False
+    assert "guessed" not in record
+    assert raw.info["description"].startswith("(meg) a scanner")
+
+
+def test_the_last_recorded_parcellation_counts():
+    info = _misc_info(["a", "b"])
+    parc.record_parcellation(info, "first.nii.gz")
+    parc.record_parcellation(info, "aparc", freesurfer=True)
+    assert parc.get_parcellation(info) == {"parcellation_file": "aparc", "freesurfer": True}
+
+
+def test_unrecorded_parcel_data_is_guessed():
+    record = parc.get_parcellation(_misc_info([f"x{i}" for i in range(52)]))
+    assert record["parcellation_file"] == PARCELLATION and record["guessed"]
+    # A count no parcellation has: parcel data, but the parcellation is unknown
+    record = parc.get_parcellation(_misc_info([f"x{i}" for i in range(7)]))
+    assert record["parcellation_file"] is None and parc.is_parcellated(_misc_info(["x"]))
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        mne.create_info(["MEG0111", "misc1"], 100.0, ["mag", "misc"]),
+        mne.create_info(["state_0", "state_1"], 100.0, "misc"),
+        mne.create_info(["STI101"], 100.0, "stim"),
+    ],
+    ids=["sensors", "osl-dynamics states", "no misc"],
+)
+def test_other_data_is_not_parcel_data(info):
+    assert not parc.is_parcellated(info)

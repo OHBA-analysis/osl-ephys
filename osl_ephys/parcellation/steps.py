@@ -83,6 +83,14 @@ def parcellate(dataset, userargs):
     parc_raw = parcellation.convert_to_mne_raw(
         parcel_data, data, ch_names=names, extra_chans=extra_chans
     )
+    parcellation.record_parcellation(
+        parc_raw.info,
+        parcellation_file,
+        freesurfer=fs_route,
+        n_parcels=int(parcel_data.shape[0]),
+        source_method=source_method,
+        orthogonalisation=orthogonalisation,
+    )
     parc_raw.save(str(parc_file), overwrite=True, verbose=False)
     if qc and dataset.get("qc_dir") is not None and not fs_route:
         # The dipoles are those of the RHINO forward model, on the MNI grid

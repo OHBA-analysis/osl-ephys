@@ -21,6 +21,25 @@ from ..parcellation import parcellation
 from ..parcellation.plotting import plot_source_topo
 
 
+def _parcellation_file(info):
+    """The volumetric parcellation of parcel time courses, or None for other data."""
+    parc = parcellation.get_parcellation(info)
+    if parc is None:
+        return None
+    if parc["parcellation_file"] is None:
+        raise ValueError(
+            f"Can't tell which parcellation these {parc['n_parcels']} parcel time "
+            "courses come from: the data has no record of it and no known "
+            "parcellation has that many parcels."
+        )
+    if parc["freesurfer"]:
+        raise NotImplementedError(
+            "The GLM plots and cluster adjacency need a volumetric parcellation; "
+            f"'{parc['parcellation_file']}' is a FreeSurfer annotation."
+        )
+    return parc["parcellation_file"]
+
+
 class GLMBaseResult:
     """A class for GLM-Epochs fitted to MNE-Python Raw objects."""
 
@@ -154,11 +173,9 @@ class GroupGLMBaseResult:
         ch_names : list of str
             The channel names.
         """
-        if np.any(["parcel" in ch for ch in self.info["ch_names"]]):
+        parcellation_file = _parcellation_file(self.info)
+        if parcellation_file is not None:
             # We have parcellated data
-            parcellation_file = parcellation.guess_parcellation(
-                int(np.sum(["parcel" in ch for ch in self.info["ch_names"]]))
-            )
             adjacency = csr_array(
                 parcellation.spatial_dist_adjacency(parcellation_file, dist=dist)
             )
@@ -809,9 +826,12 @@ def plot_joint_clusters(
             else:
                 topo_cmap = "Blues_r"
 
+        parcellation_file = _parcellation_file(info)
         for topo, topo_ax in zip(data_toplot, topo_ax_toplot):
-            if np.any(["parcel" in ch for ch in info["ch_names"]]):  # source level data
-                im = plot_source_topo(topo, axis=topo_ax, cmap=topo_cmap)
+            if parcellation_file is not None:  # source level data
+                im = plot_source_topo(
+                    topo, parcellation_file, axis=topo_ax, cmap=topo_cmap
+                )
             else:
                 im, cn = mne.viz.plot_topomap(
                     topo,
@@ -908,8 +928,8 @@ def plot_sensor_proj(info, ax=None, cmap=None):
     if ax is None:
         fig = plt.figure()
         ax = plt.subplot(111)
-    if np.any(["parcel" in ch for ch in info["ch_names"]]):
-        parcellation_file = parcellation.guess_parcellation(len(info.ch_names))
+    parcellation_file = _parcellation_file(info)
+    if parcellation_file is not None:
         parc_centers = parcellation.parcel_centers(parcellation_file)
         if cmap is None:
             cmap = "viridis"
@@ -953,8 +973,8 @@ def plot_sensor_data(
         ax = plt.subplot(111)
 
     if sensor_cols:
-        if np.any(["parcel" in ch for ch in info["ch_names"]]):
-            parcellation_file = parcellation.guess_parcellation(data.T)
+        parcellation_file = _parcellation_file(info)
+        if parcellation_file is not None:
             colors = get_source_colors(parcellation_file)
         elif np.any(["state" in ch for ch in info["ch_names"]]) or np.any(
             ["mode" in ch for ch in info["ch_names"]]

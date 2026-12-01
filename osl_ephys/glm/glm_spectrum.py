@@ -17,6 +17,7 @@ glm = lazy_import("glmtools")
 sails = lazy_import("sails")
 
 from .glm_base import (
+    _parcellation_file,
     GLMBaseResult,
     GroupGLMBaseResult,
     SensorClusterPerm,
@@ -892,9 +893,12 @@ def plot_joint_spectrum_clusters(
             else:
                 topo_cmap = "Blues_r"
 
+        parcellation_file = _parcellation_file(info)
         for topo, topo_ax in zip(data_toplot, topo_ax_toplot):
-            if np.any(["parcel" in ch for ch in info["ch_names"]]):  # source level data
-                im = plot_source_topo(topo, axis=topo_ax, cmap=topo_cmap)
+            if parcellation_file is not None:  # source level data
+                im = plot_source_topo(
+                    topo, parcellation_file, axis=topo_ax, cmap=topo_cmap
+                )
             else:
                 im, cn = mne.viz.plot_topomap(
                     topo,
@@ -1063,8 +1067,9 @@ def plot_joint_spectrum(
         ax.figure.add_artist(con)
 
         dat = psd[topo_freq_inds[idx], :]
-        if np.any(["parcel" in ch for ch in info["ch_names"]]):  # source data
-            im = plot_source_topo(dat, axis=topo_ax, cmap=topo_cmap)
+        parcellation_file = _parcellation_file(info)
+        if parcellation_file is not None:  # source data
+            im = plot_source_topo(dat, parcellation_file, axis=topo_ax, cmap=topo_cmap)
         else:
             im, cn = mne.viz.plot_topomap(
                 dat, info, axes=topo_ax, show=False, cmap=topo_cmap
@@ -1170,8 +1175,8 @@ def plot_sensor_proj(info, ax=None, cmap=None):
     if ax is None:
         fig = plt.figure()
         ax = plt.subplot(111)
-    if np.any(["parcel" in ch for ch in info["ch_names"]]):
-        parcellation_file = parcellation.guess_parcellation(len(info.ch_names))
+    parcellation_file = _parcellation_file(info)
+    if parcellation_file is not None:
         parc_centers = parcellation.parcel_centers(parcellation_file)
         if cmap is None:
             cmap = "viridis"
@@ -1218,8 +1223,8 @@ def plot_sensor_data(
     fx, xticklabels, xticks = prep_scaled_freq(base, xvect)
 
     if sensor_cols:
-        if np.any(["parcel" in ch for ch in info["ch_names"]]):
-            parcellation_file = parcellation.guess_parcellation(data.T)
+        parcellation_file = _parcellation_file(info)
+        if parcellation_file is not None:
             colors = get_source_colors(parcellation_file)
         elif np.any(["state" in ch for ch in info["ch_names"]]) or np.any(
             ["mode" in ch for ch in info["ch_names"]]

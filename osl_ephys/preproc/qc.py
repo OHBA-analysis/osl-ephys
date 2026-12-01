@@ -225,7 +225,10 @@ def plot_frequency_bands(raw, filename=None):
     """Topographies of the power in the standard frequency bands, per channel type."""
     from osl_ephys.parcellation.plotting import plot_source_topo
 
-    is_parc = any("parcel" in ch for ch in raw.ch_names)
+    from osl_ephys.parcellation.parcellation import get_parcellation
+
+    parc = get_parcellation(raw.info)
+    is_parc = parc is not None
     if is_parc:
         groups = {"Parcels": mne.pick_types(raw.info, misc=True, exclude="bads")}
     else:
@@ -269,7 +272,9 @@ def plot_frequency_bands(raw, filename=None):
             inds = (psd.freqs > f1) & (psd.freqs <= f2)
             p = psd.get_data()[:, inds].mean(axis=1)
             if is_parc:
-                plot_source_topo(p / p.std(), axis=ax, cmap="hot")
+                plot_source_topo(
+                    p / p.std(), parc["parcellation_file"], axis=ax, cmap="hot"
+                )
             else:
                 mne.viz.plot_topomap(p, psd.info, axes=ax, cmap="hot")
             if row == 0:

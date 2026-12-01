@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import warnings
 from pathlib import Path
 import mne
@@ -1117,6 +1119,93 @@ def guess_parcellation(data, return_path=False):
         return find_file(fname, freesurfer=freesurfer)
     else:
         return fname
+
+
+# The parcellation is recorded in info["description"] of the parcellated
+# data, next to the config blocks of the preprocessing, so that it travels
+# with the data into epochs and GLMs
+_RECORD = re.compile(
+    r"%% parcellation start %%(.*?)%% parcellation end %%", flags=re.DOTALL
+)
+
+# Parcel data has none of these channel types
+_SENSOR_TYPES = dict(
+    meg=True, ref_meg=True, eeg=True, seeg=True, ecog=True, dbs=True, fnirs=True
+)
+
+
+def record_parcellation(info, parcellation_file, freesurfer=False, **details):
+    """Record the parcellation of parcel time courses in their ``info``.
+
+    Parameters
+    ----------
+    info : mne.Info
+        Info of the parcellated data, changed in place.
+    parcellation_file : str
+        The parcellation file (only its name is recorded) or FreeSurfer
+        annotation.
+    freesurfer : bool, optional
+        Whether it is a FreeSurfer annotation.
+    **details
+        Anything else to record, e.g. ``source_method``.
+    """
+    record = {
+        "parcellation_file": Path(str(parcellation_file)).name,
+        "freesurfer": bool(freesurfer),
+        **details,
+    }
+    text = f"%% parcellation start %% {json.dumps(record)} %% parcellation end %%"
+    description = info["description"]
+    info["description"] = f"{description}\n\n{text}" if description else text
+
+
+def get_parcellation(info):
+    """The parcellation of parcel time courses.
+
+    The parcellation recorded by :func:`record_parcellation` (the last one,
+    if the data was parcellated more than once). Data without a record whose
+    channels are all ``misc`` (apart from stim and the like, and not the
+    states or modes of osl-dynamics) is taken to be parcel data, and its
+    parcellation guessed from the number of channels.
+
+    Parameters
+    ----------
+    info : mne.Info
+        Info of the data.
+
+    Returns
+    -------
+    parcellation : dict or None
+        ``parcellation_file`` (a name, or None if it cannot be guessed),
+        ``freesurfer``, and whatever else was recorded; ``guessed`` is True
+        when it was guessed. None if the data is not parcel time courses.
+    """
+    records = _RECORD.findall(info["description"] or "")
+    if records:
+        return json.loads(records[-1])
+    misc = mne.pick_types(info, misc=True, exclude=[])
+    names = [info["ch_names"][i] for i in misc]
+    if (
+        len(misc) == 0
+        or len(mne.pick_types(info, **_SENSOR_TYPES, exclude=[])) > 0
+        or any("state" in name or "mode" in name for name in names)
+    ):
+        return None
+    try:
+        fname = guess_parcellation(len(misc))
+    except ValueError:
+        fname = None
+    return {
+        "parcellation_file": fname,
+        "freesurfer": fname is not None and not fname.endswith(".nii.gz"),
+        "n_parcels": len(misc),
+        "guessed": True,
+    }
+
+
+def is_parcellated(info):
+    """Whether data is parcel time courses (see :func:`get_parcellation`)."""
+    return get_parcellation(info) is not None
 
 
 def surf_parcellate_timeseries(stc, src, labels, method="pca_flip"):

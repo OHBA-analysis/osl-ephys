@@ -8,6 +8,7 @@ import mne
 import numpy as np
 import pytest
 
+from osl_ephys.parcellation import parcellation
 from osl_ephys.pipeline import run_batch
 
 N_PARCELS = 52
@@ -31,9 +32,11 @@ group:
 """
 
 
-def _parcel_raw(rng):
+def _parcel_raw(rng, recorded):
     """Parcel time courses with a stim channel; faces evoke a response at
-    150 ms in the first 10 parcels."""
+    150 ms in the first 10 parcels. With ``recorded``, the parcellation is
+    recorded as the parcellation step does, and the channel names are not
+    the usual ones."""
     n_samples = int(60 * SFREQ)
     data = rng.standard_normal((N_PARCELS, n_samples))
     stim = np.zeros((1, n_samples))
@@ -45,16 +48,21 @@ def _parcel_raw(rng):
         stim[0, onset : onset + 2] = code
         if code == 1:
             data[:10, onset : onset + len(t)] += response
+    name = "channel" if recorded else "parcel"
     info = mne.create_info(
-        [f"parcel_{i}" for i in range(N_PARCELS)] + ["STI101"],
+        [f"{name}_{i}" for i in range(N_PARCELS)] + ["STI101"],
         SFREQ,
         ["misc"] * N_PARCELS + ["stim"],
     )
+    if recorded:
+        parcellation.record_parcellation(
+            info, "/atlases/atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
+        )
     return mne.io.RawArray(np.vstack([data, stim]), info, verbose=False)
 
 
-@pytest.fixture
-def parcel_sessions(tmp_path):
+@pytest.fixture(params=[True, False], ids=["recorded", "guessed"])
+def parcel_sessions(request, tmp_path):
     rng = np.random.default_rng(0)
     sessions = []
     for subject in range(1, 5):
@@ -62,9 +70,14 @@ def parcel_sessions(tmp_path):
             id_ = f"sub-{subject:02d}_run-{run:02d}"
             raw_file = tmp_path / "parc" / f"{id_}_sflip_parc-raw.fif"
             raw_file.parent.mkdir(exist_ok=True)
-            _parcel_raw(rng).save(raw_file, verbose=False)
+            _parcel_raw(rng, request.param).save(raw_file, verbose=False)
             sessions.append(
-                {"id": id_, "subject": f"sub-{subject:02d}", "raw_file": str(raw_file)}
+                {
+                    "id": id_,
+                    "subject": f"sub-{subject:02d}",
+                    "raw_file": str(raw_file),
+                    "recorded": request.param,
+                }
             )
     return sessions
 
@@ -81,3 +94,9 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     # The responding parcels are significant
     clusters, _ = perm.get_sig_clusters(95)
     assert len(clusters) > 0
+
+    # The recorded parcellation travels from the parcel files into the group GLM
+    with open(outdir / "group_glm.pkl", "rb") as f:
+        record = parcellation.get_parcellation(pickle.load(f).info)
+    assert record["parcellation_file"] == "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
+    assert record.get("guessed", False) != parcel_sessions[0]["recorded"]

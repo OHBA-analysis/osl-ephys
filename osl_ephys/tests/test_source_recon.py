@@ -5,6 +5,7 @@ import mne
 import pytest
 
 from osl_ephys import files
+from osl_ephys.parcellation.parcellation import get_parcellation
 from osl_ephys.pipeline import run_batch
 
 CONFIG = """
@@ -49,6 +50,13 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             tmp_path / id_ / f"{id_}_parc-raw.fif", verbose=False
         )
         assert len(mne.pick_types(parc.info, misc=True)) == 52
+        assert get_parcellation(parc.info) == {
+            "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
+            "freesurfer": False,
+            "n_parcels": 52,
+            "source_method": "lcmv",
+            "orthogonalisation": "symmetric",
+        }
         assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
     assert (tmp_path / "qc" / "parc" / "elekta" / "psd_topo.webp").exists()
     assert (tmp_path / "qc" / "coreg" / "elekta" / "coreg.webp").exists()
