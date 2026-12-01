@@ -1,5 +1,6 @@
 """Parcellation maths on known inputs: parcel weights and orthogonalisation."""
 
+import mne
 import nibabel as nib
 import numpy as np
 import pytest
@@ -67,3 +68,10 @@ def test_dipole_counts_cover_every_parcel(grid):
 def test_guessed_parcellation_is_an_osl_files_atlas(n_parcels):
     path = parc.guess_parcellation(n_parcels, return_path=True)
     assert parc.Parcellation(path).n_parcels == n_parcels
+
+
+def test_parcel_raw_channels_are_named_parcels():
+    info = mne.create_info(["MEG0111", "STI101"], 100.0, ["mag", "stim"])
+    raw = mne.io.RawArray(np.zeros((2, 100)), info, verbose=False)
+    parc_raw = parc.convert_to_mne_raw(np.ones((3, 100)), raw, extra_chans="stim")
+    assert parc_raw.ch_names == ["parcel_0", "parcel_1", "parcel_2", "STI101"]

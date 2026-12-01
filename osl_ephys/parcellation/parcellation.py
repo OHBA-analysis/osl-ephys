@@ -823,7 +823,7 @@ def convert_to_mne_raw(
         Reference Raw object. Timing, annotations, filter settings,
         description and extra channels are copied from this object.
     ch_names : list of str, optional
-        Channel names. Defaults to ``channel_0, ..., channel_{n-1}``.
+        Channel names. Defaults to ``parcel_0, ..., parcel_{n-1}``.
     extra_chans : str or list of str, optional
         Extra channel types (e.g. ``"stim"``, ``"emg"``) to copy from
         ``raw``. Defaults to ``None`` (no extra channels).
@@ -850,7 +850,7 @@ def convert_to_mne_raw(
 
     # Create Info and Raw objects
     if ch_names is None:
-        ch_names = [f"channel_{i}" for i in range(full_data.shape[0])]
+        ch_names = [f"parcel_{i}" for i in range(full_data.shape[0])]
     new_info = mne.create_info(
         ch_names=ch_names,
         ch_types="misc",
