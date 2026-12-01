@@ -55,8 +55,9 @@ class SurfaceFilenames:
     # do not use FSL work without it
     @property
     def fsl_dir(self) -> str:
-        if "FSLDIR" not in os.environ:
-            raise RuntimeError("This step needs FSL, but FSLDIR is not set.")
+        from osl_ephys.rhino.fsl import check_fsl
+
+        check_fsl()
         return os.environ["FSLDIR"]
 
     @property

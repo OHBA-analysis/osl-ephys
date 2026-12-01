@@ -155,6 +155,10 @@ def extract_surfaces(
         Whether to display the surface plots interactively. Default is
         False (suitable for batch processing).
     """
+    from osl_ephys.rhino.fsl import check_fsl
+
+    check_fsl()
+
 
     # Note the jargon used varies for xforms and coord spaces:
     # - MEG (device): dev_head_t --> HEAD (polhemus)

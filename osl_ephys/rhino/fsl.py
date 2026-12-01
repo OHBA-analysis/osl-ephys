@@ -2,33 +2,66 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import nibabel as nib
 from osl_ephys.utils.misc import system_call
 
+logger = logging.getLogger("osl_ephys")
+
+# Where FSL is usually installed, tried when FSLDIR is not set
+FSL_LOCATIONS = ("~/fsl", "/usr/local/fsl", "/opt/fsl")
+
 
 def setup_fsl(directory):
-    """Setup FSL.
+    """Use the FSL installation in ``directory``.
+
+    Sets ``FSLDIR`` (unless it is set already), puts FSL's commands on the
+    ``PATH`` and sets ``FSLOUTPUTTYPE`` to ``NIFTI_GZ`` (unless it is set).
 
     Parameters
     ----------
     directory : str
-        Path to FSL installation.
+        Path to the FSL installation, e.g. ``~/fsl``.
     """
-    if "FSLDIR" not in os.environ:
-        os.environ["FSLDIR"] = directory
-    if "{:s}/bin" not in os.getenv("PATH"):
-        os.environ["PATH"] = "{:s}/bin:{:s}".format(directory, os.getenv("PATH"))
-    if "FSLOUTPUTTYPE" not in os.environ:
-        os.environ["FSLOUTPUTTYPE"] = "NIFTI_GZ"
+    os.environ.setdefault("FSLDIR", os.path.abspath(os.path.expanduser(str(directory))))
+    fsldir = os.environ["FSLDIR"]
+    # FSL 6.0.6 and later keep the commands meant for the PATH in share/fsl/bin
+    # (bin also holds FSL's own Python); older versions in bin
+    bin_dir = os.path.join(fsldir, "share", "fsl", "bin")
+    if not os.path.isdir(bin_dir):
+        bin_dir = os.path.join(fsldir, "bin")
+    path = os.environ.get("PATH", "")
+    if bin_dir not in path.split(os.pathsep):
+        os.environ["PATH"] = bin_dir + (os.pathsep + path if path else "")
+    os.environ.setdefault("FSLOUTPUTTYPE", "NIFTI_GZ")
 
 
 def check_fsl():
-    """Check FSL is installed."""
-    if "FSLDIR" not in os.environ:
-        raise RuntimeError(
-            "Please setup FSL, e.g. with osl_ephys.source_recon.rhino.setup_fsl()."
-        )
+    """Make sure FSL can be used.
+
+    Uses ``FSLDIR`` if it is set, otherwise the first FSL installation found
+    in :data:`FSL_LOCATIONS`.
+
+    Raises
+    ------
+    RuntimeError
+        If FSL cannot be found.
+    """
+    if "FSLDIR" in os.environ:
+        setup_fsl(os.environ["FSLDIR"])
+        return
+    for location in FSL_LOCATIONS:
+        directory = os.path.expanduser(location)
+        if os.path.isfile(os.path.join(directory, "etc", "fslversion")):
+            setup_fsl(directory)
+            logger.info(f"Using the FSL installation in {directory} (FSLDIR is not set)")
+            return
+    raise RuntimeError(
+        "This step needs FSL, but FSLDIR is not set and FSL is not in "
+        f"{', '.join(FSL_LOCATIONS)}. Install FSL, or tell osl-ephys where it is "
+        "with osl_ephys.rhino.setup_fsl('/path/to/fsl') or by setting FSLDIR."
+    )
 
 
 def fsleyes(image_list):
