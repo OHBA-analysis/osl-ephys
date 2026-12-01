@@ -108,6 +108,21 @@ def sign_flip(dataset, userargs):
     parc_files = {
         s["id"]: outdir / s["id"] / f"{s['id']}_parc-raw.fif" for s in sessions
     }
+    # A session without parcel time courses (e.g. one whose source
+    # reconstruction failed) is left out, and named, but does not stop the run
+    missing = [id_ for id_, f in parc_files.items() if not f.exists()]
+    if missing:
+        logger.warning(
+            f"No parcel time courses for {len(missing)} of {len(parc_files)} "
+            f"sessions, which are left out of the sign flip: {', '.join(missing)}"
+        )
+    if len(parc_files) - len(missing) < 2:
+        raise ValueError(
+            "Sign flipping needs the parcel time courses (<id>_parc-raw.fif) of at "
+            f"least two sessions; {len(parc_files) - len(missing)} found in {outdir}."
+        )
+    if template is not None and template in missing:
+        raise ValueError(f"The template session '{template}' has no parcel time courses.")
     covs = {
         id_: _template_cov(f, n_embeddings, standardize)
         for id_, f in parc_files.items()
@@ -137,16 +152,17 @@ def sign_flip(dataset, userargs):
             )
             results[id_] = {"before": before, "after": after}
     if dataset.get("qc_dir") is not None:
-        _save_qc(dataset["qc_dir"], template, results)
+        _save_qc(dataset["qc_dir"], template, results, missing)
     return dataset
 
 
-def _save_qc(qc_dir, template, results):
-    """The template and each session's correlation with it, and their plot."""
+def _save_qc(qc_dir, template, results, missing=()):
+    """The template, each session's correlation with it and the sessions left
+    out, and the plot of the correlations."""
     from osl_ephys.report import headless, save_figure, save_summary
 
     qc_dir = Path(qc_dir) / "sign_flip"
-    save_summary(qc_dir, {"template": template, **results})
+    save_summary(qc_dir, {"template": template, "missing": list(missing), **results})
     ids = list(results)
     with headless():
         _plot(qc_dir, ids, results, save_figure)

@@ -127,3 +127,31 @@ def test_a_failed_download_stops_the_run_before_the_sessions(sessions, tmp_path,
     with pytest.raises(_fetch.DownloadError):
         run_batch(config, sessions[:1], tmp_path, qc_dir=False)
     assert not (tmp_path / "logs").exists()
+
+
+def _parcel_files(directory, ids, rng):
+    info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
+    for id_ in ids:
+        (directory / id_).mkdir()
+        raw = mne.io.RawArray(rng.standard_normal((5, 1000)), info, verbose=False)
+        raw.save(directory / id_ / f"{id_}_parc-raw.fif", verbose=False)
+
+
+def test_sign_flip_leaves_out_and_names_sessions_without_parcels(tmp_path, capfd):
+    import json
+
+    ids = ["s1", "s2", "s3"]
+    _parcel_files(tmp_path, ids, np.random.default_rng(0))
+    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    run_batch(config, [{"id": i} for i in ids + ["failed"]], tmp_path, qc_dir=tmp_path / "qc")
+    assert "left out of the sign flip: failed" in "".join(capfd.readouterr())
+    summary = json.loads((tmp_path / "qc" / "sign_flip" / "summary.json").read_text())
+    assert summary["missing"] == ["failed"]
+    assert all((tmp_path / i / f"{i}_sflip_parc-raw.fif").exists() for i in ids)
+
+
+def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
+    _parcel_files(tmp_path, ["s1"], np.random.default_rng(0))
+    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    with pytest.raises(ValueError, match="at least two sessions; 1 found"):
+        run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, qc_dir=False)
