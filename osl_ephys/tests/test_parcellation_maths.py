@@ -61,3 +61,9 @@ def test_dipole_counts_cover_every_parcel(grid):
     assert counts.shape == (n_parcels,)
     assert counts.min() > 0
     assert counts.sum() >= len(coords)
+
+
+@pytest.mark.parametrize("n_parcels", [38, 39, 50, 52, 78])
+def test_guessed_parcellation_is_an_osl_files_atlas(n_parcels):
+    path = parc.guess_parcellation(n_parcels, return_path=True)
+    assert parc.Parcellation(path).n_parcels == n_parcels

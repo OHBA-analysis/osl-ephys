@@ -35,9 +35,9 @@ def check_exists(filename: str, directory: str) -> str:
 
 
 def _find_package_file(filename):
+    """A parcellation or mask from osl-files, by its name."""
     from osl_ephys.files import mask, parcellation
 
-    """A parcellation or mask from osl-files, by its name or an old osl-ephys name."""
     for directory in (parcellation.directory, mask.directory):
         try:
             return check_exists(filename, directory)
