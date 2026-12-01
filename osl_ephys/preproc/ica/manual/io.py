@@ -11,7 +11,7 @@ import math
 import re
 from pathlib import Path
 
-__all__ = ["parse_label_txt", "parse_bads_txt", "LABEL_LINE_RX"]
+__all__ = ["parse_label_txt", "parse_bads_txt", "write_label_txt", "LABEL_LINE_RX"]
 
 
 # Canonical line: "ICnnn: bad" / "ICnnn: good" / "ICnnn: unsure" /
@@ -103,3 +103,13 @@ def parse_bads_txt(path):
                 raise ValueError(f"{p}:{lineno}: require finite 0 <= start < end")
             out.append((start, end - start))
     return out
+
+
+def write_label_txt(path, subject, n_components, bad_ics):
+    """Write a ``label.txt`` with ``bad_ics`` labelled bad and the other
+    components good, in the format the review page saves."""
+    bad = sorted(int(i) for i in bad_ics)
+    lines = ["# ICA component labels", f"# subject: {subject}", f"# total ICs: {n_components}", ""]
+    lines += [f"IC{i:03d}: {'bad' if i in bad else 'good'}" for i in range(n_components)]
+    lines += ["", f"bad_ics: [{', '.join(str(i) for i in bad)}]"]
+    Path(path).write_text("\n".join(lines))

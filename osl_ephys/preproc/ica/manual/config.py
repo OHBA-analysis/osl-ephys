@@ -53,4 +53,11 @@ DEFAULT_USERARGS = {
     # subject's review folder. Set dataset['subject'] in an upstream
     # extra_func instead.
     "outdir": None,
+    # Review an existing ICA instead of fitting one: False uses
+    # dataset['ica'] (e.g. from ica_raw, or read_dataset), and the ICA fit
+    # options above are not used.
+    "fit": True,
+    # Start the review from the labels in ica.exclude (bad) and good for
+    # the rest, by writing label.txt unless the review already has one.
+    "prefill_labels": False,
 }

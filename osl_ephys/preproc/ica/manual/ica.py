@@ -28,6 +28,7 @@ from .vis import (
     _render_zoom_clean,
 )
 from .html import _write_review_html
+from .io import write_label_txt
 
 
 def manual_ica(dataset, userargs):
@@ -135,18 +136,38 @@ def manual_ica(dataset, userargs):
     subject, ica_fdr = _resolve_subject_and_outdir(dataset, userargs)
     ensure_dir(ica_fdr)
 
-    # fit
-    ica = ICA(
-        n_components=userargs["n_components"],
-        method=userargs["method"],
-        max_iter=userargs["max_iter"],
-        random_state=userargs["seed"],
-    )
-    raw_for_fit = dataset["raw"].copy().filter(l_freq=userargs["l_freq"], h_freq=None)
-    ica.fit(raw_for_fit, picks=userargs["picks"])
-    del raw_for_fit
-    dataset["ica"] = ica
-    log_or_print(f"[manual_ica] Fitted {ica.n_components_} components")
+    if userargs["fit"]:
+        ica = ICA(
+            n_components=userargs["n_components"],
+            method=userargs["method"],
+            max_iter=userargs["max_iter"],
+            random_state=userargs["seed"],
+        )
+        raw_for_fit = (
+            dataset["raw"].copy().filter(l_freq=userargs["l_freq"], h_freq=None)
+        )
+        ica.fit(raw_for_fit, picks=userargs["picks"])
+        del raw_for_fit
+        dataset["ica"] = ica
+        log_or_print(f"[manual_ica] Fitted {ica.n_components_} components")
+    else:
+        ica = dataset.get("ica")
+        if ica is None or getattr(ica, "n_components_", None) is None:
+            raise ValueError(
+                "[manual_ica] fit: false reviews the ICA in dataset['ica'], "
+                "but there is no fitted ICA (run ica_raw or read_dataset first)."
+            )
+        log_or_print(f"[manual_ica] Reviewing the existing ICA ({ica.n_components_} components)")
+
+    if userargs["prefill_labels"]:
+        label_file = ica_fdr / "label.txt"
+        if label_file.exists():
+            log_or_print(f"[manual_ica] Keeping the labels of {label_file}")
+        else:
+            write_label_txt(label_file, subject, ica.n_components_, ica.exclude)
+            log_or_print(
+                f"[manual_ica] Labels prefilled from ica.exclude: bad {sorted(ica.exclude)}"
+            )
 
     # ECG CTPS
     ecg_scores = None

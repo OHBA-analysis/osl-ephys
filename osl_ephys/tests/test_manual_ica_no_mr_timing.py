@@ -115,3 +115,44 @@ def test_manual_ica_rejects_invalid_ctps_threshold(threshold):
     ica_module = importlib.import_module("osl_ephys.preproc.ica.manual.ica")
     with pytest.raises(ValueError, match="numeric CTPS threshold"):
         ica_module.manual_ica({}, {"ecg_threshold": threshold})
+
+
+def _eeg_raw():
+    rng = np.random.RandomState(7)
+    info = mne.create_info(["Fz", "Cz", "Pz", "Oz"], 250, "eeg")
+    raw = mne.io.RawArray(rng.standard_normal((4, 5000)) * 1e-6, info, verbose=False)
+    raw.set_montage("standard_1020")
+    return raw
+
+
+def test_manual_ica_reviews_an_existing_ica_with_prefilled_labels(tmp_path, monkeypatch):
+    ica_module = importlib.import_module("osl_ephys.preproc.ica.manual.ica")
+    for name in ("_plot_ic_summary", "_render_ic_topo", "_render_ic_zoom", "_render_zoom_clean"):
+        monkeypatch.setattr(ica_module, name, lambda *args, **kwargs: None)
+    raw = _eeg_raw()
+    ica = mne.preprocessing.ICA(n_components=3, random_state=0)
+    ica.fit(raw, verbose=False)
+    ica.exclude = [2]
+    # A second fit would give a different decomposition: fail if one is attempted
+    monkeypatch.setattr(mne.preprocessing.ICA, "fit", lambda *a, **k: pytest.fail("refitted"))
+
+    userargs = {"outdir": tmp_path, "fit": False, "prefill_labels": True, "zoom_window": 30}
+    result = ica_module.manual_ica({"raw": raw, "ica": ica, "subject": "s"}, userargs)
+
+    assert result["ica"] is ica
+    from osl_ephys.preproc.ica.manual.io import parse_label_txt
+
+    label_file = tmp_path / "s" / "label.txt"
+    assert parse_label_txt(label_file, expected_components=3) == ([2], 0, 0, [])
+    # A review in progress is not overwritten
+    label_file.write_text(label_file.read_text().replace("IC000: good", "IC000: bad"))
+    ica_module.manual_ica({"raw": raw, "ica": ica, "subject": "s"}, dict(userargs))
+    assert parse_label_txt(label_file, expected_components=3)[0] == [0, 2]
+
+
+def test_manual_ica_without_fit_needs_an_ica(tmp_path):
+    ica_module = importlib.import_module("osl_ephys.preproc.ica.manual.ica")
+    with pytest.raises(ValueError, match="no fitted ICA"):
+        ica_module.manual_ica(
+            {"raw": _eeg_raw(), "subject": "s"}, {"outdir": tmp_path, "fit": False}
+        )
