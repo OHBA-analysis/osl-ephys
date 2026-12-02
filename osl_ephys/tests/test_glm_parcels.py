@@ -25,8 +25,8 @@ preproc:
   - glm_add_contrast: {name: Face-Scrambled, values: {face: 1, scrambled: -1}}
   - glm_fit: {method: epochs}
 group:
-  - glm_add_regressor: {name: Subject, rtype: Categorical, key: Subject, codes: unique}
-  - glm_add_contrast: {name: Mean, values: unique, key: Subject}
+  - glm_add_regressor: {name: Subject, rtype: Categorical, key: subject, codes: unique}
+  - glm_add_contrast: {name: Mean, values: unique, key: subject}
   - glm_fit: {method: epochs}
   - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 50, threshold: 95}
 """
@@ -83,11 +83,18 @@ def parcel_sessions(request, tmp_path):
 
 
 def test_group_glm_on_parcels(parcel_sessions, tmp_path):
-    # The group GLM needs numeric subject codes
-    covs = {"Subject": [int(s["subject"][4:]) for s in parcel_sessions]}
+    # The subjects are the covariate, as text; a session whose recording is
+    # missing fails and is left out of the group GLM, covariate included
+    failing = {"id": "sub-05_run-01", "subject": "sub-05", "raw_file": str(tmp_path / "none.fif")}
     outdir = tmp_path / "stats"
-    results = run_batch(CONFIG, parcel_sessions, outdir, covs=covs, qc_dir=False)
-    assert {status for _, status, _, _ in results} == {"ok"}, results
+    results = run_batch(CONFIG, parcel_sessions + [failing], outdir, qc_dir=False)
+    status = {id_: s for id_, s, _, _ in results}
+    assert status.pop("sub-05_run-01") == "failed"
+    assert set(status.values()) == {"ok"}, results
+
+    with open(outdir / "design_config.pkl", "rb") as f:
+        design = pickle.load(f)
+    assert [r["name"] for r in design.regressors] == [f"Subject_sub-0{i}" for i in range(1, 5)]
 
     with open(outdir / "group_glm_perm.pkl", "rb") as f:
         perm = pickle.load(f)
@@ -100,3 +107,8 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
         record = parcellation.get_parcellation(pickle.load(f).info)
     assert record["parcellation_file"] == "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
     assert record.get("guessed", False) != parcel_sessions[0]["recorded"]
+
+
+def test_run_batch_points_covs_users_to_the_session_columns(tmp_path):
+    with pytest.raises(TypeError, match="add_covariates"):
+        run_batch(CONFIG, [{"id": "a", "raw_file": "x.fif"}], tmp_path, covs={"a": [1]})

@@ -13,7 +13,11 @@ A manifest is a list of dicts, one per session, with these columns:
 - ``epoch_file``, ``pos_file``, ``elc_file``, ``localizer_file``: optional
   inputs of the source-reconstruction steps.
 
-Any other column is passed through to the steps in the dataset.
+Any other column is passed through to the steps in the dataset, and is a
+covariate for the GLM steps: a session's own values for its steps, and one
+value per session for the group steps. :func:`add_covariates` adds the
+columns of a covariate table (one row per subject, or per session) to the
+sessions.
 """
 
 from __future__ import annotations
@@ -76,6 +80,161 @@ def load_manifest(sessions) -> list[dict]:
     if duplicates:
         raise ValueError(f"Session ids must be unique; duplicated: {duplicates}.")
     return rows
+
+
+# The columns that are files rather than covariates
+FILE_COLUMNS = tuple(c for c in COLUMNS if c.endswith("_file"))
+
+
+def _as_number(value):
+    """A number written as text (as in a CSV manifest) as a number."""
+    if not isinstance(value, str):
+        return value
+    try:
+        number = float(value)
+    except ValueError:
+        return value
+    return int(number) if number.is_integer() and "." not in value else number
+
+
+def covariates(sessions: list[dict]) -> dict:
+    """The covariates of the sessions: every column that is not a file.
+
+    Parameters
+    ----------
+    sessions : list of dict
+        The sessions.
+
+    Returns
+    -------
+    covs : dict
+        One list per column with a value for each session, in the order of
+        the sessions; numbers written as text are numbers, and a session
+        without the column has NaN.
+    """
+    names = [c for c in dict.fromkeys(k for row in sessions for k in row)]
+    return {
+        name: [_as_number(row.get(name, float("nan"))) for row in sessions]
+        for name in names
+        if name not in FILE_COLUMNS
+    }
+
+
+def add_covariates(
+    sessions,
+    table,
+    on="subject",
+    table_on=None,
+    match=None,
+    columns=None,
+    allow_missing=False,
+) -> list[dict]:
+    """Add the columns of a covariate table to the sessions.
+
+    Each session is matched to the row of the table whose key equals the
+    session's ``on`` value, and gets that row's values as columns. The
+    table can have one row per subject (``on="subject"``) or per session
+    (``on="id"``); rows that match no session are ignored.
+
+    Parameters
+    ----------
+    sessions : list of dict, str or list of str
+        The sessions (anything :func:`load_manifest` accepts).
+    table : str, pathlib.Path, pandas.DataFrame or dict
+        The covariates: a CSV, TSV or Excel file, a DataFrame, or a dict of
+        columns. Empty cells and ``n/a`` are missing values.
+    on : str, optional
+        The session column to match on. A session without ``subject`` is
+        its own subject (its id).
+    table_on : str, optional
+        The table column with the keys; the same name as ``on`` by default.
+    match : callable or dict, optional
+        Turns a session's ``on`` value into the table's key, when they are
+        written differently (e.g. ``lambda s: s.replace("sub", "sub-")``).
+        Keys are compared as text.
+    columns : list of str, optional
+        The table columns to add; all of them (but the key) by default.
+    allow_missing : bool, optional
+        Give a session without a row in the table missing values (NaN)
+        instead of raising an error.
+
+    Returns
+    -------
+    sessions : list of dict
+        New sessions with the covariates as columns.
+
+    Raises
+    ------
+    ValueError
+        If a session has no row in the table, a key is in the table twice,
+        or a covariate has the name of a column the sessions already have.
+    """
+    import pandas as pd
+
+    sessions = load_manifest(sessions)
+    table_on = table_on or on
+    if isinstance(table, (str, Path)):
+        path = Path(table)
+        if path.suffix.lower() in (".xlsx", ".xls"):
+            table = pd.read_excel(path)
+        else:
+            sep = "\t" if path.suffix.lower() == ".tsv" else ","
+            table = pd.read_csv(path, sep=sep)
+    else:
+        table = pd.DataFrame(table)
+    if table_on not in table.columns:
+        raise ValueError(
+            f"The table has no column '{table_on}'; its columns are {list(table.columns)}."
+        )
+    columns = [c for c in (columns or table.columns) if c != table_on]
+    unknown = [c for c in columns if c not in table.columns]
+    if unknown:
+        raise ValueError(f"The table has no column(s) {unknown}.")
+    taken = set(COLUMNS) | {on} | {k for row in sessions for k in row}
+    clashes = [c for c in columns if c in taken]
+    if clashes:
+        raise ValueError(
+            f"The covariate(s) {clashes} have the name of a column the sessions "
+            "already have; rename them in the table or leave them out with columns=."
+        )
+
+    keys = table[table_on].astype(str)
+    duplicated = sorted(set(keys[keys.duplicated()]))
+    if duplicated:
+        raise ValueError(f"Keys in the table's '{table_on}' column more than once: {duplicated}.")
+    rows = {key: row for key, row in zip(keys, table[columns].to_dict("records"))}
+
+    def key_of(session):
+        value = session.get(on, session["id"]) if on == "subject" else session.get(on)
+        if value is None:
+            raise ValueError(f"Session '{session['id']}' has no '{on}' to match on.")
+        if callable(match):
+            value = match(value)
+        elif match is not None:
+            value = match.get(value)
+        return None if value is None else str(value)
+
+    unmatched = [s["id"] for s in sessions if key_of(s) not in rows]
+    if unmatched and not allow_missing:
+        shown = ", ".join(unmatched[:10]) + (" ..." if len(unmatched) > 10 else "")
+        examples = ", ".join(list(rows)[:5])
+        raise ValueError(
+            f"{len(unmatched)} of {len(sessions)} sessions have no row in the table "
+            f"(matching '{on}' to '{table_on}'): {shown}. The table's keys look like: "
+            f"{examples}. Pass match= to turn the sessions' values into these keys, "
+            "or allow_missing=True to give them missing values."
+        )
+
+    def plain(value):
+        if pd.isna(value):
+            return float("nan")
+        return value.item() if hasattr(value, "item") else value
+
+    missing = {c: float("nan") for c in columns}
+    return [
+        {**s, **{c: plain(v) for c, v in rows.get(key_of(s), missing).items()}}
+        for s in sessions
+    ]
 
 
 def columns(sessions: list[dict]) -> set:

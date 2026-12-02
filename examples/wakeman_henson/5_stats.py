@@ -19,9 +19,6 @@ stats_sessions = [
     }
     for session in sessions
 ]
-# The subject of each session as a number: the Categorical regressors of
-# glmtools match numeric codes, and "sub001" cannot be one
-covs = {"Subject": [int(session["subject"][3:]) for session in sessions]}
 
 config = """
 meta:
@@ -45,13 +42,13 @@ preproc:
   - glm_add_contrast: {name: Faces-Scrambled, values: {famous: 1, unfamiliar: 1, scrambled: -2}}
   - glm_fit: {method: epochs}
 group:
-  - glm_add_regressor: {name: Subject, rtype: Categorical, key: Subject, codes: unique}
-  - glm_add_contrast: {name: Mean, values: unique, key: Subject}
+  - glm_add_regressor: {name: Subject, rtype: Categorical, key: subject, codes: unique}
+  - glm_add_contrast: {name: Mean, values: unique, key: subject}
   - glm_fit: {method: epochs}
   - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 1000, threshold: 0.99, tmin: 0.05, tmax: 0.3}
 """
 
 if __name__ == "__main__":
     run_batch(
-        config, stats_sessions, "data/stats", n_workers=16, covs=covs, qc_dir=False
+        config, stats_sessions, "data/stats", n_workers=16, qc_dir=False
     )

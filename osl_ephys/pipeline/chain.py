@@ -51,8 +51,9 @@ def run_chain(
         Directory for the log files of the source-reconstruction steps.
     extra_funcs : list of callable, optional
         Custom steps.
-    covs : dict or pandas.DataFrame, optional
-        Covariates for the GLM steps.
+    covs : dict, optional
+        Covariates for the GLM steps; the session's own columns (see
+        :mod:`osl_ephys.pipeline.manifest`) by default.
     overwrite : bool, optional
         Rerun the preprocessing when its output exists.
     random_seed : 'auto', int or None, optional
@@ -92,7 +93,13 @@ def run_chain(
         "event_id": config["meta"]["event_codes"],
         "ica": None,
         "fig": {},
-        "covs": covs,
+        "covs": dict(covs)
+        if covs is not None
+        else {
+            k: manifest._as_number(v)
+            for k, v in session.items()
+            if k not in manifest.FILE_COLUMNS
+        },
         "session": session,
         "paths": paths,
         "qc_dir": qc_dir,

@@ -15,3 +15,4 @@ Modules
 from osl_ephys.pipeline.batch import run_batch
 from osl_ephys.pipeline.chain import run_chain
 from osl_ephys.pipeline.config import load_config
+from osl_ephys.pipeline.manifest import add_covariates

@@ -472,12 +472,37 @@ def zscore_present_data(dataset, userargs):
     return dataset
 
 
+def _categories(dataset, key):
+    """The values of the covariate ``key`` as ``(code, label)`` pairs.
+
+    glmtools matches Categorical regressors on numbers, so a covariate with
+    text values (e.g. subject ids) is replaced by the codes 1, 2, ... in
+    sorted order, once; the labels name the regressors. The pairs are kept
+    on the design config.
+    """
+    design = dataset["design_config"]
+    categories = getattr(design, "osl_categories", None)
+    if categories is None:
+        categories = design.osl_categories = {}
+    if key not in categories:
+        values = np.asarray(dataset["covs"][key])
+        if values.dtype.kind in "biuf":
+            unique = np.unique(values).tolist()
+            categories[key] = list(zip(unique, unique))
+        else:
+            labels = sorted(set(values.astype(str)))
+            codes = {label: i + 1 for i, label in enumerate(labels)}
+            dataset["covs"][key] = np.array([codes[v] for v in values.astype(str)])
+            categories[key] = [(codes[label], label) for label in labels]
+    return categories[key]
+
+
 @step("preproc")
 def glm_add_regressor(dataset, userargs):
     """Add a regressor to the GLM design: ``rtype`` is ``Constant``,
     ``Categorical`` (``codes``, or ``unique`` for one regressor per value of
-    the covariate ``key``), ``Parametric`` (``key``, ``preproc``) or
-    ``MeanEffects`` (``key``)."""
+    the covariate ``key``, which may be text such as subject ids),
+    ``Parametric`` (``key``, ``preproc``) or ``MeanEffects`` (``key``)."""
     import glmtools
 
     if not isinstance(dataset.get("design_config"), glmtools.design.DesignConfig):
@@ -492,8 +517,14 @@ def glm_add_regressor(dataset, userargs):
         design.add_regressor(name, rtype)
     elif rtype == "Categorical":
         if codes == "unique":
-            for code in np.unique(dataset["covs"][key]):
-                design.add_regressor(name=f"{name}_{code}", rtype=rtype, codes=code)
+            names = []
+            for code, label in _categories(dataset, key):
+                names.append(f"{name}_{label}")
+                design.add_regressor(name=names[-1], rtype=rtype, codes=code)
+            # The regressors of the covariate, for a 'unique' contrast
+            if getattr(design, "osl_unique_regressors", None) is None:
+                design.osl_unique_regressors = {}
+            design.osl_unique_regressors[key] = names
         else:
             codes = _floats(codes[0] if isinstance(codes, list) else codes)
             codes = codes[0] if len(codes) == 1 else codes
@@ -520,8 +551,11 @@ def glm_add_contrast(dataset, userargs):
     values = userargs.pop("values", None)
     key = userargs.pop("key", None)
     if values == "unique":
-        unique = np.unique(dataset["covs"][key])
-        values = {f"{key}_{v}": 1 / len(unique) for v in unique}
+        # The regressors 'unique' made for the covariate, whatever their name
+        names = (getattr(design, "osl_unique_regressors", None) or {}).get(key)
+        if names is None:
+            names = [f"{key}_{label}" for _, label in _categories(dataset, key)]
+        values = {n: 1 / len(names) for n in names}
     else:
         values = {
             k: float(eval(v)) if isinstance(v, str) else float(v)

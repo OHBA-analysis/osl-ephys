@@ -50,8 +50,10 @@ def run_batch(
         ``False`` for no report.
     extra_funcs : list of callable, optional
         Custom steps.
-    covs : dict or pandas.DataFrame, optional
-        Covariates for the GLM steps.
+    covs : None
+        No longer used: covariates are columns of the sessions (see
+        :func:`~osl_ephys.pipeline.manifest.add_covariates`), so that they
+        stay with their session when another session fails.
     overwrite : bool, optional
         Rerun sessions whose preprocessing output exists.
     random_seed : 'auto', int or None, optional
@@ -69,6 +71,12 @@ def run_batch(
         when the config has no per-session steps (only group or per-subject
         steps).
     """
+    if covs is not None:
+        raise TypeError(
+            "run_batch no longer takes covs: give each session its covariates as "
+            "columns, e.g. with osl_ephys.pipeline.add_covariates(sessions, table, "
+            "on='subject'), or as columns of the sessions CSV."
+        )
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     log_dir = Path(log_dir) if log_dir is not None else outdir / "logs"
@@ -99,7 +107,6 @@ def run_batch(
         qc_dir=qc_dir,
         log_dir=log_dir,
         extra_funcs=extra_funcs,
-        covs=covs,
         overwrite=overwrite,
         random_seed=random_seed,
         verbose=verbose,
@@ -143,7 +150,6 @@ def run_batch(
             [s for s in sessions if s["id"] in ok],
             outdir,
             extra_funcs,
-            covs,
             overwrite,
             qc_dir,
         )
@@ -216,22 +222,33 @@ def _fetch_data(config, sessions):
         _fetch.fetch_directory(subdirectory)
 
 
-def _run_group(config, sessions, outdir, extra_funcs, covs, overwrite, qc_dir):
+def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
     """The group section, on the outputs of the sessions that finished."""
     from osl_ephys.preproc.dataset import write_dataset
 
     logger.info(f"Running the group steps on {len(sessions)} sessions")
     paths = [manifest.output_paths(s, outdir) for s in sessions]
-    # The sessions' fitted GLMs, for the group GLM steps
-    glm_files = [
-        p["preproc_dir"] / f"{s['id']}_glm.pkl" for s, p in zip(sessions, paths)
+    # The sessions' fitted GLMs, for the group GLM steps, and the covariates
+    # of the same sessions, so the two line up
+    glm_sessions = [
+        s
+        for s, p in zip(sessions, paths)
+        if (p["preproc_dir"] / f"{s['id']}_glm.pkl").exists()
     ]
+    left_out = [s["id"] for s in sessions if s not in glm_sessions]
+    if glm_sessions and left_out:
+        logger.warning(
+            f"No first-level GLM for {len(left_out)} of {len(sessions)} sessions, "
+            f"which are left out of the group GLM: {', '.join(left_out)}"
+        )
     dataset = {
         "raw": [str(p["preproc_file"]) for p in paths],
-        "glm": (
-            [str(f) for f in glm_files] if all(f.exists() for f in glm_files) else None
-        ),
-        "covs": covs,
+        "glm": [
+            str(manifest.output_paths(s, outdir)["preproc_dir"] / f"{s['id']}_glm.pkl")
+            for s in glm_sessions
+        ]
+        or None,
+        "covs": manifest.covariates(glm_sessions or sessions),
         "fig": {},
         "sessions": sessions,
         "outdir": outdir,
