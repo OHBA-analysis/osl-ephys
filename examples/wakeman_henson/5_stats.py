@@ -45,7 +45,7 @@ group:
   - glm_add_regressor: {name: Subject, rtype: Categorical, key: subject, codes: unique}
   - glm_add_contrast: {name: Mean, values: unique, key: subject}
   - glm_fit: {method: epochs}
-  - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 1000, threshold: 0.99, tmin: 0.05, tmax: 0.3}
+  - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 1000, threshold: 99, tmin: 0.05, tmax: 0.3}
 """
 
 if __name__ == "__main__":
