@@ -11,6 +11,7 @@ on the epochs instead. A step named after a method of the target (``filter``,
 from __future__ import annotations
 
 import importlib
+import inspect
 import logging
 
 import mne
@@ -19,6 +20,7 @@ from scipy import stats
 
 from osl_ephys.pipeline.registry import register, step
 from osl_ephys.preproc import functions
+from osl_ephys.utils.picks import data_channels
 
 logger = logging.getLogger("osl_ephys")
 
@@ -26,6 +28,38 @@ logger = logging.getLogger("osl_ephys")
 def _target(dataset, userargs, default="raw"):
     target = userargs.pop("target", default)
     return target, dataset[target]
+
+
+def _data_picks(obj, userargs, method):
+    """Pick the parcel or state channels when no ``picks`` are given.
+
+    MNE leaves misc channels out by default, and parcel and state time
+    courses are misc channels (see :mod:`osl_ephys.utils.picks`). Sensor
+    data and explicit ``picks`` are left as they are.
+    """
+    if "picks" in userargs:
+        return
+    if "picks" not in inspect.signature(getattr(obj, method)).parameters:
+        return
+    kind, names, _ = data_channels(obj.info)
+    if names:
+        logger.info(f"{method}: picking the {len(names)} {kind[:-1]} channels")
+        userargs["picks"] = names
+
+
+def _baseline_data_channels(epochs):
+    """Apply the baseline of epochs to their parcel or state channels too,
+    which MNE leaves out as misc channels. Subtracting it again from
+    channels MNE did correct changes nothing."""
+    kind, names, _ = data_channels(epochs.info)
+    if epochs.baseline is None or not names:
+        return
+    logger.info(f"Applying the baseline {epochs.baseline} to the {len(names)} {kind[:-1]} channels")
+    epochs.load_data()
+    epochs.apply_function(
+        lambda x: mne.baseline.rescale(x, epochs.times, epochs.baseline, mode="mean", copy=False),
+        picks=names,
+    )
 
 
 def _floats(value):
@@ -83,6 +117,7 @@ def mne_method(dataset, userargs, method):
         raise ValueError(f"Method '{method}' not found on target '{target}'")
     if method in ("filter", "notch_filter", "savgol_filter"):
         _warn_if_rectified(obj, "filtering")
+    _data_picks(obj, userargs, method)
     getattr(obj, method)(**userargs)
     return dataset
 
@@ -92,6 +127,7 @@ def notch_filter(dataset, userargs):
     """MNE ``notch_filter``; ``freqs`` is a number or a space-separated list."""
     target, obj = _target(dataset, userargs)
     _warn_if_rectified(obj, "filtering")
+    _data_picks(obj, userargs, "notch_filter")
     obj.notch_filter(_floats(userargs.pop("freqs")), **userargs)
     return dataset
 
@@ -168,6 +204,7 @@ def apply_baseline(dataset, userargs):
     """MNE ``Epochs.apply_baseline``; ``baseline`` is two space-separated times."""
     _, obj = _target(dataset, userargs, "epochs")
     obj.apply_baseline(_floats(userargs.pop("baseline")), **userargs)
+    _baseline_data_channels(obj)
     return dataset
 
 
@@ -181,12 +218,23 @@ def find_events(dataset, userargs):
 @step("preproc")
 def epochs(dataset, userargs):
     """:class:`mne.Epochs` from the data, the events and the config's
-    ``event_codes``; ``tmin`` and ``tmax`` default to -0.2 and 0.5."""
+    ``event_codes``; ``tmin`` and ``tmax`` default to -0.2 and 0.5.
+
+    For parcel or state time courses (misc channels, see
+    :mod:`osl_ephys.utils.picks`) the epochs keep only those channels unless
+    ``picks`` are given, and the baseline is applied to them too.
+    """
     tmin = userargs.pop("tmin", -0.2)
     tmax = userargs.pop("tmax", 0.5)
+    if "picks" not in userargs:
+        kind, names, _ = data_channels(dataset["raw"].info)
+        if names:
+            logger.info(f"epochs: picking the {len(names)} {kind[:-1]} channels")
+            userargs["picks"] = names
     dataset["epochs"] = mne.Epochs(
         dataset["raw"], dataset["events"], dataset["event_id"], tmin, tmax, **userargs
     )
+    _baseline_data_channels(dataset["epochs"])
     return dataset
 
 
