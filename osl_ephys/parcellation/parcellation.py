@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 import warnings
 from pathlib import Path
 import mne
@@ -1122,11 +1120,9 @@ def guess_parcellation(data, return_path=False):
 
 
 # The parcellation is recorded in info["description"] of the parcellated
-# data, next to the config blocks of the preprocessing, so that it travels
-# with the data into epochs and GLMs
-_RECORD = re.compile(
-    r"%% parcellation start %%(.*?)%% parcellation end %%", flags=re.DOTALL
-)
+# data, with the parcellation section of the config (see
+# osl_ephys.pipeline.provenance), so that it travels with the data into
+# epochs and GLMs
 
 # Parcel data has none of these channel types
 _SENSOR_TYPES = dict(
@@ -1134,7 +1130,7 @@ _SENSOR_TYPES = dict(
 )
 
 
-def record_parcellation(info, parcellation_file, freesurfer=False, **details):
+def record_parcellation(info, parcellation_file, freesurfer=False, entry=None, **details):
     """Record the parcellation of parcel time courses in their ``info``.
 
     Parameters
@@ -1146,17 +1142,21 @@ def record_parcellation(info, parcellation_file, freesurfer=False, **details):
         annotation.
     freesurfer : bool, optional
         Whether it is a FreeSurfer annotation.
+    entry : dict, optional
+        The record of the parcellation section to add the atlas to (see
+        :func:`osl_ephys.pipeline.provenance.record`); a new one by default.
     **details
-        Anything else to record, e.g. ``source_method``.
+        Anything else to record about it, e.g. ``source_method``.
     """
-    record = {
+    from osl_ephys.pipeline import provenance
+
+    entry = dict(entry or provenance.record("parcellation"))
+    entry["atlas"] = {
         "parcellation_file": Path(str(parcellation_file)).name,
         "freesurfer": bool(freesurfer),
         **details,
     }
-    text = f"%% parcellation start %% {json.dumps(record)} %% parcellation end %%"
-    description = info["description"]
-    info["description"] = f"{description}\n\n{text}" if description else text
+    provenance.add_block(info, entry)
 
 
 def get_parcellation(info):
@@ -1180,9 +1180,14 @@ def get_parcellation(info):
         ``freesurfer``, and whatever else was recorded; ``guessed`` is True
         when it was guessed. None if the data is not parcel time courses.
     """
-    records = _RECORD.findall(info["description"] or "")
-    if records:
-        return json.loads(records[-1])
+    from osl_ephys.pipeline import provenance
+
+    for entry in reversed(provenance.read_blocks(info, "parcellation")):
+        if "atlas" in entry:
+            return dict(entry["atlas"])
+        # Recorded before the record held the section's config
+        if "parcellation_file" in entry:
+            return {k: v for k, v in entry.items() if k != "section"}
     misc = mne.pick_types(info, misc=True, exclude=[])
     names = [info["ch_names"][i] for i in misc]
     if (

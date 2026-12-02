@@ -14,8 +14,6 @@ import inspect
 import logging
 import os
 import pickle
-import re
-from datetime import datetime
 from pathlib import Path
 
 import mne
@@ -85,44 +83,40 @@ def import_data(infile, preload=True):
 
 
 def get_config_from_fif(inst):
-    """The configs recorded in a preprocessed file's ``info["description"]``.
+    """The preprocessing configs recorded in a file's ``info["description"]``.
 
     Returns
     -------
     configs : list of dict
         One config per preprocessing run, oldest first.
     """
+    from osl_ephys.pipeline import provenance
     from osl_ephys.pipeline.config import load_config
 
-    texts = re.findall(
-        "%% config start %%(.*?)%% config end %%",
-        inst.info["description"] or "",
-        flags=re.DOTALL,
-    )
-    return [load_config(text) for text in texts]
+    return [
+        load_config(entry["config"])
+        for entry in provenance.read_blocks(inst.info, "preproc")
+        if entry.get("config", {}).get("preproc")
+    ]
 
 
 def append_preproc_info(dataset, config, extra_funcs=None):
-    """Record the config (and the source of any custom functions) in
-    ``info["description"]`` of the data and the epochs, with the date and
-    the osl-ephys version."""
-    from osl_ephys import __version__
+    """Record the preprocessing section of the config (see
+    :mod:`osl_ephys.pipeline.provenance`), and the source of any custom
+    functions, in ``info["description"]`` of the data and the epochs."""
+    from osl_ephys.pipeline import provenance
 
-    text = (
-        "\n\nOSL-EPHYS BATCH PROCESSING APPLIED ON "
-        f"{datetime.today().strftime('%d/%m/%Y %H:%M:%S')} \n"
-        f"VERSION: {__version__}\n"
-        f"%% config start %% \n{config} \n%% config end %%"
+    entry = provenance.record(
+        "preproc", steps=config.get("preproc"), meta=config.get("meta")
     )
-    for func in extra_funcs or []:
-        text += (
-            "\n\nCUSTOM FUNCTIONS USED:\n%% extra_funcs start %% \n"
-            f"{inspect.getsource(func)}\n%% extra_funcs end %%"
-        )
     for key in ("raw", "epochs"):
         if dataset.get(key) is not None:
             info = dataset[key].info
-            info["description"] = (info["description"] or "") + text
+            provenance.add_block(info, entry)
+            for func in extra_funcs or []:
+                provenance.add_text_block(
+                    info, "extra_funcs", inspect.getsource(func)
+                )
     return dataset
 
 

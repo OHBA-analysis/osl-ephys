@@ -7,6 +7,7 @@ import logging
 import mne
 
 from osl_ephys.parcellation import parcellation, plotting
+from osl_ephys.pipeline import provenance
 from osl_ephys.source_recon import freesurfer
 from osl_ephys.source_recon.beamforming import grid
 from osl_ephys.source_recon.steps import beamform, minimum_norm
@@ -83,10 +84,16 @@ def parcellate(dataset, userargs):
     parc_raw = parcellation.convert_to_mne_raw(
         parcel_data, data, ch_names=names, extra_chans=extra_chans
     )
+    # The records of the sections before it, then this parcellation with its
+    # atlas (see osl_ephys.pipeline.provenance)
+    *earlier, own = dataset.get("provenance") or [None]
+    for entry in earlier:
+        provenance.add_block(parc_raw.info, entry)
     parcellation.record_parcellation(
         parc_raw.info,
         parcellation_file,
         freesurfer=fs_route,
+        entry=own,
         n_parcels=int(parcel_data.shape[0]),
         source_method=source_method,
         orthogonalisation=orthogonalisation,

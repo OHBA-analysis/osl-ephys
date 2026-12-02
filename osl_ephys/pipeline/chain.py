@@ -231,9 +231,38 @@ def _run_source_recon(
     extra_funcs,
     surface_extraction_method,
 ):
-    """The coregistration, source reconstruction and parcellation sections."""
+    """The coregistration, source reconstruction and parcellation sections.
+
+    Each section is recorded (see :mod:`osl_ephys.pipeline.provenance`): the
+    per-subject steps with the subject's surfaces, the others with the
+    session, and the parcellation copies the records into the parcel file.
+    """
+    from osl_ephys.pipeline import provenance
+
+    paths = dataset["paths"]
     for section in sections:
-        for name, userargs in cfg.steps(config, section):
+        steps = cfg.steps(config, section)
+        if section == "parcellation":
+            # The latest records of the sections before it, in pipeline order
+            # (the subject's surfaces first), then this parcellation
+            earlier = [
+                e
+                for e in provenance.read_records(paths["surfaces_dir"])
+                + provenance.read_records(paths["session_dir"])
+                if e["section"] in ("coreg", "source_recon")
+            ]
+            earlier.sort(key=lambda e: provenance.SECTIONS.index(e["section"]))
+            dataset["provenance"] = earlier + [
+                provenance.record(section, steps=[{n: kw} for n, kw in steps])
+            ]
+        recorded = {"subject": [], "session": []}
+        for name, userargs in steps:
             step = registry.find_function(name, section, extra_funcs)
             logger.info(f"Running {name}")
             dataset = step.func(dataset, deepcopy(userargs))
+            recorded[step.per].append({name: userargs})
+        for per, directory in (("subject", "surfaces_dir"), ("session", "session_dir")):
+            if recorded[per]:
+                provenance.write_record(
+                    paths[directory], provenance.record(section, steps=recorded[per])
+                )

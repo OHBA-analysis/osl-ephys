@@ -6,7 +6,8 @@ import pytest
 
 from osl_ephys import files
 from osl_ephys.parcellation.parcellation import get_parcellation
-from osl_ephys.pipeline import run_batch
+from osl_ephys.pipeline import provenance, run_batch
+from osl_ephys.pipeline.config import load_config
 
 CONFIG = """
 preproc:
@@ -58,6 +59,13 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             "orthogonalisation": "symmetric",
         }
         assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
+        # The records of the sign-flipped file put the config back together
+        flipped = mne.io.read_info(tmp_path / id_ / f"{id_}_sflip_parc-raw.fif", verbose=False)
+        (pipeline,) = provenance.get_pipeline(flipped)
+        expected = load_config(CONFIG)
+        assert {s: pipeline[s] for s in expected if s != "meta"} == {
+            s: expected[s] for s in expected if s != "meta"
+        }
     assert (tmp_path / "qc" / "parc" / "elekta" / "psd_topo.webp").exists()
     assert (tmp_path / "qc" / "coreg" / "elekta" / "coreg.webp").exists()
     assert (tmp_path / "qc" / "sign_flip" / "sign_flip.webp").exists()

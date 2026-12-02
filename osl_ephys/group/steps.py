@@ -12,6 +12,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from osl_ephys.group import sign_flipping
+from osl_ephys.pipeline import provenance
 from osl_ephys.pipeline.registry import step
 
 logger = logging.getLogger("osl_ephys")
@@ -38,13 +39,15 @@ _SOLVERS = {
 
 
 def _flip_file(
-    parc_file, template_cov, out, n_embeddings, standardize, method, options
+    parc_file, template_cov, out, n_embeddings, standardize, method, options, entry
 ):
     """Flip the parcel signs of one file to match the template covariance.
 
     ``method`` is ``coordinate_ascent`` (the default search) or one of the
-    solvers in ``_SOLVERS``, with that solver's options. Returns the
-    correlation with the template before and after flipping.
+    solvers in ``_SOLVERS``, with that solver's options. ``entry`` is the
+    record of the step (see :mod:`osl_ephys.pipeline.provenance`), written
+    into the flipped file with the correlations. Returns the correlation
+    with the template before and after flipping.
     """
     if method not in (None, "coordinate_ascent", "random", *_SOLVERS):
         raise ValueError(
@@ -63,6 +66,13 @@ def _flip_file(
         )
     logger.info(f"Template correlation {before:.3f} -> {after:.3f} ({method})")
     raw._data[picks] *= np.asarray(flips)[:, None]
+    entry = dict(entry)
+    entry["sign_flip"] = {
+        **entry.get("sign_flip", {}),
+        "correlation_before": float(before),
+        "correlation_after": float(after),
+    }
+    provenance.add_block(raw.info, entry)
     raw.save(str(out), overwrite=True, verbose=False)
     return float(before), float(after)
 
@@ -76,6 +86,9 @@ def fix_sign_ambiguity(dataset, userargs):
     ``belief_propagation`` or ``sdp``, plus that solver's options). Writes
     ``<id>_sflip_parc-raw.fif``.
     """
+    entry = provenance.record(
+        "parcellation", steps=[{"fix_sign_ambiguity": dict(userargs)}]
+    )
     n_embeddings = userargs.pop("n_embeddings", 15)
     standardize = userargs.pop("standardize", True)
     method = userargs.pop("method", "coordinate_ascent")
@@ -83,8 +96,16 @@ def fix_sign_ambiguity(dataset, userargs):
     cov = _template_cov(_parc_file(dataset, template), n_embeddings, standardize)
     id_ = dataset["session"]["id"]
     out = _parc_file(dataset, id_).with_name(f"{id_}_sflip_parc-raw.fif")
+    entry["sign_flip"] = {"template": template}
     _flip_file(
-        _parc_file(dataset, id_), cov, out, n_embeddings, standardize, method, userargs
+        _parc_file(dataset, id_),
+        cov,
+        out,
+        n_embeddings,
+        standardize,
+        method,
+        userargs,
+        entry,
     )
     return dataset
 
@@ -99,6 +120,7 @@ def sign_flip(dataset, userargs):
     ``fix_sign_ambiguity``).
     """
     userargs.pop("run_on_group", None)
+    steps = [{"sign_flip": dict(userargs)}]
     n_embeddings = userargs.pop("n_embeddings", 15)
     standardize = userargs.pop("standardize", True)
     method = userargs.pop("method", "coordinate_ascent")
@@ -147,8 +169,11 @@ def sign_flip(dataset, userargs):
     for id_, f in parc_files.items():
         if id_ in covs:
             out = f.with_name(f"{id_}_sflip_parc-raw.fif")
+            entry = provenance.record(
+                "group", steps=steps, sign_flip={"template": template}
+            )
             before, after = _flip_file(
-                f, covs[template], out, n_embeddings, standardize, method, userargs
+                f, covs[template], out, n_embeddings, standardize, method, userargs, entry
             )
             results[id_] = {"before": before, "after": after}
     if dataset.get("qc_dir") is not None:

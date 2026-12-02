@@ -83,8 +83,14 @@ def test_run_batch_with_only_group_steps(tmp_path):
     results = run_batch(config, [{"id": id_} for id_ in ids], tmp_path, qc_dir=False)
 
     assert results == []
+    from osl_ephys.pipeline import provenance
+
     for id_ in ids:
-        assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
+        flipped = tmp_path / id_ / f"{id_}_sflip_parc-raw.fif"
+        (entry,) = provenance.read_blocks(mne.io.read_info(flipped, verbose=False), "group")
+        assert entry["config"] == {"group": [{"sign_flip": {"n_embeddings": 3}}]}
+        assert entry["sign_flip"]["template"] in ids
+        assert {"correlation_before", "correlation_after"} <= set(entry["sign_flip"])
     assert not list((tmp_path / "logs").glob("*.log*"))
     assert summary.read_text() == "id,status,seconds,message\nsub-01_run-01,ok,1.0,\n"
 
