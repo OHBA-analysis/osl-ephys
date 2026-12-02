@@ -261,6 +261,7 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
             name, "group", extra_funcs, target=userargs.get("target", "raw")
         )
         dataset = step.func(dataset, userargs)
+    _save_group_figures(dataset["fig"], outdir, qc_dir)
     # Only what the group steps produced is written, next to the sessions
     produced = [k for k in dataset if k not in inputs and k not in ("fig", "template")]
     if produced:
@@ -273,6 +274,22 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
             overwrite=overwrite,
             skip=[k for k in dataset if k not in produced],
         )
+
+
+def _save_group_figures(figures, outdir, qc_dir):
+    """The figures the group steps made (``dataset["fig"]``, by name): as PNG
+    next to the group results, and in ``qc_dir/group`` for the report's group
+    view."""
+    import matplotlib.pyplot as plt
+
+    from osl_ephys.report import save_figure
+
+    for name, fig in figures.items():
+        fig.savefig(Path(outdir) / f"{name}.png")
+        if qc_dir is not None:
+            save_figure(fig, Path(qc_dir) / "group" / f"{name}.webp", close=False)
+        plt.close(fig)
+        logger.info(f"Saved the group figure '{name}'")
 
 
 def _report(qc_dir, sessions, outdir):

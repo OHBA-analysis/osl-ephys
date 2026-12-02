@@ -161,3 +161,27 @@ def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
     config = "group:\n  - sign_flip: {n_embeddings: 3}"
     with pytest.raises(ValueError, match="at least two sessions; 1 found"):
         run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, qc_dir=False)
+
+
+def plot_group_mean(dataset, userargs):
+    """A custom group step that makes a figure."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    dataset["fig"]["group_mean"] = fig
+    return dataset
+
+
+def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
+    import json
+    import re
+
+    config = "group:\n  - plot_group_mean: {}"
+    run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, extra_funcs=[plot_group_mean])
+    assert (tmp_path / "group_mean.png").exists()
+    assert (tmp_path / "qc" / "group" / "group_mean.webp").exists()
+    page = (tmp_path / "qc" / "report.html").read_text()
+    data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
+    assert data["group"] == ["group/group_mean.webp"]
+    assert not any("sign_flip" in p for plots in data["tabs"].values() for p in plots)

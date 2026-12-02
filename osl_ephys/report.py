@@ -65,9 +65,18 @@ TABS = {
         "parc/{id}/psd_topo.webp",
         "parc/{id}/power_maps.webp",
     ],
-    "Sign flipping": [
-        "sign_flip/sign_flip.webp",
-    ],
+}
+
+# Plots of the whole group rather than of a session, shown in the group view:
+# the sign flipping QC, and the figures the group steps made (qc/group)
+GROUP_PLOTS = ["sign_flip/sign_flip.webp"]
+
+# Notes shown under the group plots; a group step's figure has its name
+GROUP_CAPTIONS = {
+    "sign_flip/sign_flip.webp": (
+        "Sign flipping: correlation of each session's embedded covariance with "
+        "the template session's, before and after flipping."
+    ),
 }
 
 # Notes shown under the plots of a tab
@@ -82,10 +91,6 @@ CAPTIONS = {
     ),
     "MNI Registration": (
         "Red: edges of the MNI152 template. They should follow the anatomy."
-    ),
-    "Sign flipping": (
-        "Correlation of each session's embedded covariance with the template "
-        "session's, before and after flipping."
     ),
 }
 
@@ -237,6 +242,10 @@ button {
 button:hover {
     background: #e8e8e8;
 }
+#group-button.active {
+    background: #dbe9ff;
+    font-weight: bold;
+}
 #plot-pane {
     flex: 1;
     display: flex;
@@ -294,6 +303,8 @@ const columns = DATA.columns, rows = DATA.rows, tabs = Object.keys(DATA.tabs);
 const nInfo = 3;  // id, subject and head model come before the metrics
 const pageSize = 200;
 let order = [], selected = 0, tab = 0, sortColumn = null, ascending = true;
+// Whether the plot pane shows the group plots instead of the selected session's
+let groupView = false;
 
 // Values far from the rest of a column are highlighted: more than 5 scaled
 // median absolute deviations from the median (and anything that is true)
@@ -379,13 +390,24 @@ function render() {
     const tr = document.getElementById(`row-${selected}`);
     if (tr) tr.scrollIntoView({block: 'nearest'});
 
-    // Tabs
+    // Tabs, none active in the group view
     document.getElementById('tabs').innerHTML = tabs.map((name, t) =>
-        `<button class="${t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
+        `<button class="${!groupView && t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
     ).join('');
+    document.getElementById('group-button').className = groupView ? 'active' : '';
+
+    // The group plots, each under its name
+    const plots = document.getElementById('plots');
+    if (groupView) {
+        plots.innerHTML = '<h2>Group</h2>' + DATA.group.map(file =>
+            `<img src="${file}" onerror="missing(this)">`
+            + `<p class="caption">${DATA.group_captions[file]
+                || file.split('/').pop().replace('.webp', '')}</p>`
+        ).join('') + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
+        return;
+    }
 
     // Plots of the selected session
-    const plots = document.getElementById('plots');
     if (order.length === 0) {
         plots.innerHTML = '<div class="placeholder">No sessions</div>';
         return;
@@ -409,11 +431,18 @@ function missing(img) {
 function select(i) {
     if (i < 0 || i >= order.length) return;
     selected = i;
+    groupView = false;
     render();
 }
 
 function showTab(t) {
     tab = (t + tabs.length) % tabs.length;
+    groupView = false;
+    render();
+}
+
+function showGroup() {
+    groupView = true;
     render();
 }
 
@@ -427,6 +456,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
 });
 
+document.getElementById('group-button').hidden = DATA.group.length === 0;
 update();
 """
 
@@ -642,6 +672,15 @@ def _discovered_plots(qc_dir: Path, pattern: str) -> list[str]:
     return [f"preproc/{{id}}/{name}" for name in names]
 
 
+def _group_plots(qc_dir: Path) -> list[str]:
+    """The group plots that exist, as paths relative to the QC directory."""
+    plots = [p for p in GROUP_PLOTS if (qc_dir / p).exists()]
+    group = qc_dir / "group"
+    if group.is_dir():
+        plots += [f"group/{p.name}" for p in sorted(group.glob("*.webp"))]
+    return plots
+
+
 def generate_report(
     qc_dir: str | Path,
     sessions: list[dict],
@@ -653,7 +692,9 @@ def generate_report(
 
     Builds a table with one row per session from the QC files the pipeline
     steps have saved so far, shown next to the QC plots of the selected
-    session. The table can be sorted by each metric and filtered, and values
+    session, or next to the group plots (the sign flipping and the figures of
+    the group steps) with the "Group results" button. The table can be sorted
+    by each metric and filtered, and values
     far from the rest of their column are highlighted. Sessions are navigated
     with the up/down arrows and the plots with the left/right arrows.
 
@@ -720,6 +761,8 @@ def generate_report(
         "rows": data["data"],
         "tabs": tabs,
         "captions": CAPTIONS,
+        "group": _group_plots(qc_dir),
+        "group_captions": GROUP_CAPTIONS,
     }
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -737,6 +780,7 @@ def generate_report(
 <input type="text" id="filter" placeholder="Filter sessions..." oninput="update()">
 <label><input type="checkbox" id="only-flagged" onchange="update()"> highlighted only</label>
 <span id="count"></span>
+<button id="group-button" onclick="showGroup()" hidden>Group results</button>
 <span class="info">&#8593;&#8595; sessions &nbsp; &#8592;&#8594; plots &nbsp; | &nbsp; Generated: {timestamp}</span>
 </header>
 <main>
