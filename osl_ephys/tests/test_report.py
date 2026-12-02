@@ -3,6 +3,7 @@
 import json
 
 import mne
+import numpy as np
 import pytest
 
 from osl_ephys import files
@@ -66,3 +67,18 @@ def test_gen_report_from_fif(raw, tmp_path):
     path = gen_report_from_fif([str(fif)], tmp_path / "qc", plots=["psd"])
     assert path.exists()
     assert (tmp_path / "qc" / "preproc" / "elekta" / "psd.webp").exists()
+
+
+@pytest.mark.parametrize("n_parcels, drawn", [(52, True), (7, False)], ids=["known atlas", "unknown atlas"])
+def test_frequency_bands_of_parcel_data(n_parcels, drawn):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from osl_ephys.preproc.qc import plot_frequency_bands
+
+    info = mne.create_info([f"parcel_{i}" for i in range(n_parcels)], 250.0, "misc")
+    with info._unlock():
+        info["lowpass"] = 45.0
+    data = np.random.default_rng(0).standard_normal((n_parcels, 250 * 20))
+    fig = plot_frequency_bands(mne.io.RawArray(data, info, verbose=False))
+    assert (fig is not None) == drawn

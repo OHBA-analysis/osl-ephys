@@ -230,19 +230,23 @@ def plot_frequency_bands(raw, filename=None):
     parc = get_parcellation(raw.info)
     is_parc = parc is not None
     if is_parc:
+        # Parcels are drawn on the brain from their atlas, which must be a
+        # volumetric one that is known; they have no sensor positions
+        if parc["parcellation_file"] is None or parc["freesurfer"]:
+            return None
         groups = {"Parcels": mne.pick_types(raw.info, misc=True, exclude="bads")}
     else:
         groups = _channel_types(raw)
         groups.pop("CSD", None)
         # The CTF reference sensors share positions, so cannot be a topography
         groups.pop("Reference gradiometers", None)
-    # Only the channel types with positions can be drawn as topographies
-    for name, picks in list(groups.items()):
-        try:
-            if raw.copy().pick(picks).get_montage() is None:
+        # Only the channel types with positions can be drawn as topographies
+        for name, picks in list(groups.items()):
+            try:
+                if raw.copy().pick(picks).get_montage() is None:
+                    del groups[name]
+            except Exception:
                 del groups[name]
-        except Exception:
-            del groups[name]
     if not groups:
         return None
 
@@ -270,7 +274,7 @@ def plot_frequency_bands(raw, filename=None):
         for col, (f1, f2) in enumerate(bands):
             ax = axes[row, col]
             inds = (psd.freqs > f1) & (psd.freqs <= f2)
-            p = psd.get_data()[:, inds].mean(axis=1)
+            p = psd.get_data(picks="all")[:, inds].mean(axis=1)
             if is_parc:
                 plot_source_topo(
                     p / p.std(), parc["parcellation_file"], axis=ax, cmap="hot"
