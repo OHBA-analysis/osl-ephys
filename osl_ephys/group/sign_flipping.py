@@ -19,6 +19,7 @@ import numpy as np
 
 from osl_ephys.utils import processing
 from osl_ephys.parcellation.parcellation import convert_to_mne_raw, save_as_fif
+from osl_ephys.utils.picks import data_picks
 
 logger = logging.getLogger("osl_ephys")
 
@@ -358,7 +359,7 @@ def sign_flip_mne_raw(
     output_file: Optional[str] = None,
     n_embeddings: int = 15,
     standardize: bool = True,
-    picks: str = "misc",
+    picks: Union[str, list, None] = None,
     extra_chans: Union[str, list, None] = "stim",
 ) -> Union[Tuple[np.ndarray, float], "mne.io.Raw"]:
     """Sign flip a parcellated fif file to match a template covariance.
@@ -387,9 +388,10 @@ def sign_flip_mne_raw(
         Number of time-delay embeddings used to build the covariances.
     standardize : bool, optional
         Standardize the embedded data before computing the covariance.
-    picks : str, optional
-        Channel type holding the parcel time courses. Parcellated fif files
-        written by osl-ephys store parcels as ``"misc"`` channels.
+    picks : str or list of str, optional
+        The channels holding the parcel time courses; by default the parcel
+        channels (see :func:`osl_ephys.utils.picks.data_picks`), which are
+        ``misc`` channels.
     extra_chans : str or list of str, optional
         Extra channels (e.g. ``"stim"``) to copy from the input to the output.
         Passed to :func:`osl_ephys.parcellation.save_as_fif`.
@@ -416,6 +418,8 @@ def sign_flip_mne_raw(
     else:
         raw = mne.io.read_raw_fif(str(fif), preload=True)
 
+    if picks is None:
+        picks = data_picks(raw.info)
     parcel_data = raw.get_data(picks=picks, reject_by_annotation="omit")
 
     flipped_data, _, _ = sign_flip(parcel_data, template_cov, n_embeddings, standardize)

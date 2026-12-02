@@ -234,7 +234,9 @@ def plot_frequency_bands(raw, filename=None):
         # volumetric one that is known; they have no sensor positions
         if parc["parcellation_file"] is None or parc["freesurfer"]:
             return None
-        groups = {"Parcels": mne.pick_types(raw.info, misc=True, exclude="bads")}
+        from osl_ephys.utils.picks import data_picks
+
+        groups = {"Parcels": mne.pick_channels(raw.ch_names, data_picks(raw.info), exclude=raw.info["bads"], ordered=True)}
     else:
         groups = _channel_types(raw)
         groups.pop("CSD", None)

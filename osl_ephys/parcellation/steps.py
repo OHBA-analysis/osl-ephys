@@ -94,6 +94,7 @@ def parcellate(dataset, userargs):
         parcellation_file,
         freesurfer=fs_route,
         entry=own,
+        channels=parc_raw.ch_names[: parcel_data.shape[0]],
         n_parcels=int(parcel_data.shape[0]),
         source_method=source_method,
         orthogonalisation=orthogonalisation,

@@ -11,6 +11,7 @@ from matplotlib.colors import ListedColormap
 from scipy import signal, stats
 
 from osl_ephys.utils.misc import lazy_import
+from osl_ephys.utils.picks import data_channels
 
 # glmtools and sails are pip-only, so they are imported when a GLM is fitted
 glm = lazy_import("glmtools")
@@ -1226,9 +1227,7 @@ def plot_sensor_data(
         parcellation_file = _parcellation_file(info)
         if parcellation_file is not None:
             colors = get_source_colors(parcellation_file)
-        elif np.any(["state" in ch for ch in info["ch_names"]]) or np.any(
-            ["mode" in ch for ch in info["ch_names"]]
-        ):
+        elif data_channels(info)[0] == "states":
             colors = None
         else:
             colors, pos, outlines = get_mne_sensor_cols(info)

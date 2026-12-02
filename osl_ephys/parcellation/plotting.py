@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import scipy.sparse.linalg
 from scipy.signal import welch
 from nilearn.plotting import plot_markers, plot_glass_brain
+from osl_ephys.utils.picks import data_picks
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from osl_ephys.parcellation import nii
 from osl_ephys.files.functions import find_file
@@ -47,11 +48,11 @@ def plot_psds(
     if "epo.fif" in parc_fif:
         epochs = mne.read_epochs(parc_fif)
         fs = epochs.info["sfreq"]
-        parc_ts = epochs.get_data(picks="misc")
+        parc_ts = epochs.get_data(picks=data_picks(epochs.info))
     else:
         raw = mne.io.read_raw_fif(parc_fif)
         fs = raw.info["sfreq"]
-        parc_ts = raw.get_data(picks="misc", reject_by_annotation="omit")
+        parc_ts = raw.get_data(picks=data_picks(raw.info), reject_by_annotation="omit")
 
     if parc_ts.ndim == 3:
         # Calculate PSD for each epoch individually and average.
@@ -136,10 +137,10 @@ def _save_qc_plots(
     # Load data and compute PSD once
     if "epo.fif" in parc_fif:
         parc_raw = mne.read_epochs(parc_fif)
-        parc_ts = parc_raw.get_data(picks="misc")
+        parc_ts = parc_raw.get_data(picks=data_picks(parc_raw.info))
     else:
         parc_raw = mne.io.read_raw_fif(parc_fif)
-        parc_ts = parc_raw.get_data(picks="misc", reject_by_annotation="omit")
+        parc_ts = parc_raw.get_data(picks=data_picks(parc_raw.info), reject_by_annotation="omit")
 
     fs = parc_raw.info["sfreq"]
     save_summary(

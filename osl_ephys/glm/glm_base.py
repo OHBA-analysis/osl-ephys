@@ -13,6 +13,7 @@ from matplotlib.patches import ConnectionPatch
 from nilearn.plotting import plot_markers
 
 from osl_ephys.utils.misc import lazy_import
+from osl_ephys.utils.picks import data_channels
 
 # glmtools is pip-only, so it is imported when a GLM is fitted
 glm = lazy_import("glmtools")
@@ -179,9 +180,7 @@ class GroupGLMBaseResult:
             adjacency = csr_array(
                 parcellation.spatial_dist_adjacency(parcellation_file, dist=dist)
             )
-        elif np.any(["state" in ch for ch in self.info["ch_names"]]) or np.any(
-            ["mode" in ch for ch in self.info["ch_names"]]
-        ):
+        elif data_channels(self.info)[0] == "states":
             adjacency = csr_array(np.eye(len(self.info["ch_names"])))
         else:
             channel_types = [
@@ -976,9 +975,7 @@ def plot_sensor_data(
         parcellation_file = _parcellation_file(info)
         if parcellation_file is not None:
             colors = get_source_colors(parcellation_file)
-        elif np.any(["state" in ch for ch in info["ch_names"]]) or np.any(
-            ["mode" in ch for ch in info["ch_names"]]
-        ):
+        elif data_channels(info)[0] == "states":
             colors = None
         else:
             colors, pos, outlines = get_mne_sensor_cols(info)

@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from osl_ephys.group import sign_flipping
 from osl_ephys.pipeline import provenance
 from osl_ephys.pipeline.registry import step
+from osl_ephys.utils.picks import data_picks
 
 logger = logging.getLogger("osl_ephys")
 
@@ -27,7 +28,7 @@ def _parc_file(dataset: dict, id_: str) -> Path:
 def _template_cov(parc_file, n_embeddings, standardize):
     raw = mne.io.read_raw_fif(str(parc_file), preload=True, verbose=False)
     return sign_flipping.calc_cov(
-        raw.get_data(picks="misc").T, n_embeddings, standardize
+        raw.get_data(picks=data_picks(raw.info)).T, n_embeddings, standardize
     )
 
 
@@ -54,7 +55,7 @@ def _flip_file(
             f"method must be 'coordinate_ascent' or one of {sorted(_SOLVERS)}."
         )
     raw = mne.io.read_raw_fif(str(parc_file), preload=True, verbose=False)
-    picks = mne.pick_types(raw.info, misc=True)
+    picks = mne.pick_channels(raw.ch_names, data_picks(raw.info), ordered=True)
     cov = sign_flipping.calc_cov(raw.get_data(picks).T, n_embeddings, standardize)
     before = sign_flipping.calc_corr(cov, template_cov, n_embeddings)
     if method in _SOLVERS:

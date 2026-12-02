@@ -12,6 +12,7 @@ import nibabel as nib
 from nilearn import plotting as nilearn_plotting
 from osl_ephys import files
 from osl_ephys.utils import misc
+from osl_ephys.utils.picks import data_picks
 from osl_ephys.session import Session, check_up_to_date
 from osl_ephys.source_recon.beamforming import lcmv, grid
 import os
@@ -1124,13 +1125,9 @@ def guess_parcellation(data, return_path=False):
 # osl_ephys.pipeline.provenance), so that it travels with the data into
 # epochs and GLMs
 
-# Parcel data has none of these channel types
-_SENSOR_TYPES = dict(
-    meg=True, ref_meg=True, eeg=True, seeg=True, ecog=True, dbs=True, fnirs=True
-)
-
-
-def record_parcellation(info, parcellation_file, freesurfer=False, entry=None, **details):
+def record_parcellation(
+    info, parcellation_file, freesurfer=False, entry=None, channels=None, **details
+):
     """Record the parcellation of parcel time courses in their ``info``.
 
     Parameters
@@ -1145,6 +1142,10 @@ def record_parcellation(info, parcellation_file, freesurfer=False, entry=None, *
     entry : dict, optional
         The record of the parcellation section to add the atlas to (see
         :func:`osl_ephys.pipeline.provenance.record`); a new one by default.
+    channels : list of str, optional
+        The channels that hold the parcel time courses, so that they can be
+        told apart from other misc channels (see
+        :func:`osl_ephys.utils.picks.data_picks`).
     **details
         Anything else to record about it, e.g. ``source_method``.
     """
@@ -1156,6 +1157,8 @@ def record_parcellation(info, parcellation_file, freesurfer=False, entry=None, *
         "freesurfer": bool(freesurfer),
         **details,
     }
+    if channels is not None:
+        entry["channels"] = list(channels)
     provenance.add_block(info, entry)
 
 
@@ -1163,10 +1166,11 @@ def get_parcellation(info):
     """The parcellation of parcel time courses.
 
     The parcellation recorded by :func:`record_parcellation` (the last one,
-    if the data was parcellated more than once). Data without a record whose
-    channels are all ``misc`` (apart from stim and the like, and not the
-    states or modes of osl-dynamics) is taken to be parcel data, and its
-    parcellation guessed from the number of channels.
+    if the data was parcellated more than once), if it fits the channels of
+    the data: the state time courses of osl-dynamics carry the record of the
+    parcel data they were inferred from. Parcel data without a record has
+    its parcellation guessed from the number of parcel channels (see
+    :func:`osl_ephys.utils.picks.data_channels`).
 
     Parameters
     ----------
@@ -1180,30 +1184,24 @@ def get_parcellation(info):
         ``freesurfer``, and whatever else was recorded; ``guessed`` is True
         when it was guessed. None if the data is not parcel time courses.
     """
-    from osl_ephys.pipeline import provenance
+    from osl_ephys.utils.picks import data_channels
 
-    for entry in reversed(provenance.read_blocks(info, "parcellation")):
+    kind, names, entry = data_channels(info)
+    if kind != "parcels":
+        return None
+    if entry is not None:
         if "atlas" in entry:
             return dict(entry["atlas"])
         # Recorded before the record held the section's config
-        if "parcellation_file" in entry:
-            return {k: v for k, v in entry.items() if k != "section"}
-    misc = mne.pick_types(info, misc=True, exclude=[])
-    names = [info["ch_names"][i] for i in misc]
-    if (
-        len(misc) == 0
-        or len(mne.pick_types(info, **_SENSOR_TYPES, exclude=[])) > 0
-        or any("state" in name or "mode" in name for name in names)
-    ):
-        return None
+        return {k: v for k, v in entry.items() if k not in ("section", "channels")}
     try:
-        fname = guess_parcellation(len(misc))
+        fname = guess_parcellation(len(names))
     except ValueError:
         fname = None
     return {
         "parcellation_file": fname,
         "freesurfer": fname is not None and not fname.endswith(".nii.gz"),
-        "n_parcels": len(misc),
+        "n_parcels": len(names),
         "guessed": True,
     }
 
@@ -1665,7 +1663,7 @@ def convert2source_estimate(
         subject = "fsaverage"
 
     if parc is None:
-        parc = guess_parcellation(np.ones(data.get_data(picks="misc").shape[0]))
+        parc = guess_parcellation(np.ones(data.get_data(picks=data_picks(data.info)).shape[0]))
 
     labels = load_parcellation(parc)
     nparc = len(labels)
@@ -1681,7 +1679,7 @@ def convert2source_estimate(
         kernel[v, i] = 1
 
     return mne.SourceEstimate(
-        (kernel, data.get_data(picks="misc")),
+        (kernel, data.get_data(picks=data_picks(data.info))),
         vertices,
         tmin=0,
         tstep=1 / data.info["sfreq"],
