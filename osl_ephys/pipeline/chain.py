@@ -221,6 +221,23 @@ def _preproc_report(dataset, qc_dir, outnames):
     )
 
 
+def _save_section_figures(figures, section, id_, paths, qc_dir):
+    """The figures the steps of a coreg, source_recon or parcellation section
+    added to ``dataset["fig"]``: as PNG in the session directory and in
+    ``qc_dir/custom/<id>`` for the report's Custom tab."""
+    import matplotlib.pyplot as plt
+
+    from osl_ephys.report import save_figure
+
+    for name, fig in figures.items():
+        filename = f"{section}_{name}"
+        paths["session_dir"].mkdir(parents=True, exist_ok=True)
+        fig.savefig(paths["session_dir"] / f"{filename}.png")
+        if qc_dir is not None:
+            save_figure(fig, Path(qc_dir) / "custom" / id_ / f"{filename}.webp", close=False)
+        plt.close(fig)
+
+
 def _run_source_recon(
     config,
     sections,
@@ -264,6 +281,7 @@ def _run_source_recon(
                 provenance.record(section, steps=[{n: kw} for n, kw in steps])
             ]
         recorded = {"subject": [], "session": []}
+        made_before = set(dataset["fig"])
         for name, userargs in steps:
             step = registry.find_function(name, section, extra_funcs)
             logger.info(f"Running {name}")
@@ -274,3 +292,5 @@ def _run_source_recon(
                 provenance.write_record(
                     paths[directory], provenance.record(section, steps=recorded[per])
                 )
+        made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
+        _save_section_figures(made, section, dataset["session"]["id"], paths, qc_dir)

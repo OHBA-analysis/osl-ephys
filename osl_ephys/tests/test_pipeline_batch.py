@@ -186,3 +186,29 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
     assert data["group_tabs"] == {"plot_group_mean": ["group/plot_group_mean/group_mean.webp"]}
     assert not any("sign_flip" in p for plots in data["tabs"].values() for p in plots)
+
+
+def plot_in_source_recon(dataset, userargs):
+    """A custom source_recon step that makes a figure."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 0])
+    dataset["fig"]["leadfield_check"] = fig
+    return dataset
+
+
+def test_figures_of_the_source_recon_sections_are_saved_and_shown(tmp_path):
+    import json
+    import re
+
+    config = "source_recon:\n  - plot_in_source_recon: {}"
+    sessions = [{"id": "s1", "smri_file": "t1.nii.gz"}, {"id": "s2", "smri_file": "t1.nii.gz"}]
+    results = run_batch(config, sessions, tmp_path, extra_funcs=[plot_in_source_recon])
+    assert {s for _, s, _, _ in results} == {"ok"}, results
+    for id_ in ("s1", "s2"):
+        assert (tmp_path / id_ / "source_recon_leadfield_check.png").exists()
+        assert (tmp_path / "qc" / "custom" / id_ / "source_recon_leadfield_check.webp").exists()
+    page = (tmp_path / "qc" / "report.html").read_text()
+    data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
+    assert "custom/{id}/source_recon_leadfield_check.webp" in data["tabs"]["Custom"]

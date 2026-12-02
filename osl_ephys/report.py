@@ -851,6 +851,10 @@ def generate_report(
     tabs = {name: list(plots) for name, plots in TABS.items()}
     tabs["Artefacts"] += _discovered_plots(qc_dir, "ica_*.webp")
     custom = _discovered_plots(qc_dir, "custom_*.webp")
+    # The custom figures of the coreg, source_recon and parcellation sections
+    if (qc_dir / "custom").is_dir():
+        names = sorted({p.name for p in (qc_dir / "custom").glob("*/*.webp")})
+        custom += [f"custom/{{id}}/{name}" for name in names]
     if custom:
         tabs["Custom"] = custom
 
