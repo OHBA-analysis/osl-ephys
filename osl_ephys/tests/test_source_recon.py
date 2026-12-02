@@ -42,6 +42,8 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
     assert {s for _, s, _, _ in results} == {"ok"}, results
 
     for id_ in ("elekta", "elekta2"):
+        session_record = [e for e in provenance.read_records(tmp_path / id_) if e["section"] == "session"]
+        assert session_record[0]["subject"] == "sub-01"
         coreg = tmp_path / id_ / "coreg"
         assert (coreg / "head_scaledmri-trans.fif").exists()
         assert (coreg / "coreg.png").exists()

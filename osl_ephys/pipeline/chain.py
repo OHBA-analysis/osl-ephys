@@ -240,6 +240,14 @@ def _run_source_recon(
     from osl_ephys.pipeline import provenance
 
     paths = dataset["paths"]
+    # Which subject and head model the session belongs to, so that a later run
+    # given only the session ids (e.g. a group step) still finds them
+    session = dataset["session"]
+    known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
+    if known:
+        provenance.write_record(
+            paths["session_dir"], provenance.record("session", **known)
+        )
     for section in sections:
         steps = cfg.steps(config, section)
         if section == "parcellation":

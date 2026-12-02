@@ -82,3 +82,20 @@ def test_frequency_bands_of_parcel_data(n_parcels, drawn):
     data = np.random.default_rng(0).standard_normal((n_parcels, 250 * 20))
     fig = plot_frequency_bands(mne.io.RawArray(data, info, verbose=False))
     assert (fig is not None) == drawn
+
+
+def test_a_run_given_only_ids_finds_the_recorded_subject(tmp_path):
+    from osl_ephys.pipeline import provenance
+    from osl_ephys.report import _session_row
+
+    provenance.write_record(
+        tmp_path / "s1", provenance.record("session", subject="sub-01", head_model_id="s0")
+    )
+    row = _session_row({"id": "s1"}, tmp_path / "qc", tmp_path, {}, None)
+    assert (row["subject"], row["head_model"]) == ("sub-01", "s0")
+    assert "section" not in row and "date" not in row
+    # What the run was given comes first
+    row = _session_row({"id": "s1", "subject": "x"}, tmp_path / "qc", tmp_path, {}, None)
+    assert row["subject"] == "x"
+    # A session never coregistered is its own subject
+    assert _session_row({"id": "s2"}, tmp_path / "qc", tmp_path, {}, None)["subject"] == "s2"

@@ -526,6 +526,15 @@ def _session_row(
         that have been saved.
     """
     id_ = session["id"]
+    if outdir is not None and not {"subject", "head_model_id"} <= set(session):
+        # The subject and head model recorded when the session was
+        # coregistered, for a run that was given only the session ids
+        from osl_ephys.pipeline import provenance
+
+        recorded = provenance.read_records(Path(outdir) / id_)
+        recorded = next((e for e in recorded if e["section"] == "session"), {})
+        known = {k: recorded[k] for k in ("subject", "head_model_id") if k in recorded}
+        session = {**known, **session}
     subject = session.get("subject", id_)
     head_model = session.get("head_model_id", id_)
     row = {"Session": id_, "subject": subject, "head_model": head_model}
