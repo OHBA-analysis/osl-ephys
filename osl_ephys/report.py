@@ -67,9 +67,13 @@ TABS = {
     ],
 }
 
-# Plots of the whole group rather than of a session, shown in the group view:
-# the sign flipping QC, and the figures the group steps made (qc/group)
-GROUP_PLOTS = ["sign_flip/sign_flip.webp"]
+# The group view has a tab per kind of analysis. The figures of the group
+# steps are in qc/group/<step>; a step's tab is named here (the GLM steps
+# share one), any other step's tab after the step
+GROUP_TABS = {"sign_flip": "Sign flipping", "glm_": "Statistics"}
+
+# QC plots a group step saves itself, by tab
+GROUP_PLOTS = {"Sign flipping": ["sign_flip/sign_flip.webp"]}
 
 # Notes shown under the group plots; a group step's figure has its name
 GROUP_CAPTIONS = {
@@ -170,11 +174,52 @@ main {
     min-height: 0;
 }
 #table-pane {
-    max-width: 60%;
+    flex: 0 0 auto;
+    width: 45%;
+    min-width: 120px;
     display: flex;
     flex-direction: column;
     background: #fff;
-    border-right: 1px solid #ddd;
+}
+/* Dragged to share the width between the table and the plots */
+#divider {
+    flex: 0 0 6px;
+    cursor: col-resize;
+    background: #ddd;
+}
+#divider:hover, body.dragging #divider {
+    background: #9bb8e0;
+}
+body.dragging {
+    user-select: none;
+    cursor: col-resize;
+}
+#session-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+/* The group mode shows the group plots only */
+body.group-mode #table-pane, body.group-mode #divider, body.group-mode #session-controls {
+    display: none;
+}
+#mode button {
+    border-radius: 0;
+}
+#mode button:first-child {
+    border-radius: 4px 0 0 4px;
+}
+#mode button:last-child {
+    border-radius: 0 4px 4px 0;
+    border-left: none;
+}
+#mode button.active {
+    background: #dbe9ff;
+    font-weight: bold;
+}
+#mode button:disabled {
+    color: #bbb;
+    cursor: default;
 }
 #table-scroll {
     flex: 1;
@@ -242,10 +287,6 @@ button {
 button:hover {
     background: #e8e8e8;
 }
-#group-button.active {
-    background: #dbe9ff;
-    font-weight: bold;
-}
 #plot-pane {
     flex: 1;
     display: flex;
@@ -303,8 +344,10 @@ const columns = DATA.columns, rows = DATA.rows, tabs = Object.keys(DATA.tabs);
 const nInfo = 3;  // id, subject and head model come before the metrics
 const pageSize = 200;
 let order = [], selected = 0, tab = 0, sortColumn = null, ascending = true;
-// Whether the plot pane shows the group plots instead of the selected session's
-let groupView = false;
+// 'sessions': the table and the selected session's plots; 'group': the group
+// plots only, in a tab per kind of analysis
+const groupTabs = Object.keys(DATA.group_tabs);
+let mode = 'sessions', groupTab = 0;
 
 // Values far from the rest of a column are highlighted: more than 5 scaled
 // median absolute deviations from the median (and anything that is true)
@@ -390,22 +433,25 @@ function render() {
     const tr = document.getElementById(`row-${selected}`);
     if (tr) tr.scrollIntoView({block: 'nearest'});
 
-    // Tabs, none active in the group view
-    document.getElementById('tabs').innerHTML = tabs.map((name, t) =>
-        `<button class="${!groupView && t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
-    ).join('');
-    document.getElementById('group-button').className = groupView ? 'active' : '';
-
-    // The group plots, each under its name
     const plots = document.getElementById('plots');
-    if (groupView) {
-        plots.innerHTML = '<h2>Group</h2>' + DATA.group.map(file =>
+    if (mode === 'group') {
+        // The group tabs, and the plots of the open one, each under its name
+        document.getElementById('tabs').innerHTML = groupTabs.map((name, t) =>
+            `<button class="${t === groupTab ? 'active' : ''}" onclick="showGroupTab(${t})">${name}</button>`
+        ).join('');
+        const name = groupTabs[groupTab];
+        plots.innerHTML = `<h2>Group: ${name}</h2>` + DATA.group_tabs[name].map(file =>
             `<img src="${file}" onerror="missing(this)">`
             + `<p class="caption">${DATA.group_captions[file]
                 || file.split('/').pop().replace('.webp', '')}</p>`
         ).join('') + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
         return;
     }
+
+    // The session tabs
+    document.getElementById('tabs').innerHTML = tabs.map((name, t) =>
+        `<button class="${t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
+    ).join('');
 
     // Plots of the selected session
     if (order.length === 0) {
@@ -431,24 +477,35 @@ function missing(img) {
 function select(i) {
     if (i < 0 || i >= order.length) return;
     selected = i;
-    groupView = false;
     render();
 }
 
 function showTab(t) {
     tab = (t + tabs.length) % tabs.length;
-    groupView = false;
     render();
 }
 
-function showGroup() {
-    groupView = true;
+function showGroupTab(t) {
+    groupTab = (t + groupTabs.length) % groupTabs.length;
+    render();
+}
+
+function setMode(m) {
+    mode = m;
+    document.body.classList.toggle('group-mode', mode === 'group');
+    document.getElementById('mode-sessions').className = mode === 'sessions' ? 'active' : '';
+    document.getElementById('mode-group').className = mode === 'group' ? 'active' : '';
     render();
 }
 
 document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-    if (e.key === 'ArrowDown') select(selected + 1);
+    if (mode === 'group') {
+        if (e.key === 'ArrowRight') showGroupTab(groupTab + 1);
+        else if (e.key === 'ArrowLeft') showGroupTab(groupTab - 1);
+        else return;
+    }
+    else if (e.key === 'ArrowDown') select(selected + 1);
     else if (e.key === 'ArrowUp') select(selected - 1);
     else if (e.key === 'ArrowRight') showTab(tab + 1);
     else if (e.key === 'ArrowLeft') showTab(tab - 1);
@@ -456,7 +513,36 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
 });
 
-document.getElementById('group-button').hidden = DATA.group.length === 0;
+// The divider between the table and the plots: dragged to resize the table,
+// and the width is remembered by the browser
+const tablePane = document.getElementById('table-pane');
+const divider = document.getElementById('divider');
+const WIDTH_KEY = 'osl-qc-report-table-width';
+try {
+    const width = localStorage.getItem(WIDTH_KEY);
+    if (width) tablePane.style.width = width;
+} catch (e) {}
+divider.addEventListener('pointerdown', e => {
+    divider.setPointerCapture(e.pointerId);
+    document.body.classList.add('dragging');
+    const bounds = document.querySelector('main').getBoundingClientRect();
+    const move = ev => {
+        const width = Math.min(Math.max(ev.clientX - bounds.left, 120), bounds.width - 200);
+        tablePane.style.width = width + 'px';
+    };
+    const up = () => {
+        divider.removeEventListener('pointermove', move);
+        divider.removeEventListener('pointerup', up);
+        document.body.classList.remove('dragging');
+        try { localStorage.setItem(WIDTH_KEY, tablePane.style.width); } catch (e) {}
+    };
+    divider.addEventListener('pointermove', move);
+    divider.addEventListener('pointerup', up);
+});
+
+// The group mode only when there are group plots
+document.getElementById('mode-group').disabled = groupTabs.length === 0;
+setMode('sessions');
 update();
 """
 
@@ -672,13 +758,26 @@ def _discovered_plots(qc_dir: Path, pattern: str) -> list[str]:
     return [f"preproc/{{id}}/{name}" for name in names]
 
 
-def _group_plots(qc_dir: Path) -> list[str]:
-    """The group plots that exist, as paths relative to the QC directory."""
-    plots = [p for p in GROUP_PLOTS if (qc_dir / p).exists()]
+def _group_tab(step: str) -> str:
+    """The group view's tab for the figures of a group step."""
+    for prefix, tab in GROUP_TABS.items():
+        if step.startswith(prefix):
+            return tab
+    return step
+
+
+def _group_tabs(qc_dir: Path) -> dict:
+    """The group plots that exist, by tab, as paths relative to the QC
+    directory: a tab's own QC plots, then the figures of its steps."""
+    tabs = {}
+    for tab, plots in GROUP_PLOTS.items():
+        tabs[tab] = [p for p in plots if (qc_dir / p).exists()]
     group = qc_dir / "group"
     if group.is_dir():
-        plots += [f"group/{p.name}" for p in sorted(group.glob("*.webp"))]
-    return plots
+        for step_dir in sorted(d for d in group.iterdir() if d.is_dir()):
+            plots = [f"group/{step_dir.name}/{p.name}" for p in sorted(step_dir.glob("*.webp"))]
+            tabs.setdefault(_group_tab(step_dir.name), []).extend(plots)
+    return {tab: plots for tab, plots in tabs.items() if plots}
 
 
 def generate_report(
@@ -761,7 +860,7 @@ def generate_report(
         "rows": data["data"],
         "tabs": tabs,
         "captions": CAPTIONS,
-        "group": _group_plots(qc_dir),
+        "group_tabs": _group_tabs(qc_dir),
         "group_captions": GROUP_CAPTIONS,
     }
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -777,10 +876,14 @@ def generate_report(
 <body>
 <header>
 <h1>QC Report</h1>
+<div id="mode">
+<button id="mode-sessions" onclick="setMode('sessions')">Sessions</button><button id="mode-group" onclick="setMode('group')">Group</button>
+</div>
+<span id="session-controls">
 <input type="text" id="filter" placeholder="Filter sessions..." oninput="update()">
 <label><input type="checkbox" id="only-flagged" onchange="update()"> highlighted only</label>
 <span id="count"></span>
-<button id="group-button" onclick="showGroup()" hidden>Group results</button>
+</span>
 <span class="info">&#8593;&#8595; sessions &nbsp; &#8592;&#8594; plots &nbsp; | &nbsp; Generated: {timestamp}</span>
 </header>
 <main>
@@ -792,6 +895,7 @@ def generate_report(
 <button onclick="select((Math.floor(selected / pageSize) + 1) * pageSize)">&#9654;</button>
 </div>
 </div>
+<div id="divider" title="Drag to resize"></div>
 <div id="plot-pane">
 <div id="tabs"></div>
 <div id="plots"></div>

@@ -180,8 +180,9 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     config = "group:\n  - plot_group_mean: {}"
     run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, extra_funcs=[plot_group_mean])
     assert (tmp_path / "group_mean.png").exists()
-    assert (tmp_path / "qc" / "group" / "group_mean.webp").exists()
+    # In the QC directory under the step that made it, a tab of the group view
+    assert (tmp_path / "qc" / "group" / "plot_group_mean" / "group_mean.webp").exists()
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
-    assert data["group"] == ["group/group_mean.webp"]
+    assert data["group_tabs"] == {"plot_group_mean": ["group/plot_group_mean/group_mean.webp"]}
     assert not any("sign_flip" in p for plots in data["tabs"].values() for p in plots)

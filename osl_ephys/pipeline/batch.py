@@ -255,13 +255,19 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
         "qc_dir": qc_dir,
     }
     inputs = set(dataset)
+    made_by = {}
     for name, userargs in cfg.steps(config, "group"):
         userargs = {**deepcopy(userargs), "run_on_group": True}
         step = registry.find_function(
             name, "group", extra_funcs, target=userargs.get("target", "raw")
         )
+        made_before = set(dataset["fig"])
         dataset = step.func(dataset, userargs)
-    _save_group_figures(dataset["fig"], outdir, qc_dir)
+        # Which step made each figure: the report shows them in a tab per kind
+        # of analysis
+        for fig_name in set(dataset["fig"]) - made_before:
+            made_by[fig_name] = name
+    _save_group_figures(dataset["fig"], made_by, outdir, qc_dir)
     # Only what the group steps produced is written, next to the sessions
     produced = [k for k in dataset if k not in inputs and k not in ("fig", "template")]
     if produced:
@@ -276,10 +282,10 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
         )
 
 
-def _save_group_figures(figures, outdir, qc_dir):
+def _save_group_figures(figures, made_by, outdir, qc_dir):
     """The figures the group steps made (``dataset["fig"]``, by name): as PNG
-    next to the group results, and in ``qc_dir/group`` for the report's group
-    view."""
+    next to the group results, and in ``qc_dir/group/<step>`` for the report's
+    group view, which has a tab per kind of step."""
     import matplotlib.pyplot as plt
 
     from osl_ephys.report import save_figure
@@ -287,7 +293,8 @@ def _save_group_figures(figures, outdir, qc_dir):
     for name, fig in figures.items():
         fig.savefig(Path(outdir) / f"{name}.png")
         if qc_dir is not None:
-            save_figure(fig, Path(qc_dir) / "group" / f"{name}.webp", close=False)
+            step = made_by.get(name, "other")
+            save_figure(fig, Path(qc_dir) / "group" / step / f"{name}.webp", close=False)
         plt.close(fig)
         logger.info(f"Saved the group figure '{name}'")
 

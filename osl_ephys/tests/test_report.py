@@ -99,3 +99,25 @@ def test_a_run_given_only_ids_finds_the_recorded_subject(tmp_path):
     assert row["subject"] == "x"
     # A session never coregistered is its own subject
     assert _session_row({"id": "s2"}, tmp_path / "qc", tmp_path, {}, None)["subject"] == "s2"
+
+
+def test_group_plots_are_in_a_tab_per_kind_of_analysis(tmp_path):
+    from osl_ephys.report import _group_tabs
+
+    for path in [
+        "sign_flip/sign_flip.webp",
+        "group/glm_fit/group_glmdesign_summary.webp",
+        "group/glm_permutations/group_glm_permsig99.webp",
+        "group/my_step/my_plot.webp",
+    ]:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_bytes(b"")
+    assert _group_tabs(tmp_path) == {
+        "Sign flipping": ["sign_flip/sign_flip.webp"],
+        "Statistics": [
+            "group/glm_fit/group_glmdesign_summary.webp",
+            "group/glm_permutations/group_glm_permsig99.webp",
+        ],
+        "my_step": ["group/my_step/my_plot.webp"],
+    }
+    assert _group_tabs(tmp_path / "empty") == {}
