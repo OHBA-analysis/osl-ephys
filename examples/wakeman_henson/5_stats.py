@@ -34,7 +34,7 @@ meta:
     scrambled/last: 19
 preproc:
   - find_events: {min_duration: 0.005}
-  - epochs: {picks: misc, tmin: -0.2, tmax: 0.3}
+  - epochs: {tmin: -0.2, tmax: 0.3}
   - glm_add_regressor: {name: famous, rtype: Categorical, codes: [5 6 7]}
   - glm_add_regressor: {name: unfamiliar, rtype: Categorical, codes: [13 14 15]}
   - glm_add_regressor: {name: scrambled, rtype: Categorical, codes: [17 18 19]}
