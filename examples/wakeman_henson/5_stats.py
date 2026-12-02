@@ -4,8 +4,8 @@ The sign-flipped parcel files are the input: each session is epoched
 around the face presentations and a GLM fitted with one regressor per
 face type. The group section fits a GLM over the sessions with one
 regressor per subject, and tests the mean response between 50 and 300 ms
-with a max-statistic permutation test. The group results are pickled in
-data/stats.
+with a max-statistic permutation test. The group results are pickled, and
+their figures saved, in data/stats/group.
 """
 
 from osl_ephys.pipeline import run_batch

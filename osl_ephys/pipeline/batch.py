@@ -268,10 +268,11 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
         for fig_name in set(dataset["fig"]) - made_before:
             made_by[fig_name] = name
     _save_group_figures(dataset["fig"], made_by, outdir, qc_dir)
-    # Only what the group steps produced is written, next to the sessions
+    # Only what the group steps produced is written, in <outdir>/group
     produced = [k for k in dataset if k not in inputs and k not in ("fig", "template")]
     if produced:
-        outbase = str(outdir / "{ftype}.{fext}")
+        (outdir / "group").mkdir(parents=True, exist_ok=True)
+        outbase = str(outdir / "group" / "{ftype}.{fext}")
         write_dataset(
             dataset,
             outbase,
@@ -284,14 +285,16 @@ def _run_group(config, sessions, outdir, extra_funcs, overwrite, qc_dir):
 
 def _save_group_figures(figures, made_by, outdir, qc_dir):
     """The figures the group steps made (``dataset["fig"]``, by name): as PNG
-    next to the group results, and in ``qc_dir/group/<step>`` for the report's
-    group view, which has a tab per kind of step."""
+    with the group results in ``<outdir>/group``, and in ``qc_dir/group/<step>``
+    for the report's group view, which has a tab per kind of step."""
     import matplotlib.pyplot as plt
 
     from osl_ephys.report import save_figure
 
+    group_dir = Path(outdir) / "group"
     for name, fig in figures.items():
-        fig.savefig(Path(outdir) / f"{name}.png")
+        group_dir.mkdir(parents=True, exist_ok=True)
+        fig.savefig(group_dir / f"{name}.png")
         if qc_dir is not None:
             step = made_by.get(name, "other")
             save_figure(fig, Path(qc_dir) / "group" / step / f"{name}.webp", close=False)

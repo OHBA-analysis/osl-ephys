@@ -92,18 +92,18 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     assert status.pop("sub-05_run-01") == "failed"
     assert set(status.values()) == {"ok"}, results
 
-    with open(outdir / "design_config.pkl", "rb") as f:
+    with open(outdir / "group" / "design_config.pkl", "rb") as f:
         design = pickle.load(f)
     assert [r["name"] for r in design.regressors] == [f"Subject_sub-0{i}" for i in range(1, 5)]
 
-    with open(outdir / "group_glm_perm.pkl", "rb") as f:
+    with open(outdir / "group" / "group_glm_perm.pkl", "rb") as f:
         perm = pickle.load(f)
     # The responding parcels are significant
     clusters, _ = perm.get_sig_clusters(95)
     assert len(clusters) > 0
 
     # The recorded parcellation travels from the parcel files into the group GLM
-    with open(outdir / "group_glm.pkl", "rb") as f:
+    with open(outdir / "group" / "group_glm.pkl", "rb") as f:
         record = parcellation.get_parcellation(pickle.load(f).info)
     assert record["parcellation_file"] == "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
     assert record.get("guessed", False) != parcel_sessions[0]["recorded"]
