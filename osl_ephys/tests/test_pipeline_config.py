@@ -49,7 +49,7 @@ def test_load_config_normalises_steps_and_meta():
     assert cfg.steps(config, "group") == [("fix_sign_ambiguity", {})]
     assert cfg.steps(config, "coreg") == []
     assert config["meta"]["event_codes"] is None
-    assert list(config) == ["preproc", "group", "meta"]
+    assert [s.name for s in cfg.stages(config)] == ["preproc", "group"]
 
 
 def test_load_config_rejects_bad_input():
@@ -121,3 +121,85 @@ def test_output_paths_follow_the_layout(tmp_path):
         {"id": "s1", "preproc_file": "/elsewhere/s1.fif"}, tmp_path
     )
     assert paths["preproc_file"] == Path("/elsewhere/s1.fif")
+
+
+LIST_CONFIG = """
+- meta: {event_codes: {face: 1}}
+- preproc:
+    - filter: {l_freq: 1, h_freq: 45}
+- group:
+    - sign_flip: {}
+- preproc:
+    name: stats
+    save: glm
+    steps:
+      - epochs: {tmin: -0.2, tmax: 0.3}
+- group:
+    by: subject
+    missing: skip
+    steps:
+      - glm_fit: {method: epochs}
+"""
+
+
+def test_the_list_form_gives_ordered_named_stages():
+    config = cfg.load_config(LIST_CONFIG)
+    stages = cfg.stages(config)
+    assert [(s.section, s.name) for s in stages] == [
+        ("preproc", "preproc"), ("group", "group"), ("preproc", "stats"), ("group", "group2")
+    ]
+    assert stages[2].save == ["glm"] and stages[2].level == "session"
+    assert stages[3].by == ["subject"] and stages[3].missing == "skip"
+    assert stages[1].missing == "error"
+    assert config["meta"]["event_codes"] == {"face": 1}
+    # Written out and read again, it is the same config
+    assert cfg.load_config(cfg.to_config(config))["stages"] == stages
+
+
+def test_the_dict_form_is_the_list_in_the_standard_order():
+    as_dict = cfg.load_config({"group": [{"sign_flip": {}}], "preproc": ["resample"]})
+    as_list = cfg.load_config([{"preproc": ["resample"]}, {"group": [{"sign_flip": {}}]}])
+    assert as_dict["stages"] == as_list["stages"]
+    # A loaded config is taken as it is
+    assert cfg.load_config(as_list) is as_list
+
+
+@pytest.mark.parametrize(
+    "config, error, match",
+    [
+        ([{"preproc": {"name": "my_stats", "steps": ["resample"]}}], ValueError, "letters and digits"),
+        ([{"preproc": {"name": "a", "steps": ["resample"]}}, {"group": {"name": "a", "steps": ["sign_flip"]}}], ValueError, "unique"),
+        ([{"preproc": {"name": "qc", "steps": ["resample"]}}], ValueError, "folders of the output"),
+        ([{"preproc": {"input": "group", "steps": ["resample"]}}], ValueError, "not a stage before it"),
+        ([{"preproc": {"by": "subject", "steps": ["resample"]}}], ValueError, "options of group stages"),
+        ([{"group": {"missing": "maybe", "steps": ["sign_flip"]}}], ValueError, "missing must be"),
+        ([{"group": {"when": "now", "steps": ["sign_flip"]}}], KeyError, "Unknown option"),
+        ([{"preprocessing": ["resample"]}], KeyError, "Unknown config section"),
+    ],
+)
+def test_bad_stages_are_refused(config, error, match):
+    with pytest.raises(error, match=match):
+        cfg.load_config(config)
+
+
+def test_an_explicit_name_keeps_the_default_free_for_another():
+    config = cfg.load_config([
+        {"preproc": {"name": "preproc2", "steps": ["resample"]}},
+        {"preproc": ["resample"]},
+        {"preproc": ["resample"]},
+    ])
+    assert [s.name for s in cfg.stages(config)] == ["preproc2", "preproc", "preproc3"]
+
+
+def test_by_columns_must_be_in_the_sessions():
+    config = cfg.load_config([{"group": {"by": "site", "steps": [{"sign_flip": {}}]}}])
+    cfg.validate(config, columns={"id", "site"})
+    with pytest.raises(LookupError, match="site"):
+        cfg.validate(config, columns={"id", "subject"})
+
+
+def test_repeated_sections_are_refused_by_the_runner_for_now(tmp_path):
+    from osl_ephys.pipeline import run_batch
+
+    with pytest.raises(NotImplementedError, match="more than once"):
+        run_batch(LIST_CONFIG, [{"id": "s1", "subject": "a"}], tmp_path)

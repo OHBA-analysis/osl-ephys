@@ -53,10 +53,10 @@ def test_blocks_written_before_json_are_read():
         "%% parcellation end %%"
     )
     (config,) = get_config_from_fif(type("Inst", (), {"info": info}))
-    assert config["preproc"] == [{"filter": {"l_freq": 0.5, "h_freq": 125}}, {"resample": {"sfreq": 250}}]
+    assert config == [{"preproc": [{"filter": {"l_freq": 0.5, "h_freq": 125}}, {"resample": {"sfreq": 250}}]}]
     assert get_parcellation(info) == {"parcellation_file": "atlas.nii.gz", "freesurfer": False, "n_parcels": 2}
-    (pipeline,) = provenance.get_pipeline(info)
-    assert list(pipeline) == ["preproc"]
+    pipeline = provenance.get_pipeline(info)
+    assert [list(item) for item in pipeline] == [["preproc"]]
 
 
 def test_the_records_of_a_file_are_its_pipelines():
@@ -73,13 +73,18 @@ def test_the_records_of_a_file_are_its_pipelines():
     # The statistics preprocess the sign-flipped data again
     add("preproc", [{"epochs": {"tmin": -0.2}}])
 
-    first, second = provenance.get_pipeline(info)
-    assert list(first) == ["preproc", "meta", "coreg", "source_recon", "parcellation", "group"]
-    assert first["coreg"] == [{"extract_surfaces": {"include_nose": False}}, {"coregister": {"use_nose": False}}]
-    assert second == {"preproc": [{"epochs": {"tmin": -0.2}}]}
-    # Each can be run again
-    for config in (first, second):
-        validate(load_config(dict(config)))
+    pipeline = provenance.get_pipeline(info)
+    assert [list(item)[0] for item in pipeline] == [
+        "meta", "preproc", "coreg", "source_recon", "parcellation", "group", "preproc"
+    ]
+    assert pipeline[0] == {"meta": {"event_codes": {"face": 1}}}
+    # The per-subject and per-session coregistration records join up
+    assert pipeline[2]["coreg"] == [{"extract_surfaces": {"include_nose": False}}, {"coregister": {"use_nose": False}}]
+    # The statistics preprocess the sign-flipped data again: a second stage
+    assert pipeline[-1] == {"preproc": [{"epochs": {"tmin": -0.2}}]}
+    config = load_config(pipeline)
+    validate(config)
+    assert [s.name for s in config["stages"]][-1] == "preproc2"
     assert provenance.read_blocks(info, "group")[0]["sign_flip"] == {"template": "s1"}
     assert get_parcellation(info) == {"parcellation_file": "atlas.nii.gz", "freesurfer": False}
 

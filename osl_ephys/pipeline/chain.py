@@ -85,6 +85,7 @@ def run_chain(
     """
     config = cfg.load_config(config)
     cfg.validate(config, extra_funcs)
+    cfg.check_single_visits(config)
     session = _as_session(session)
     paths = manifest.output_paths(session, outdir) if outdir is not None else {}
 

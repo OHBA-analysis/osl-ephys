@@ -142,13 +142,15 @@ def read_blocks(info, section=None) -> list[dict]:
     return entries
 
 
-def get_pipeline(info) -> list[dict]:
-    """The configs that produced the data, from its records.
+def get_pipeline(info) -> list:
+    """The config that produced the data, from its records.
 
-    The sections are put together in the order they ran: consecutive records
-    of one section add their steps, and a section that comes after a later
-    one starts the next config (e.g. preprocessing the parcel time courses
-    after the sign flip). Each config can be given to ``run_batch``.
+    The records are put together in the order they ran, as a config in the
+    list form (see :func:`osl_ephys.pipeline.config.load_config`): each run
+    of consecutive records of the same stage is one stage (so that, e.g.,
+    the per-subject and per-session coregistration records join up), and a
+    section that comes back, e.g. preprocessing the parcel time courses
+    after the sign flip, is a new stage. It can be given to ``run_batch``.
 
     Parameters
     ----------
@@ -157,25 +159,28 @@ def get_pipeline(info) -> list[dict]:
 
     Returns
     -------
-    configs : list of dict
-        One config per pipeline, oldest first.
+    config : list
+        ``meta`` (if any was recorded) and the stages, oldest first.
     """
-    configs = []
-    current, last = None, None
+    stages, meta, last = [], {}, None
     for entry in read_blocks(info):
         config = entry.get("config") or {}
         for section in (s for s in SECTIONS if s in config):
-            index = SECTIONS.index(section)
-            if current is None or index < last:
-                current = {}
-                configs.append(current)
-            current.setdefault(section, []).extend(config[section] or [])
-            last = index
-        if config.get("meta") and current is not None:
-            for key, value in config["meta"].items():
-                if value not in (None, "None") and current.get("meta", {}).get(key) is None:
-                    current.setdefault("meta", {})[key] = value
-    return configs
+            stage = entry.get("stage", section)
+            steps = list(config[section] or [])
+            if (section, stage) == last:
+                stages[-1][1].extend(steps)
+            else:
+                stages.append(((section, stage), steps))
+                last = (section, stage)
+        for key, value in (config.get("meta") or {}).items():
+            if value not in (None, "None") and meta.get(key) is None:
+                meta[key] = value
+    items = [
+        {section: steps if stage == section else {"name": stage, "steps": steps}}
+        for (section, stage), steps in stages
+    ]
+    return ([{"meta": meta}] if meta else []) + items
 
 
 def write_record(directory, entry):

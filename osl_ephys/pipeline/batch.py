@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from copy import deepcopy
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -90,6 +91,7 @@ def run_batch(
     sessions = manifest.load_manifest(sessions)
     cfg.validate(config, extra_funcs, manifest.columns(sessions))
     cfg.check_versions(config)
+    cfg.check_single_visits(config)
 
     osl_logger.set_up(level=verbose, startup=False)
     logger.info(
@@ -165,24 +167,30 @@ def _process(session, config, **kwargs):
 
 
 def _split_by_scope(config, extra_funcs):
-    """The config split into its per-subject steps and its per-session steps."""
-    subject_config = {"meta": config["meta"]}
-    session_config = {"meta": config["meta"]}
-    for section in cfg.SECTION_ORDER:
-        if section == "group":
+    """The session stages of the config split into their per-subject steps
+    and their per-session steps, as two configs."""
+    stages = {"subject": [], "session": []}
+    for stage in cfg.stages(config):
+        if stage.level == "group":
             continue
-        for name, kwargs in cfg.steps(config, section):
+        steps = {"subject": [], "session": []}
+        for name, kwargs in stage.steps:
             step = registry.find_function(
-                name, section, extra_funcs, target=kwargs.get("target", "raw")
+                name, stage.section, extra_funcs, target=kwargs.get("target", "raw")
             )
-            target = subject_config if step.per == "subject" else session_config
-            target.setdefault(section, []).append({name: kwargs})
-    return subject_config, session_config
+            steps[step.per].append((name, kwargs))
+        for scope in stages:
+            if steps[scope]:
+                stages[scope].append(replace(stage, steps=steps[scope]))
+    return (
+        {"meta": config["meta"], "stages": stages["subject"]},
+        {"meta": config["meta"], "stages": stages["session"]},
+    )
 
 
 def _has_steps(config):
-    """Whether a config has any step in any section."""
-    return any(cfg.steps(config, s) for s in cfg.SECTION_ORDER)
+    """Whether a config has any step in any stage."""
+    return any(stage.steps for stage in cfg.stages(config))
 
 
 # The osl-files data each section reads: the masks of the source grid, and the
@@ -208,12 +216,12 @@ def _fetch_data(config, sessions):
     subdirectories = {
         subdirectory
         for section, needed in _SECTION_DATA.items()
-        if cfg.steps(config, section)
+        if cfg.stages(config, section)
         for subdirectory in needed
     }
     # Sessions without a structural MRI use the MNI152 surfaces
     if any(
-        cfg.steps(config, section)
+        cfg.stages(config, section)
         for section in ("coreg", "source_recon", "parcellation")
     ) and any(not session.get("smri_file") for session in sessions):
         subdirectories.add("surface/mni152")

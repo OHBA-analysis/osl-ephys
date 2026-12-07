@@ -87,14 +87,15 @@ def get_config_from_fif(inst):
 
     Returns
     -------
-    configs : list of dict
-        One config per preprocessing run, oldest first.
+    configs : list of list
+        One config per preprocessing run, oldest first, in the list form
+        (see :func:`osl_ephys.pipeline.config.load_config`).
     """
     from osl_ephys.pipeline import provenance
-    from osl_ephys.pipeline.config import load_config
+    from osl_ephys.pipeline.config import load_config, to_config
 
     return [
-        load_config(entry["config"])
+        to_config(load_config(entry["config"]))
         for entry in provenance.read_blocks(inst.info, "preproc")
         if entry.get("config", {}).get("preproc")
     ]
@@ -105,9 +106,13 @@ def append_preproc_info(dataset, config, extra_funcs=None):
     :mod:`osl_ephys.pipeline.provenance`), and the source of any custom
     functions, in ``info["description"]`` of the data and the epochs."""
     from osl_ephys.pipeline import provenance
+    from osl_ephys.pipeline.config import load_config, steps
 
+    config = load_config(config)
     entry = provenance.record(
-        "preproc", steps=config.get("preproc"), meta=config.get("meta")
+        "preproc",
+        steps=[{name: options} for name, options in steps(config, "preproc")],
+        meta=config["meta"],
     )
     for key in ("raw", "epochs"):
         if dataset.get(key) is not None:
@@ -276,7 +281,7 @@ def plot_preproc_flowchart(
     ax=None,
     title=None,
 ):
-    """A flowchart of the ``preproc`` and ``group`` steps of a config.
+    """A flowchart of the ``preproc`` and ``group`` stages of a config.
 
     Parameters
     ----------
@@ -308,10 +313,12 @@ def plot_preproc_flowchart(
     ax.set_yticks([])
     ax.set_title(title or "osl-ephys processing recipe", fontsize=24)
 
-    stages = [{"input": ""}]
-    for section in ("preproc", "group"):
-        if config.get(section):
-            stages += [{section: ""}, *config[section]]
+    # A box per stage, its steps under it
+    stages, headers = [{"input": ""}], {"input", "output"}
+    for stage in config["stages"]:
+        if stage.section in ("preproc", "group") and stage.steps:
+            stages += [{stage.name: ""}, *({n: kw} for n, kw in stage.steps)]
+            headers.add(stage.name.replace("_", r"\_"))
     stages.append({"output": ""})
     stage_height = 1 / len(stages)
     box = dict(boxstyle="round", facecolor=stagecol, alpha=1, pad=0.3)
@@ -331,7 +338,7 @@ def plot_preproc_flowchart(
     for i, stage in enumerate(stages):
         method, userargs = next(iter(stage.items()))
         method = method.replace("_", r"\_")
-        is_section = method in ("input", "preproc", "group", "output")
+        is_section = method in headers
         ax.text(
             0.5,
             1 - stage_height * i,
