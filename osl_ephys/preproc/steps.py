@@ -562,7 +562,7 @@ def glm_add_regressor(dataset, userargs):
     preproc = userargs.pop("preproc", None)
     key = userargs.pop("key", None)
     if rtype == "Constant":
-        design.add_regressor(name, rtype)
+        design.add_regressor(name=name, rtype=rtype)
     elif rtype == "Categorical":
         if codes == "unique":
             names = []
