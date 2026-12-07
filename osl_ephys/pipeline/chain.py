@@ -18,6 +18,20 @@ logger = logging.getLogger("osl_ephys")
 
 PREPROC_FTYPE = "preproc-raw"
 
+# The runner's own entries of a session's dataset: what it was given and where
+# things go. They are not results, so they are not written with the outputs
+RUNNER_KEYS = (
+    "session",
+    "paths",
+    "covs",
+    "qc_dir",
+    "log_dir",
+    "surface_extraction_method",
+    "maxfilter_file",
+    "outnames",
+    "provenance",
+)
+
 
 def run_chain(
     config,
@@ -197,7 +211,12 @@ def _run_preproc(config, dataset, qc_dir, extra_funcs, overwrite):
         paths["preproc_dir"].mkdir(parents=True, exist_ok=True)
         outbase = str(paths["preproc_dir"] / "{run_id}_{ftype}.{fext}")
         outnames = write_dataset(
-            dataset, outbase, session["id"], ftype=PREPROC_FTYPE, overwrite=overwrite
+            dataset,
+            outbase,
+            session["id"],
+            ftype=PREPROC_FTYPE,
+            overwrite=overwrite,
+            skip=RUNNER_KEYS,
         )
         dataset["outnames"] = outnames
         if qc_dir is not None:

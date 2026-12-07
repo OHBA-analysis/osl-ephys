@@ -45,6 +45,9 @@ def test_run_batch_writes_outputs_and_isolates_failures(sessions, tmp_path):
         assert out.exists(), out
         assert mne.io.read_raw_fif(out, verbose=False).info["sfreq"] == 100
         assert (tmp_path / "logs" / f"{id_}.log").exists()
+    # Only results are written, not the runner's own entries of the dataset
+    written = {f.name for f in (tmp_path / "preproc").iterdir()}
+    assert not any(f.endswith(("_session.pkl", "_paths.pkl", "_covs.pkl")) for f in written), written
     assert (tmp_path / "logs" / "missing.log.err").exists()
     with open(tmp_path / "logs" / "summary.csv") as f:
         rows = {r["id"]: r for r in csv.DictReader(f)}
