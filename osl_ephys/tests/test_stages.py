@@ -2,6 +2,7 @@
 reads, and that running it as one config or as several gives the same."""
 
 import json
+import pickle
 
 import mne
 import numpy as np
@@ -56,16 +57,22 @@ def _names(outdir):
     return [r["name"] for r in json.loads((outdir / "pipeline.json").read_text())["stages"]]
 
 
+def _glm_info(directory, id_):
+    with open(directory / f"{id_}_glm.pkl", "rb") as f:
+        return pickle.load(f).info
+
+
 def _check_outputs(outdir, sessions):
     for s in sessions:
         id_ = s["id"]
         assert (outdir / "preproc" / f"{id_}_preproc-raw.fif").exists()
         flipped = outdir / "preproc" / f"{id_}_desc-sflip_preproc-raw.fif"
         assert flipped.exists()
-        # The second preproc stage read the sign-flipped data
-        stats = mne.io.read_info(outdir / "preproc2" / f"{id_}_preproc2-raw.fif", verbose=False)
-        assert any(e["section"] == "group" for e in provenance.read_blocks(stats))
-        assert (outdir / "preproc2" / f"{id_}_glm.pkl").exists()
+        # The second preproc stage read the sign-flipped data, and wrote its
+        # GLM but not the data or epochs it only read
+        assert any(e["section"] == "group" for e in provenance.read_blocks(_glm_info(outdir / "preproc2", id_)))
+        assert not (outdir / "preproc2" / f"{id_}_preproc2-raw.fif").exists()
+        assert not (outdir / "preproc2" / f"{id_}_epo.fif").exists()
         # Its record says what it wrote, for the stages after it
         records = {provenance.stage_of(e): e for e in provenance.read_records(outdir / id_)}
         assert records["preproc2"]["outputs"]["glm"].endswith(f"{id_}_glm.pkl")
@@ -155,5 +162,21 @@ def test_input_reads_a_named_stage(sessions, tmp_path):
         {"preproc": {"name": "stats", "input": "preproc", "steps": STATS}},
     ]
     run_batch([META] + config, sessions[:2], outdir, qc_dir=False)
-    info = mne.io.read_info(outdir / "stats" / f"{sessions[0]['id']}_stats-raw.fif", verbose=False)
+    info = _glm_info(outdir / "stats", sessions[0]["id"])
     assert not any(e["section"] == "group" for e in provenance.read_blocks(info))
+
+
+def test_save_lists_what_a_stage_writes(sessions, tmp_path):
+    outdir = tmp_path / "out"
+    config = [
+        META,
+        {"preproc": PREPROC},
+        {"preproc": {"name": "stats", "save": ["epochs"], "steps": STATS}},
+    ]
+    run_batch(config, sessions[:1], outdir, qc_dir=False)
+    id_ = sessions[0]["id"]
+    written = {f.name for f in (outdir / "stats").iterdir()}
+    assert f"{id_}_epo.fif" in written
+    assert f"{id_}_glm.pkl" not in written and f"{id_}_stats-raw.fif" not in written
+    # The figures are always written
+    assert any(name.endswith(".png") for name in written)

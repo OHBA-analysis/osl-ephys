@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from copy import deepcopy
 from pathlib import Path
 
 import mne
+import numpy as np
 
 from osl_ephys.pipeline import config as cfg
 from osl_ephys.pipeline import manifest, provenance, record, registry
@@ -217,8 +219,13 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
                 inputs[kind] = Path(path)
     if stage.section in ("maxfilter", "preproc") or "raw" in inputs:
         return inputs
-    # The sensor data given in the manifest, or left by an older run
-    legacy = [session.get("preproc_file"), layout.legacy_preproc_file(session)]
+    # The sensor data given in the manifest, left by an older run, or the
+    # recording itself when the stages before wrote no data
+    legacy = [
+        session.get("preproc_file"),
+        layout.legacy_preproc_file(session),
+        session.get("raw_file"),
+    ]
     if stage.level == "group":
         legacy.insert(0, layout.legacy_parc_file(session))
         if layout.legacy_glm_file(session).exists():
@@ -317,6 +324,8 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             dataset[key] = None
         dataset["fig"] = {}
 
+    before = _fingerprint(dataset["raw"]) if layout is not None and stage.save is None else None
+    fitted = False
     for name, userargs in stage.steps:
         userargs = deepcopy(userargs)
         step = registry.find_function(
@@ -324,10 +333,14 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         )
         logger.info(f"Running {name}")
         dataset = step.func(dataset, userargs)
+        fitted = fitted or name == "glm_fit"
 
     dataset = append_preproc_info(dataset, {"meta": meta, "stages": [stage]}, extra_funcs)
 
     if layout is not None:
+        unsaved = _not_saved(stage, dataset, before, fitted)
+        if unsaved:
+            logger.info(f"Not saved by stage '{stage.name}': {', '.join(sorted(unsaved))}")
         layout.stage_dir(stage).mkdir(parents=True, exist_ok=True)
         outnames = write_dataset(
             dataset,
@@ -335,7 +348,7 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             session["id"],
             ftype=f"{stage.name}-raw",
             overwrite=overwrite,
-            skip=RUNNER_KEYS,
+            skip=list(RUNNER_KEYS) + sorted(unsaved),
         )
         dataset["outnames"] = outnames
         dataset["outputs"] = {k: v for k, v in outnames.items() if isinstance(v, str)}
@@ -345,6 +358,50 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         if qc_dir is not None:
             _preproc_report(dataset, qc_dir, qc_folder(stage, "preproc"))
     return dataset
+
+
+def _fingerprint(raw):
+    """A hash of what makes the data what it is: the samples, the channels,
+    the bad channels and the annotations (not the description, which every
+    stage adds its record to). About a second per GB."""
+    if raw is None:
+        return None
+    data = raw._data if getattr(raw, "preload", False) else raw.get_data()
+    digest = hashlib.blake2b(digest_size=16)
+    digest.update(np.ascontiguousarray(data).tobytes())
+    digest.update(
+        repr(
+            (
+                raw.ch_names,
+                raw.info["bads"],
+                raw.info["sfreq"],
+                raw.first_samp,
+                raw.annotations.onset.tolist(),
+                raw.annotations.duration.tolist(),
+                list(raw.annotations.description),
+            )
+        ).encode()
+    )
+    return digest.hexdigest()
+
+
+def _not_saved(stage, dataset, before, fitted) -> set:
+    """What a preproc stage does not write.
+
+    With ``save``, everything but what it lists (and the figures). Without,
+    what the stage only read: the data when no step changed it, and the
+    epochs (or time-frequency data) a GLM was fitted on, as the stage keeps
+    its GLM rather than what it was fitted on.
+    """
+    results = {k for k, v in dataset.items() if k not in RUNNER_KEYS and v is not None}
+    if stage.save is not None:
+        return results - set(stage.save) - {"fig"}
+    unsaved = set()
+    if "raw" in results and _fingerprint(dataset["raw"]) == before:
+        unsaved.add("raw")
+    if fitted:
+        unsaved |= {"epochs", "tfr"} & results
+    return unsaved
 
 
 def _preproc_report(dataset, qc_dir, folder):
