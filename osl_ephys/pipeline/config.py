@@ -36,7 +36,7 @@ from __future__ import annotations
 import logging
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib.metadata import version
 
 import yaml
@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 SECTION_ORDER = list(registry.SECTIONS)
 
 # Folders of the output directory, which no stage may be named after
-_RESERVED = ("logs", "qc", "surfaces")
+_RESERVED = ("logs", "qc", "surfaces", "session")
 _MISSING = ("error", "skip")
 # What a stage of the list form can have besides its section
 _STAGE_OPTIONS = ("steps", "name", "input", "by", "missing", "save")
@@ -94,6 +94,8 @@ class Stage:
     by: list | None = None
     missing: str = "error"
     save: list | None = None
+    # Whether the config gave the name, rather than the default
+    named: bool = field(default=False, compare=False, repr=False)
 
     @property
     def level(self) -> str:
@@ -241,6 +243,7 @@ def _parse_list(items):
             section=key,
             steps=[_normalise_step(key, s) for s in _as_list(options.get("steps"))],
             name=options.get("name"),
+            named=options.get("name") is not None,
             input=options.get("input"),
             by=_as_list(options.get("by")) or None,
             missing=options.get("missing", "error"),
@@ -323,29 +326,6 @@ def stages(config: dict, section: str | None = None) -> list[Stage]:
     """The stages of a loaded config, or those of one section, in the order
     they run."""
     return [s for s in config["stages"] if section is None or s.section == section]
-
-
-def steps(config: dict, section: str) -> list[tuple[str, dict]]:
-    """The ``(name, options)`` steps of a section, empty if it has none.
-
-    For the code that runs one visit per section; a config that visits a
-    section more than once has to be read with :func:`stages`.
-    """
-    found = stages(config, section)
-    if len(found) > 1:
-        raise NotImplementedError(
-            f"The config visits '{section}' {len(found)} times "
-            f"({', '.join(s.name for s in found)}); running a section more than "
-            "once is not supported yet."
-        )
-    return list(found[0].steps) if found else []
-
-
-def check_single_visits(config: dict) -> None:
-    """Stop a config that visits a section more than once, which the
-    runner cannot run yet."""
-    for section in SECTION_ORDER:
-        steps(config, section)
 
 
 def to_config(config: dict) -> list:

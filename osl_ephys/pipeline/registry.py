@@ -37,12 +37,17 @@ class Step:
     per : {"session", "subject"}
         Whether it runs once per session or once per subject (e.g. surface
         extraction, shared by the sessions of a subject).
+    reads : tuple of str
+        Group steps: the kinds of session files it reads (``raw``,
+        ``glm``, ...). A session without one of them is missing for the
+        stage (see the stage option ``missing``).
     """
 
     func: Callable
     section: str
     name: str
     per: str = "session"
+    reads: tuple = ()
 
 
 _REGISTRY: dict[str, dict[str, Step]] = {section: {} for section in SECTIONS}
@@ -82,6 +87,7 @@ def register(
     section: str,
     name: str | None = None,
     per: str = "session",
+    reads: tuple = (),
 ) -> Step:
     """Register a function as a step; see :class:`Step` for the arguments."""
     if section not in SECTIONS:
@@ -89,18 +95,18 @@ def register(
     if per not in ("session", "subject"):
         raise ValueError(f"per must be 'session' or 'subject', got '{per}'.")
     name = name or config_name(func.__name__)
-    entry = Step(func, section, name, per)
+    entry = Step(func, section, name, per, tuple(reads))
     _REGISTRY[section][name] = entry
     if func.__name__ != name:
         _REGISTRY[section][func.__name__] = entry
     return entry
 
 
-def step(section: str, name: str | None = None, per: str = "session"):
+def step(section: str, name: str | None = None, per: str = "session", reads: tuple = ()):
     """Decorator form of :func:`register`."""
 
     def decorate(func):
-        register(func, section, name, per)
+        register(func, section, name, per, reads)
         return func
 
     return decorate

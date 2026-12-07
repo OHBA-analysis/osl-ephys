@@ -25,10 +25,12 @@ preproc:
   - glm_add_contrast: {name: Face-Scrambled, values: {face: 1, scrambled: -1}}
   - glm_fit: {method: epochs}
 group:
-  - glm_add_regressor: {name: Subject, rtype: Categorical, key: subject, codes: unique}
-  - glm_add_contrast: {name: Mean, values: unique, key: subject}
-  - glm_fit: {method: epochs}
-  - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 50, threshold: 95}
+  missing: skip
+  steps:
+    - glm_add_regressor: {name: Subject, rtype: Categorical, key: subject, codes: unique}
+    - glm_add_contrast: {name: Mean, values: unique, key: subject}
+    - glm_fit: {method: epochs}
+    - glm_permutations: {method: epochs, type: max, contrast: Mean, nperms: 50, threshold: 95}
 """
 
 
@@ -84,7 +86,8 @@ def parcel_sessions(request, tmp_path):
 
 def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     # The subjects are the covariate, as text; a session whose recording is
-    # missing fails and is left out of the group GLM, covariate included
+    # missing fails and, with missing: skip, is left out of the group GLM,
+    # covariate included
     failing = {"id": "sub-05_run-01", "subject": "sub-05", "raw_file": str(tmp_path / "none.fif")}
     outdir = tmp_path / "stats"
     results = run_batch(CONFIG, parcel_sessions + [failing], outdir, qc_dir=False)

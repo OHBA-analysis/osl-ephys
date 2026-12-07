@@ -53,19 +53,22 @@ def _plain(value):
     return str(value)
 
 
-def record(section, steps=None, meta=None, **extra) -> dict:
-    """A record of a section that has just run.
+def record(section, steps=None, meta=None, stage=None, **extra) -> dict:
+    """A record of a stage that has just run.
 
     Parameters
     ----------
     section : str
         The config section.
     steps : list of dict, optional
-        The section's steps as the config gives them (``{name: options}``).
+        The stage's steps as the config gives them (``{name: options}``).
     meta : dict, optional
         The config's ``meta`` section.
+    stage : str, optional
+        The stage's name; recorded when it is not the section's.
     **extra
-        Anything else to record with it.
+        Anything else to record with it, e.g. ``outputs``: the files the
+        stage wrote for the session, by kind (``raw``, ``glm``, ...).
     """
     from osl_ephys import __version__
 
@@ -76,6 +79,7 @@ def record(section, steps=None, meta=None, **extra) -> dict:
         config["meta"] = {k: v for k, v in meta.items() if v is not None}
     return {
         "section": section,
+        **({"stage": stage} if stage not in (None, section) else {}),
         "date": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
         "version": __version__,
         **({"config": config} if config else {}),
@@ -183,12 +187,17 @@ def get_pipeline(info) -> list:
     return ([{"meta": meta}] if meta else []) + items
 
 
+def stage_of(entry) -> str:
+    """The name of the stage a record is of: its section's unless recorded."""
+    return entry.get("stage", entry["section"])
+
+
 def write_record(directory, entry):
     """Keep a record in ``directory/provenance.json``, replacing the last
-    record of the same section."""
+    record of the same stage."""
     path = Path(directory) / RECORD_FILE
     entries = read_records(directory)
-    entries = [e for e in entries if e["section"] != entry["section"]] + [entry]
+    entries = [e for e in entries if stage_of(e) != stage_of(entry)] + [entry]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(entries, default=_plain, ensure_ascii=True, indent=1))
 

@@ -19,10 +19,12 @@ from osl_ephys.utils.picks import data_picks
 logger = logging.getLogger("osl_ephys")
 
 
-def _parc_file(dataset: dict, id_: str) -> Path:
-    """The parcellated file of a session, in the same output directory."""
-    outdir = dataset["paths"]["session_dir"].parent
-    return outdir / id_ / f"{id_}_parc-raw.fif"
+def _flipped_file(dataset, parc_file, session) -> Path:
+    """Where the sign-flipped version of a session's parcel time courses goes."""
+    from osl_ephys.pipeline.layout import Layout
+
+    outdir = dataset.get("outdir") or dataset["paths"]["outdir"]
+    return Layout(outdir).flipped_file(parc_file, dataset.get("stage"), session)
 
 
 def _template_cov(parc_file, n_embeddings, standardize):
@@ -84,41 +86,41 @@ def fix_sign_ambiguity(dataset, userargs):
 
     Options: ``template`` (the id of the template session), ``n_embeddings``,
     ``standardize``, ``method`` (``coordinate_ascent``, ``spectral``,
-    ``belief_propagation`` or ``sdp``, plus that solver's options). Writes
-    ``<id>_sflip_parc-raw.fif``.
+    ``belief_propagation`` or ``sdp``, plus that solver's options). Flips
+    the parcel time courses written before it in the stage, or that the
+    stage reads, into the same file name with ``Sflip`` added to its
+    ``desc``; the template's are the same file of the template session.
     """
     entry = provenance.record(
-        "parcellation", steps=[{"fix_sign_ambiguity": dict(userargs)}]
+        "parcellation",
+        steps=[{"fix_sign_ambiguity": dict(userargs)}],
+        stage=getattr(dataset.get("stage"), "name", None),
     )
     n_embeddings = userargs.pop("n_embeddings", 15)
     standardize = userargs.pop("standardize", True)
     method = userargs.pop("method", "coordinate_ascent")
     template = userargs.pop("template")
-    cov = _template_cov(_parc_file(dataset, template), n_embeddings, standardize)
     id_ = dataset["session"]["id"]
-    out = _parc_file(dataset, id_).with_name(f"{id_}_sflip_parc-raw.fif")
+    own = Path(dataset.get("outputs", {}).get("raw") or dataset["paths"]["input_file"])
+    template_file = own.parent.parent / template / own.name.replace(f"{id_}_", f"{template}_", 1)
+    cov = _template_cov(template_file, n_embeddings, standardize)
+    out = _flipped_file(dataset, own, dataset["session"])
     entry["sign_flip"] = {"template": template}
-    _flip_file(
-        _parc_file(dataset, id_),
-        cov,
-        out,
-        n_embeddings,
-        standardize,
-        method,
-        userargs,
-        entry,
-    )
+    _flip_file(own, cov, out, n_embeddings, standardize, method, userargs, entry)
+    dataset.setdefault("outputs", {})["raw"] = str(out)
     return dataset
 
 
-@step("group")
+@step("group", reads=("raw",))
 def sign_flip(dataset, userargs):
     """Pick the template session and flip every session's parcel signs to it.
 
     The template is the session whose embedded covariance correlates best
     with the others' on average (or ``template`` if given). Options:
     ``n_embeddings``, ``standardize``, ``template``, ``method`` (as for
-    ``fix_sign_ambiguity``).
+    ``fix_sign_ambiguity``). Each session's parcel time courses (the data
+    its stages wrote last) are flipped into the same file name with
+    ``Sflip`` added to its ``desc``, which the stages after it read.
     """
     userargs.pop("run_on_group", None)
     steps = [{"sign_flip": dict(userargs)}]
@@ -126,31 +128,19 @@ def sign_flip(dataset, userargs):
     standardize = userargs.pop("standardize", True)
     method = userargs.pop("method", "coordinate_ascent")
     template = userargs.pop("template", None)
-    sessions = dataset["sessions"]
-    outdir = Path(dataset["outdir"])
     parc_files = {
-        s["id"]: outdir / s["id"] / f"{s['id']}_parc-raw.fif" for s in sessions
+        id_: Path(files["raw"]) for id_, files in dataset["inputs"].items() if files.get("raw")
     }
-    # A session without parcel time courses (e.g. one whose source
-    # reconstruction failed) is left out, and named, but does not stop the run
-    missing = [id_ for id_, f in parc_files.items() if not f.exists()]
-    if missing:
-        logger.warning(
-            f"No parcel time courses for {len(missing)} of {len(parc_files)} "
-            f"sessions, which are left out of the sign flip: {', '.join(missing)}"
-        )
-    if len(parc_files) - len(missing) < 2:
+    # The sessions the runner left out (see the stage option missing)
+    missing = list(dataset.get("left_out", []))
+    if len(parc_files) < 2:
         raise ValueError(
-            "Sign flipping needs the parcel time courses (<id>_parc-raw.fif) of at "
-            f"least two sessions; {len(parc_files) - len(missing)} found in {outdir}."
+            "Sign flipping needs the parcel time courses of at least two sessions; "
+            f"{len(parc_files)} found."
         )
-    if template is not None and template in missing:
+    if template is not None and template not in parc_files:
         raise ValueError(f"The template session '{template}' has no parcel time courses.")
-    covs = {
-        id_: _template_cov(f, n_embeddings, standardize)
-        for id_, f in parc_files.items()
-        if f.exists()
-    }
+    covs = {id_: _template_cov(f, n_embeddings, standardize) for id_, f in parc_files.items()}
     if template is None:
         scores = {
             a: np.mean(
@@ -166,17 +156,19 @@ def sign_flip(dataset, userargs):
         template = max(scores, key=scores.get)
         logger.info(f"Template session: {template}")
     dataset["template"] = template
+    stage = getattr(dataset.get("stage"), "name", None)
     results = {}
+    sessions = {s["id"]: s for s in dataset["sessions"]}
     for id_, f in parc_files.items():
-        if id_ in covs:
-            out = f.with_name(f"{id_}_sflip_parc-raw.fif")
-            entry = provenance.record(
-                "group", steps=steps, sign_flip={"template": template}
-            )
-            before, after = _flip_file(
-                f, covs[template], out, n_embeddings, standardize, method, userargs, entry
-            )
-            results[id_] = {"before": before, "after": after}
+        out = _flipped_file(dataset, f, sessions[id_])
+        entry = provenance.record(
+            "group", steps=steps, stage=stage, sign_flip={"template": template}
+        )
+        before, after = _flip_file(
+            f, covs[template], out, n_embeddings, standardize, method, userargs, entry
+        )
+        results[id_] = {"before": before, "after": after}
+        dataset.setdefault("outputs", {}).setdefault(id_, {})["raw"] = str(out)
     if dataset.get("qc_dir") is not None:
         _save_qc(dataset["qc_dir"], template, results, missing)
     return dataset

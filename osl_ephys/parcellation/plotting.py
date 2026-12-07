@@ -87,10 +87,11 @@ def save_qc_plots(
     show: bool = False,
     cmap: str = "hot",
     summary: dict | None = None,
+    folder: str = "parc",
 ) -> None:
     """Save parcellation QC plots.
 
-    Saves the following files to ``qc_dir/parc/id``, where the QC report
+    Saves the following files to ``qc_dir/<folder>/id``, where the QC report
     looks for them:
 
     - ``psd_topo.webp``: PSD topography plot
@@ -115,8 +116,11 @@ def save_qc_plots(
         Colormap for power maps.
     summary : dict, optional
         Numbers to add to ``summary.json`` (e.g. the dipoles per parcel).
+    folder : str, optional
+        The folder under ``qc_dir``: ``parc``, or the name of a repeated
+        parcellation stage.
     """
-    output_dir = Path(qc_dir) / "parc" / id
+    output_dir = Path(qc_dir) / folder / id
     output_dir.mkdir(parents=True, exist_ok=True)
 
     from osl_ephys.report import headless

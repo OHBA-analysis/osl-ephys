@@ -41,13 +41,14 @@ def test_load_config_normalises_steps_and_meta():
         group:
           - fix_sign_ambiguity: {}
         """)
-    assert cfg.steps(config, "preproc") == [
+    preproc, group = cfg.stages(config)
+    assert preproc.steps == [
         ("filter", {"l_freq": 1, "h_freq": 45}),
         ("resample", {}),
         ("bad_segments", {}),
     ]
-    assert cfg.steps(config, "group") == [("fix_sign_ambiguity", {})]
-    assert cfg.steps(config, "coreg") == []
+    assert group.steps == [("fix_sign_ambiguity", {})]
+    assert cfg.stages(config, "coreg") == []
     assert config["meta"]["event_codes"] is None
     assert [s.name for s in cfg.stages(config)] == ["preproc", "group"]
 
@@ -112,15 +113,57 @@ def test_ids_drop_the_raw_suffix():
     ]
 
 
-def test_output_paths_follow_the_layout(tmp_path):
-    paths = manifest.output_paths({"id": "s1", "subject": "sub-01"}, tmp_path)
+def _stage(config, name):
+    return next(s for s in cfg.load_config(config)["stages"] if s.name == name)
+
+
+def test_the_first_visit_of_a_section_writes_where_it_always_did(tmp_path):
+    from osl_ephys.pipeline.layout import Layout
+
+    layout = Layout(tmp_path)
+    session = {"id": "s1", "subject": "sub-01"}
+    preproc = _stage({"preproc": ["resample"]}, "preproc")
+    paths = layout.stage_paths(session, preproc)
     assert paths["preproc_file"] == tmp_path / "preproc" / "s1_preproc-raw.fif"
     assert paths["surfaces_dir"] == tmp_path / "surfaces" / "sub-01"
     assert paths["session_dir"] == tmp_path / "s1"
-    paths = manifest.output_paths(
-        {"id": "s1", "preproc_file": "/elsewhere/s1.fif"}, tmp_path
-    )
-    assert paths["preproc_file"] == Path("/elsewhere/s1.fif")
+    assert paths["coreg_dir"] == paths["forward_dir"] == tmp_path / "s1" / "coreg"
+    assert paths["src_dir"] == tmp_path / "s1" / "src"
+    given = {"id": "s1", "preproc_file": "/elsewhere/s1.fif"}
+    assert layout.preproc_file(given, preproc) == Path("/elsewhere/s1.fif")
+
+
+def test_repeated_stages_write_to_their_own_files(tmp_path):
+    from osl_ephys.pipeline import record
+    from osl_ephys.pipeline.layout import Layout
+
+    config = cfg.load_config([
+        {"preproc": ["resample"]},
+        {"source_recon": ["beamform"]},
+        {"parcellation": [{"parcellate": {"parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz", "orthogonalisation": "symmetric"}}]},
+        {"source_recon": {"name": "fine", "steps": ["beamform"]}},
+        {"parcellation": [{"parcellate": {"parcellation_file": "aparc.annot", "source_method": "minimum_norm"}}]},
+        {"preproc": {"name": "stats", "steps": ["resample"]}},
+    ])
+    layout = Layout(tmp_path)
+    session = {"id": "s1", "head_model_id": "sub-01"}
+    stages = {s.name: s for s in config["stages"]}
+    contexts = record.contexts([record.entry(s) for s in config["stages"]])
+
+    def paths(name):
+        return layout.stage_paths(session, stages[name], contexts[name])
+
+    assert paths("parcellation")["parc_file"].name == "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
+    assert paths("parcellation")["src_dir"] == tmp_path / "s1" / "src"
+    second = paths("parcellation2")
+    assert second["parc_file"].name == "s1_atlas-aparc_desc-mneParcellation2_parc-raw.fif"
+    # It uses the forward model and filters of the stage before it
+    assert second["forward_dir"] == tmp_path / "sub-01" / "fine"
+    assert second["src_dir"] == tmp_path / "s1" / "fine"
+    assert paths("stats")["preproc_file"] == tmp_path / "stats" / "s1_stats-raw.fif"
+    flipped = layout.flipped_file(paths("parcellation")["parc_file"])
+    assert flipped.name == "s1_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+    assert layout.flipped_file(tmp_path / "s1" / "s1_parc-raw.fif").name == "s1_desc-sflip_parc-raw.fif"
 
 
 LIST_CONFIG = """
@@ -196,10 +239,3 @@ def test_by_columns_must_be_in_the_sessions():
     cfg.validate(config, columns={"id", "site"})
     with pytest.raises(LookupError, match="site"):
         cfg.validate(config, columns={"id", "subject"})
-
-
-def test_repeated_sections_are_refused_by_the_runner_for_now(tmp_path):
-    from osl_ephys.pipeline import run_batch
-
-    with pytest.raises(NotImplementedError, match="more than once"):
-        run_batch(LIST_CONFIG, [{"id": "s1", "subject": "a"}], tmp_path)

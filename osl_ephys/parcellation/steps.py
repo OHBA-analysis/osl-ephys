@@ -12,6 +12,7 @@ from osl_ephys.source_recon import freesurfer
 from osl_ephys.source_recon.beamforming import grid
 from osl_ephys.source_recon.steps import beamform, minimum_norm
 from osl_ephys.pipeline.registry import step
+from osl_ephys.pipeline.layout import qc_folder
 from osl_ephys.session import Session
 
 logger = logging.getLogger("osl_ephys")
@@ -100,6 +101,8 @@ def parcellate(dataset, userargs):
         orthogonalisation=orthogonalisation,
     )
     parc_raw.save(str(parc_file), overwrite=True, verbose=False)
+    # The data of the stages that follow
+    dataset.setdefault("outputs", {})["raw"] = str(parc_file)
     if qc and dataset.get("qc_dir") is not None and not fs_route:
         # The dipoles are those of the RHINO forward model, on the MNI grid
         fwd = mne.read_forward_solution(session.fwd_model_file, verbose=False)
@@ -116,6 +119,7 @@ def parcellate(dataset, userargs):
                 "n_empty_parcels": int((counts == 0).sum()),
                 "dipoles_per_parcel": counts.tolist(),
             },
+            folder=qc_folder(dataset["stage"], "parc") if "stage" in dataset else "parc",
         )
     return dataset
 

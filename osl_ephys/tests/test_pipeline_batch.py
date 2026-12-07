@@ -89,7 +89,7 @@ def test_run_batch_with_only_group_steps(tmp_path):
     from osl_ephys.pipeline import provenance
 
     for id_ in ids:
-        flipped = tmp_path / id_ / f"{id_}_sflip_parc-raw.fif"
+        flipped = tmp_path / id_ / f"{id_}_desc-sflip_parc-raw.fif"
         (entry,) = provenance.read_blocks(mne.io.read_info(flipped, verbose=False), "group")
         assert entry["config"] == {"group": [{"sign_flip": {"n_embeddings": 3}}]}
         assert entry["sign_flip"]["template"] in ids
@@ -146,22 +146,33 @@ def _parcel_files(directory, ids, rng):
         raw.save(directory / id_ / f"{id_}_parc-raw.fif", verbose=False)
 
 
-def test_sign_flip_leaves_out_and_names_sessions_without_parcels(tmp_path, capfd):
+def test_a_group_stage_with_a_missing_session_stops_by_default(tmp_path):
+    from osl_ephys.pipeline.batch import MissingInputs
+
+    _parcel_files(tmp_path, ["s1", "s2"], np.random.default_rng(0))
+    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    with pytest.raises(MissingInputs, match=r"1 of its 3 sessions .*\(failed\).*missing: skip"):
+        run_batch(config, [{"id": i} for i in ("s1", "s2", "failed")], tmp_path, qc_dir=False)
+
+
+def test_missing_skip_leaves_out_and_names_sessions_without_parcels(tmp_path, capfd):
     import json
 
     ids = ["s1", "s2", "s3"]
     _parcel_files(tmp_path, ids, np.random.default_rng(0))
-    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
     run_batch(config, [{"id": i} for i in ids + ["failed"]], tmp_path, qc_dir=tmp_path / "qc")
-    assert "left out of the sign flip: failed" in "".join(capfd.readouterr())
-    summary = json.loads((tmp_path / "qc" / "sign_flip" / "summary.json").read_text())
+    assert "leaves out 1 of its 4 sessions, which failed before or lack its inputs: failed" in "".join(capfd.readouterr())
+    summary = json.loads((tmp_path / "qc" / "group" / "sign_flip" / "summary.json").read_text())
     assert summary["missing"] == ["failed"]
-    assert all((tmp_path / i / f"{i}_sflip_parc-raw.fif").exists() for i in ids)
+    assert all((tmp_path / i / f"{i}_desc-sflip_parc-raw.fif").exists() for i in ids)
+    report = (tmp_path / "qc" / "report.html").read_text()
+    assert "group/sign_flip/sign_flip.webp" in report and "Sign flip corr" in report
 
 
 def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
     _parcel_files(tmp_path, ["s1"], np.random.default_rng(0))
-    config = "group:\n  - sign_flip: {n_embeddings: 3}"
+    config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
     with pytest.raises(ValueError, match="at least two sessions; 1 found"):
         run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, qc_dir=False)
 

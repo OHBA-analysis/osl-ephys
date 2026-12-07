@@ -106,13 +106,17 @@ def append_preproc_info(dataset, config, extra_funcs=None):
     :mod:`osl_ephys.pipeline.provenance`), and the source of any custom
     functions, in ``info["description"]`` of the data and the epochs."""
     from osl_ephys.pipeline import provenance
-    from osl_ephys.pipeline.config import load_config, steps
+    from osl_ephys.pipeline.config import load_config, stages
 
     config = load_config(config)
+    found = stages(config, "preproc")
+    if len(found) != 1:
+        raise ValueError(f"Give the config of one preproc stage; this one has {len(found)}.")
     entry = provenance.record(
         "preproc",
-        steps=[{name: options} for name, options in steps(config, "preproc")],
+        steps=[{name: options} for name, options in found[0].steps],
         meta=config["meta"],
+        stage=found[0].name,
     )
     for key in ("raw", "epochs"):
         if dataset.get(key) is not None:

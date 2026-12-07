@@ -5,7 +5,8 @@ import os
 from osl_ephys import files
 from osl_ephys.maxfilter import maxfilter, output_file
 from osl_ephys.maxfilter.steps import maxfilter as maxfilter_step
-from osl_ephys.pipeline import manifest
+from osl_ephys.pipeline.config import load_config
+from osl_ephys.pipeline.layout import Layout
 
 
 def test_the_command_has_the_flags():
@@ -53,7 +54,8 @@ def test_output_names_follow_bids():
 
 def test_the_step_in_a_dry_run(tmp_path, capsys):
     session = {"id": "elekta", "raw_file": str(files.test_data.elekta)}
-    dataset = {"session": session, "paths": manifest.output_paths(session, tmp_path)}
+    stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
+    dataset = {"session": session, "paths": Layout(tmp_path).stage_paths(session, stage)}
     dataset = maxfilter_step(
         dataset, {"mode": "multistage", "tsss": True, "dryrun": True}
     )

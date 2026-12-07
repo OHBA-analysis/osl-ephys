@@ -169,6 +169,11 @@ class Session:
         session of a subject the same head shape points, so that the
         coregistration and forward model are computed once and every session
         reads them.
+    coreg_dir, forward_dir, src_dir : str, optional
+        Other folders for the coregistration, the forward model and the
+        filters than the layout above; the pipeline gives them for the
+        stages of a config that visits coreg or source_recon more than once
+        (see :mod:`osl_ephys.pipeline.layout`).
     """
 
     @classmethod
@@ -194,6 +199,9 @@ class Session:
                 pos_file=row.get("pos_file"),
                 elc_file=row.get("elc_file"),
                 head_model_id=row.get("head_model_id"),
+                coreg_dir=paths.get("coreg_dir"),
+                forward_dir=paths.get("forward_dir"),
+                src_dir=paths.get("src_dir"),
             )
             # The FreeSurfer subject is the manifest's subject (recon-all is per subject)
             dataset["session_files"].subject = row.get("subject", row["id"])
@@ -209,6 +217,9 @@ class Session:
         pos_file: str | None = None,
         elc_file: str | None = None,
         head_model_id: str | None = None,
+        coreg_dir: str | None = None,
+        forward_dir: str | None = None,
+        src_dir: str | None = None,
     ):
         self.outdir = str(outdir)
         self.id = id
@@ -221,14 +232,17 @@ class Session:
         self.surfaces = SurfaceFilenames(self.surfaces_dir)
 
         self.bem_dir = f"{self.outdir}/{self.head_model_id}/bem"
-        self.coreg_dir = f"{self.outdir}/{self.head_model_id}/coreg"
+        self.coreg_dir = str(coreg_dir or f"{self.outdir}/{self.head_model_id}/coreg")
         self.coreg = CoregFilenames(self.coreg_dir)
-        self.fwd_model_file = f"{self.coreg_dir}/model-fwd.fif"
-        self.fwd_model_params_file = f"{self.coreg_dir}/model-fwd.json"
-        self.bem_solution_file = f"{self.coreg_dir}/model-bem-sol.fif"
-        self.mni_grid_file = f"{self.coreg_dir}/model-mni-grid.nii.gz"
+        # The forward model is kept with the coregistration it was made from,
+        # unless a repeated source_recon stage of the pipeline has its own
+        self.forward_dir = str(forward_dir or self.coreg_dir)
+        self.fwd_model_file = f"{self.forward_dir}/model-fwd.fif"
+        self.fwd_model_params_file = f"{self.forward_dir}/model-fwd.json"
+        self.bem_solution_file = f"{self.forward_dir}/model-bem-sol.fif"
+        self.mni_grid_file = f"{self.forward_dir}/model-mni-grid.nii.gz"
 
-        self.src_dir = f"{self.outdir}/{id}/src"
+        self.src_dir = str(src_dir or f"{self.outdir}/{id}/src")
         # Assign a different path to keep several sets of filters for the
         # same session
         self.filters_file = f"{self.src_dir}/filters-lcmv.h5"

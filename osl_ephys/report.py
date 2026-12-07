@@ -67,15 +67,14 @@ TABS = {
     ],
 }
 
-# The group view has a tab per kind of analysis. The figures of the group
-# steps are in qc/group/<step>; a step's tab is named here (the GLM steps
-# share one), any other step's tab after the step
+# The group view has a tab per group stage. The QC of a group stage is in
+# qc/<stage>/<step> (qc/<stage>/<unit>/<step> for a stage with units). The
+# stage named group (the first in a config) has a tab per kind of analysis
+# instead: a step's tab is named here (the GLM steps share one), any other
+# step's tab after the step
 GROUP_TABS = {"sign_flip": "Sign flipping", "glm_": "Statistics"}
 
-# QC plots a group step saves itself, by tab
-GROUP_PLOTS = {"Sign flipping": ["sign_flip/sign_flip.webp"]}
-
-# Notes shown under the group plots; a group step's figure has its name
+# Notes shown under the group plots, by the end of their path
 GROUP_CAPTIONS = {
     "sign_flip/sign_flip.webp": (
         "Sign flipping: correlation of each session's embedded covariance with "
@@ -759,25 +758,67 @@ def _discovered_plots(qc_dir: Path, pattern: str) -> list[str]:
 
 
 def _group_tab(step: str) -> str:
-    """The group view's tab for the figures of a group step."""
+    """The group view's tab for the figures of a step of the stage named group."""
     for prefix, tab in GROUP_TABS.items():
         if step.startswith(prefix):
             return tab
     return step
 
 
+def _group_stages(qc_dir: Path) -> list[str]:
+    """The group stages whose QC is in the QC directory, in pipeline order
+    (see :mod:`osl_ephys.pipeline.record`); a QC directory from before the
+    stages were recorded has one, ``group``."""
+    from osl_ephys.pipeline import record
+
+    recorded = record.load(qc_dir / "pipeline.json")
+    if not recorded:
+        return ["group"]
+    return [r["name"] for r in recorded if r["level"] == "group"]
+
+
 def _group_tabs(qc_dir: Path) -> dict:
     """The group plots that exist, by tab, as paths relative to the QC
-    directory: a tab's own QC plots, then the figures of its steps."""
+    directory: a tab per group stage, and for the stage named group a tab
+    per kind of analysis. A QC directory from before the stages were
+    recorded keeps the sign flipping in ``qc/sign_flip``."""
     tabs = {}
-    for tab, plots in GROUP_PLOTS.items():
-        tabs[tab] = [p for p in plots if (qc_dir / p).exists()]
-    group = qc_dir / "group"
-    if group.is_dir():
-        for step_dir in sorted(d for d in group.iterdir() if d.is_dir()):
-            plots = [f"group/{step_dir.name}/{p.name}" for p in sorted(step_dir.glob("*.webp"))]
-            tabs.setdefault(_group_tab(step_dir.name), []).extend(plots)
-    return {tab: plots for tab, plots in tabs.items() if plots}
+    for name in _group_stages(qc_dir):
+        stage_dir = qc_dir / name
+        if not stage_dir.is_dir():
+            continue
+        for path in sorted(stage_dir.rglob("*.webp")):
+            relative = path.relative_to(qc_dir).as_posix()
+            step = path.parent.name
+            tab = _group_tab(step) if name == "group" else name
+            tabs.setdefault(tab, []).append(relative)
+    legacy = qc_dir / "sign_flip" / "sign_flip.webp"
+    if legacy.exists():
+        tabs.setdefault("Sign flipping", []).insert(0, "sign_flip/sign_flip.webp")
+    # The sign flipping first, as it comes before the statistics
+    if "Sign flipping" in tabs:
+        tabs = {"Sign flipping": tabs.pop("Sign flipping"), **tabs}
+    return tabs
+
+
+def _group_captions(tabs: dict) -> dict:
+    """The captions of the group plots shown, by their paths."""
+    return {
+        path: caption
+        for plots in tabs.values()
+        for path in plots
+        for end, caption in GROUP_CAPTIONS.items()
+        if path.endswith(end)
+    }
+
+
+def _sign_flip_summary(qc_dir: Path) -> dict | None:
+    """The sign flipping summary of the last group stage that flipped."""
+    found = None
+    for name in _group_stages(qc_dir):
+        summary = _read_json(qc_dir / name / "sign_flip" / "summary.json")
+        found = summary or found
+    return found or _read_json(qc_dir / "sign_flip" / "summary.json")
 
 
 def generate_report(
@@ -824,7 +865,7 @@ def generate_report(
     qc_dir = Path(qc_dir)
     if outdir is not None:
         outdir = Path(outdir)
-    sign_flip = _read_json(qc_dir / "sign_flip" / "summary.json")
+    sign_flip = _sign_flip_summary(qc_dir)
 
     # One row per session, keeping the metrics that at least one session has.
     # The QC files are read in threads, a large dataset has tens of thousands
@@ -858,14 +899,15 @@ def generate_report(
     if custom:
         tabs["Custom"] = custom
 
+    group_tabs = _group_tabs(qc_dir)
     data = json.loads(table.to_json(orient="split", double_precision=6))
     data = {
         "columns": data["columns"],
         "rows": data["data"],
         "tabs": tabs,
         "captions": CAPTIONS,
-        "group_tabs": _group_tabs(qc_dir),
-        "group_captions": GROUP_CAPTIONS,
+        "group_tabs": group_tabs,
+        "group_captions": _group_captions(group_tabs),
     }
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 

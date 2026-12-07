@@ -1,4 +1,4 @@
-"""Run a config on one session."""
+"""Run the session stages of a config on one session."""
 
 from __future__ import annotations
 
@@ -9,14 +9,13 @@ from pathlib import Path
 import mne
 
 from osl_ephys.pipeline import config as cfg
-from osl_ephys.pipeline import manifest, registry
+from osl_ephys.pipeline import manifest, provenance, record, registry
+from osl_ephys.pipeline.layout import Layout, qc_folder
 from osl_ephys.utils import logger as osl_logger
 from osl_ephys.io.file_handling import find_run_id
 from osl_ephys.utils.misc import set_random_seed
 
 logger = logging.getLogger("osl_ephys")
-
-PREPROC_FTYPE = "preproc-raw"
 
 # The runner's own entries of a session's dataset: what it was given and where
 # things go. They are not results, so they are not written with the outputs
@@ -30,6 +29,9 @@ RUNNER_KEYS = (
     "maxfilter_file",
     "outnames",
     "provenance",
+    "stage",
+    "outputs",
+    "session_files",
 )
 
 
@@ -46,19 +48,21 @@ def run_chain(
     verbose="INFO",
     mneverbose="WARNING",
     surface_extraction_method="fsl",
+    pipeline=None,
 ):
-    """Run the per-session sections of a config on one session.
+    """Run the session stages of a config on one session, in order.
 
     Parameters
     ----------
-    config : str or dict
-        The config (see :mod:`osl_ephys.pipeline.config`).
+    config : str, list or dict
+        The config (see :mod:`osl_ephys.pipeline.config`). Its group stages
+        are left out: they run in :func:`~osl_ephys.pipeline.run_batch`.
     session : dict, str or mne.io.Raw
         A session from the manifest, the path of a raw file, or a Raw
         object already in memory.
     outdir : str, optional
-        Output directory. Without it nothing is written: the preprocessing
-        section runs in memory and the sections after it cannot run.
+        Output directory. Without it nothing is written: preproc stages run
+        in memory, one after the other, and the other stages cannot run.
     qc_dir : str, optional
         Directory for the QC report; no report is made without it.
     log_dir : str, optional
@@ -69,25 +73,36 @@ def run_chain(
         Covariates for the GLM steps; the session's own columns (see
         :mod:`osl_ephys.pipeline.manifest`) by default.
     overwrite : bool, optional
-        Rerun the preprocessing when its output exists.
+        Rerun a preproc stage whose outputs exist.
     random_seed : 'auto', int or None, optional
         Seed for Python and NumPy; 'auto' draws one.
     verbose, mneverbose : str, optional
         Logging levels of osl-ephys and MNE.
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
+    pipeline : list of dict, optional
+        The stages of the output directory, in pipeline order (see
+        :mod:`osl_ephys.pipeline.record`); by default the config's. A stage
+        reads the latest data the stages before it wrote for the session.
 
     Returns
     -------
     dataset : dict
-        What the preprocessing produced (``raw``, ``events``, ``epochs``,
-        ``event_id``, ``ica``, ``fig``) plus ``session`` and ``paths``.
+        What the last stage produced (``raw``, ``events``, ``epochs``,
+        ``event_id``, ``ica``, ``fig``) plus ``session``, ``paths`` and the
+        ``outputs`` of the last stage.
     """
     config = cfg.load_config(config)
     cfg.validate(config, extra_funcs)
-    cfg.check_single_visits(config)
     session = _as_session(session)
-    paths = manifest.output_paths(session, outdir) if outdir is not None else {}
+    stages = [s for s in config["stages"] if s.level == "session"]
+    if outdir is None:
+        writing = [s.name for s in stages if s.section != "preproc"]
+        if writing:
+            raise ValueError(f"Stages {writing} write their output to outdir, which was not given.")
+    layout = Layout(outdir) if outdir is not None else None
+    if pipeline is None:
+        pipeline = [record.entry(s) for s in config["stages"]]
 
     # Inside a worker the session logger already captures the package logger;
     # setting it up again would point its handlers at the previous session
@@ -116,44 +131,24 @@ def run_chain(
             if k not in manifest.FILE_COLUMNS
         },
         "session": session,
-        "paths": paths,
+        "paths": {},
+        "outputs": {},
         "qc_dir": qc_dir,
         "log_dir": log_dir,
         "surface_extraction_method": surface_extraction_method,
     }
-
-    if cfg.steps(config, "maxfilter"):
-        if outdir is None:
-            raise ValueError(
-                "The maxfilter section writes to outdir, which was not given."
-            )
-        for name, userargs in cfg.steps(config, "maxfilter"):
-            step = registry.find_function(name, "maxfilter", extra_funcs)
-            logger.info(f"Running {name}")
-            dataset = step.func(dataset, deepcopy(userargs))
-
-    if cfg.steps(config, "preproc"):
-        dataset = _run_preproc(config, dataset, qc_dir, extra_funcs, overwrite)
-
-    later = [
-        s for s in ("coreg", "source_recon", "parcellation") if cfg.steps(config, s)
-    ]
-    if later:
-        if outdir is None:
-            raise ValueError(
-                f"Sections {later} write their output to outdir, which was not given."
-            )
-        _run_source_recon(
-            config,
-            later,
-            dataset,
-            outdir,
-            qc_dir,
-            log_dir,
-            extra_funcs,
-            surface_extraction_method,
-        )
-
+    common = dict(
+        layout=layout,
+        pipeline=pipeline,
+        meta=config["meta"],
+        qc_dir=qc_dir,
+        extra_funcs=extra_funcs,
+        overwrite=overwrite,
+    )
+    if layout is not None:
+        _record_session(layout, session)
+    for stage in stages:
+        dataset = _run_stage(stage, dataset, **common)
     return dataset
 
 
@@ -173,32 +168,156 @@ def _as_session(session) -> dict:
     return dict(session)
 
 
-def _run_preproc(config, dataset, qc_dir, extra_funcs, overwrite):
-    """The preprocessing section: load, run the steps, write, report."""
-    from osl_ephys.preproc.dataset import (
-        append_preproc_info,
-        import_data,
-        write_dataset,
+def _record_session(layout, session):
+    """Which subject and head model the session belongs to, so that a later
+    run given only the session ids (e.g. a group stage) still finds them."""
+    known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
+    if known:
+        provenance.write_record(
+            layout.session_dir(session), provenance.record("session", **known)
+        )
+
+
+def session_inputs(layout, session, pipeline, stage) -> dict:
+    """The files a session's stage reads, by kind (``raw``, ``glm``, ...).
+
+    The latest file of each kind that the stages before it in the pipeline
+    wrote for the session, or those of the stage named in its ``input``.
+    Output directories from before the stages recorded their outputs are
+    read where those runs left the data.
+
+    Parameters
+    ----------
+    layout : Layout
+        The output directory.
+    session : dict
+        The session.
+    pipeline : list of dict
+        The stages of the output directory, in order.
+    stage : Stage
+        The stage.
+
+    Returns
+    -------
+    inputs : dict
+        ``{kind: Path}`` of the files that exist.
+    """
+    names = [r["name"] for r in pipeline]
+    before = names[: names.index(stage.name)] if stage.name in names else names
+    if stage.input is not None:
+        before = [stage.input]
+    outputs = {
+        provenance.stage_of(e): e.get("outputs") or {}
+        for e in provenance.read_records(layout.session_dir(session))
+    }
+    inputs = {}
+    for name in before:
+        for kind, path in outputs.get(name, {}).items():
+            if isinstance(path, str) and Path(path).exists():
+                inputs[kind] = Path(path)
+    if stage.section in ("maxfilter", "preproc") or "raw" in inputs:
+        return inputs
+    # The sensor data given in the manifest, or left by an older run
+    legacy = [session.get("preproc_file"), layout.legacy_preproc_file(session)]
+    if stage.level == "group":
+        legacy.insert(0, layout.legacy_parc_file(session))
+        if layout.legacy_glm_file(session).exists():
+            inputs.setdefault("glm", layout.legacy_glm_file(session))
+    for path in legacy:
+        if path and Path(path).exists():
+            inputs["raw"] = Path(path)
+            break
+    return inputs
+
+
+def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, overwrite):
+    """One stage: its paths and input, its steps, and the record of what it
+    wrote for the session."""
+    session = dataset["session"]
+    inputs = session_inputs(layout, session, pipeline, stage) if layout else {}
+    context = record.contexts(pipeline).get(stage.name, {})
+    dataset["stage"] = stage
+    dataset["outputs"] = {}
+    dataset["paths"] = (
+        layout.stage_paths(session, stage, context, inputs.get("raw")) if layout else {}
+    )
+    logger.info(f"Stage '{stage.name}' ({stage.section})")
+    if stage.section == "maxfilter":
+        for name, userargs in stage.steps:
+            step = registry.find_function(name, "maxfilter", extra_funcs)
+            logger.info(f"Running {name}")
+            dataset = step.func(dataset, deepcopy(userargs))
+        _write_stage_record(layout, session, stage, dataset)
+    elif stage.section == "preproc":
+        dataset = _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, overwrite)
+    else:
+        _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs)
+    return dataset
+
+
+def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
+    """Keep the record of a stage with the files it wrote for the session."""
+    if layout is None:
+        return
+    provenance.write_record(
+        layout.session_dir(session),
+        provenance.record(
+            stage.section,
+            steps=steps,
+            meta=meta,
+            stage=stage.name,
+            outputs={k: str(v) for k, v in dataset["outputs"].items()},
+        ),
     )
 
-    session, paths = dataset["session"], dataset["paths"]
-    out_file = paths.get("preproc_file")
-    if out_file is not None and out_file.exists() and not overwrite:
-        logger.info(
-            f"Skipping preprocessing: {out_file} exists (pass overwrite=True to rerun)."
-        )
-        return dataset
 
-    if dataset["raw"] is None:
-        # The maxfiltered file when the maxfilter section ran, else the raw file
-        raw_file = dataset.get("maxfilter_file") or session.get("raw_file")
-        if raw_file is None:
-            raise ValueError(
-                f"Session '{session['id']}' has no raw_file and no raw object."
+def _done(layout, session, stage) -> dict | None:
+    """The outputs of a stage that already ran for the session, if they all
+    still exist; for an older output directory, its data file."""
+    for entry in provenance.read_records(layout.session_dir(session)):
+        if provenance.stage_of(entry) == stage.name and entry.get("outputs"):
+            outputs = entry["outputs"]
+            if all(Path(p).exists() for p in outputs.values()):
+                return outputs
+            return None
+    out_file = layout.preproc_file(session, stage)
+    if out_file.exists():
+        return {"raw": str(out_file)}
+    return None
+
+
+def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, overwrite):
+    """A preproc stage: read its input, run the steps, write, report."""
+    from osl_ephys.preproc.dataset import append_preproc_info, import_data, write_dataset
+
+    session = dataset["session"]
+    if layout is not None and not overwrite:
+        done = _done(layout, session, stage)
+        if done is not None:
+            logger.info(
+                f"Skipping preprocessing stage '{stage.name}': its outputs exist "
+                "(pass overwrite=True to rerun)."
             )
-        dataset["raw"] = import_data(str(raw_file))
+            dataset["outputs"] = done
+            dataset["raw"] = None
+            _write_stage_record(layout, session, stage, dataset)
+            return dataset
 
-    for name, userargs in cfg.steps(config, "preproc"):
+    # Without an output directory the stages pass the data on in memory;
+    # with one each reads what the stages before it wrote
+    if layout is not None or dataset["raw"] is None:
+        input_file = inputs.get("raw") or session.get("raw_file")
+        if dataset["raw"] is not None and not inputs.get("raw"):
+            pass  # the Raw object the session was given
+        elif input_file is None:
+            raise ValueError(f"Session '{session['id']}' has no raw_file and no raw object.")
+        else:
+            dataset["raw"] = import_data(str(input_file))
+        for key in ("events", "epochs", "ica"):
+            dataset[key] = None
+        dataset["fig"] = {}
+
+    for name, userargs in stage.steps:
         userargs = deepcopy(userargs)
         step = registry.find_function(
             name, "preproc", extra_funcs, target=userargs.get("target", "raw")
@@ -206,26 +325,29 @@ def _run_preproc(config, dataset, qc_dir, extra_funcs, overwrite):
         logger.info(f"Running {name}")
         dataset = step.func(dataset, userargs)
 
-    dataset = append_preproc_info(dataset, config, extra_funcs)
+    dataset = append_preproc_info(dataset, {"meta": meta, "stages": [stage]}, extra_funcs)
 
-    if out_file is not None:
-        paths["preproc_dir"].mkdir(parents=True, exist_ok=True)
-        outbase = str(paths["preproc_dir"] / "{run_id}_{ftype}.{fext}")
+    if layout is not None:
+        layout.stage_dir(stage).mkdir(parents=True, exist_ok=True)
         outnames = write_dataset(
             dataset,
-            outbase,
+            layout.outbase(stage),
             session["id"],
-            ftype=PREPROC_FTYPE,
+            ftype=f"{stage.name}-raw",
             overwrite=overwrite,
             skip=RUNNER_KEYS,
         )
         dataset["outnames"] = outnames
+        dataset["outputs"] = {k: v for k, v in outnames.items() if isinstance(v, str)}
+        _write_stage_record(
+            layout, session, stage, dataset, steps=[{n: kw} for n, kw in stage.steps], meta=meta
+        )
         if qc_dir is not None:
-            _preproc_report(dataset, qc_dir, outnames)
+            _preproc_report(dataset, qc_dir, qc_folder(stage, "preproc"))
     return dataset
 
 
-def _preproc_report(dataset, qc_dir, outnames):
+def _preproc_report(dataset, qc_dir, folder):
     """The per-session preprocessing QC: the numbers and plots for the report."""
     from osl_ephys.preproc.qc import save_qc_plots
 
@@ -238,11 +360,12 @@ def _preproc_report(dataset, qc_dir, outnames):
         event_id=dataset["event_id"],
         epochs=dataset["epochs"],
         custom_figures=dataset["fig"] or None,
+        folder=folder,
     )
 
 
-def _save_section_figures(figures, section, id_, paths, qc_dir):
-    """The figures the steps of a coreg, source_recon or parcellation section
+def _save_stage_figures(figures, stage, id_, session_dir, qc_dir):
+    """The figures the steps of a coreg, source_recon or parcellation stage
     added to ``dataset["fig"]``: as PNG in the session directory and in
     ``qc_dir/custom/<id>`` for the report's Custom tab."""
     import matplotlib.pyplot as plt
@@ -250,67 +373,52 @@ def _save_section_figures(figures, section, id_, paths, qc_dir):
     from osl_ephys.report import save_figure
 
     for name, fig in figures.items():
-        filename = f"{section}_{name}"
-        paths["session_dir"].mkdir(parents=True, exist_ok=True)
-        fig.savefig(paths["session_dir"] / f"{filename}.png")
+        filename = f"{stage.name}_{name}"
+        session_dir.mkdir(parents=True, exist_ok=True)
+        fig.savefig(session_dir / f"{filename}.png")
         if qc_dir is not None:
             save_figure(fig, Path(qc_dir) / "custom" / id_ / f"{filename}.webp", close=False)
         plt.close(fig)
 
 
-def _run_source_recon(
-    config,
-    sections,
-    dataset,
-    outdir,
-    qc_dir,
-    log_dir,
-    extra_funcs,
-    surface_extraction_method,
-):
-    """The coregistration, source reconstruction and parcellation sections.
+def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
+    """A coreg, source_recon or parcellation stage.
 
-    Each section is recorded (see :mod:`osl_ephys.pipeline.provenance`): the
+    The stage is recorded (see :mod:`osl_ephys.pipeline.provenance`): its
     per-subject steps with the subject's surfaces, the others with the
-    session, and the parcellation copies the records into the parcel file.
+    session, and a parcellation copies the records of the coregistration and
+    source reconstruction it used into the parcel file.
     """
-    from osl_ephys.pipeline import provenance
-
-    paths = dataset["paths"]
-    # Which subject and head model the session belongs to, so that a later run
-    # given only the session ids (e.g. a group step) still finds them
     session = dataset["session"]
-    known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
-    if known:
+    paths = dataset["paths"]
+    if stage.section == "parcellation":
+        used = {context.get("coreg", "coreg"), context.get("source_recon", "source_recon")}
+        earlier = [
+            e
+            for e in provenance.read_records(paths["surfaces_dir"])
+            + provenance.read_records(paths["session_dir"])
+            if e["section"] in ("coreg", "source_recon") and provenance.stage_of(e) in used
+        ]
+        earlier.sort(key=lambda e: provenance.SECTIONS.index(e["section"]))
+        dataset["provenance"] = earlier + [
+            provenance.record(
+                stage.section, steps=[{n: kw} for n, kw in stage.steps], stage=stage.name
+            )
+        ]
+    # A stage's steps work out their session files afresh
+    dataset.pop("session_files", None)
+    recorded = {"subject": [], "session": []}
+    made_before = set(dataset["fig"])
+    for name, userargs in stage.steps:
+        step = registry.find_function(name, stage.section, extra_funcs)
+        logger.info(f"Running {name}")
+        dataset = step.func(dataset, deepcopy(userargs))
+        recorded[step.per].append({name: userargs})
+    if recorded["subject"]:
         provenance.write_record(
-            paths["session_dir"], provenance.record("session", **known)
+            paths["surfaces_dir"],
+            provenance.record(stage.section, steps=recorded["subject"], stage=stage.name),
         )
-    for section in sections:
-        steps = cfg.steps(config, section)
-        if section == "parcellation":
-            # The latest records of the sections before it, in pipeline order
-            # (the subject's surfaces first), then this parcellation
-            earlier = [
-                e
-                for e in provenance.read_records(paths["surfaces_dir"])
-                + provenance.read_records(paths["session_dir"])
-                if e["section"] in ("coreg", "source_recon")
-            ]
-            earlier.sort(key=lambda e: provenance.SECTIONS.index(e["section"]))
-            dataset["provenance"] = earlier + [
-                provenance.record(section, steps=[{n: kw} for n, kw in steps])
-            ]
-        recorded = {"subject": [], "session": []}
-        made_before = set(dataset["fig"])
-        for name, userargs in steps:
-            step = registry.find_function(name, section, extra_funcs)
-            logger.info(f"Running {name}")
-            dataset = step.func(dataset, deepcopy(userargs))
-            recorded[step.per].append({name: userargs})
-        for per, directory in (("subject", "surfaces_dir"), ("session", "session_dir")):
-            if recorded[per]:
-                provenance.write_record(
-                    paths[directory], provenance.record(section, steps=recorded[per])
-                )
-        made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
-        _save_section_figures(made, section, dataset["session"]["id"], paths, qc_dir)
+    _write_stage_record(layout, session, stage, dataset, steps=recorded["session"] or None)
+    made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
+    _save_stage_figures(made, stage, session["id"], paths["session_dir"], qc_dir)

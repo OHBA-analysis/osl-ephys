@@ -665,10 +665,11 @@ def save_qc_plots(
     epochs=None,
     custom_figures=None,
     plots="all",
+    folder="preproc",
 ):
     """Save the preprocessing QC of a session for the report.
 
-    Writes to ``qc_dir/preproc/<id>/``: ``summary.json`` (the numbers of
+    Writes to ``qc_dir/<folder>/<id>/``: ``summary.json`` (the numbers of
     :func:`scan_summary`, the EOG/ECG event counts, the head movement and the
     ICA rejections) and the plots of every ``plot_*`` function in this module
     as WebP files, plus ``custom_<name>.webp`` for each custom figure.
@@ -695,13 +696,16 @@ def save_qc_plots(
         The plots to save, by file name without the extension (``"psd"``,
         ``"sum_square"``, ...). ``"all"`` saves every plot; a short list is
         worth it for large datasets, where few plots are looked at.
+    folder : str, optional
+        The folder under ``qc_dir``: ``preproc``, or the name of a later
+        preproc stage (see :mod:`osl_ephys.pipeline.layout`).
 
     Returns
     -------
     summary : dict
         What was written to ``summary.json``.
     """
-    output_dir = Path(qc_dir) / "preproc" / id
+    output_dir = Path(qc_dir) / folder / id
     output_dir.mkdir(parents=True, exist_ok=True)
     warnings.filterwarnings("ignore", message="nperseg.*is greater than input length.*")
     warnings.filterwarnings(

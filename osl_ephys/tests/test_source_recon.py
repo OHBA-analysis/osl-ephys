@@ -50,7 +50,7 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
         assert (coreg / "model-fwd.fif").exists()
         assert (tmp_path / id_ / "src" / "filters-lcmv.h5").exists()
         parc = mne.io.read_raw_fif(
-            tmp_path / id_ / f"{id_}_parc-raw.fif", verbose=False
+            tmp_path / id_ / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif", verbose=False
         )
         assert len(mne.pick_types(parc.info, misc=True)) == 52
         assert get_parcellation(parc.info) == {
@@ -60,15 +60,16 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             "source_method": "lcmv",
             "orthogonalisation": "symmetric",
         }
-        assert (tmp_path / id_ / f"{id_}_sflip_parc-raw.fif").exists()
+        flipped_file = tmp_path / id_ / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+        assert flipped_file.exists()
         # The records of the sign-flipped file put the config back together
-        flipped = mne.io.read_info(tmp_path / id_ / f"{id_}_sflip_parc-raw.fif", verbose=False)
+        flipped = mne.io.read_info(flipped_file, verbose=False)
         pipeline = load_config(provenance.get_pipeline(flipped))
         expected = load_config(CONFIG)
         assert pipeline["stages"] == expected["stages"]
     assert (tmp_path / "qc" / "parc" / "elekta" / "psd_topo.webp").exists()
     assert (tmp_path / "qc" / "coreg" / "elekta" / "coreg.webp").exists()
-    assert (tmp_path / "qc" / "sign_flip" / "sign_flip.webp").exists()
+    assert (tmp_path / "qc" / "group" / "sign_flip" / "sign_flip.webp").exists()
     report = (tmp_path / "qc" / "report.html").read_text()
     assert "Coreg rms (mm)" in report and "Sign flip corr" in report
     assert "Min dipoles per parcel" in report
@@ -99,6 +100,6 @@ def test_volumetric_minimum_norm_on_mni152_surfaces(sessions, tmp_path):
     assert results[0][1] == "ok", results
     assert (tmp_path / "elekta" / "freesurfer" / "op-inv.fif").exists()
     parc = mne.io.read_raw_fif(
-        tmp_path / "elekta" / "elekta_parc-raw.fif", verbose=False
+        tmp_path / "elekta" / "elekta_atlas-Glasser52_desc-mneOrth_parc-raw.fif", verbose=False
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 52

@@ -1,4 +1,4 @@
-"""The session manifest: which files each session has and where its outputs go.
+"""The session manifest: which files each session has.
 
 A manifest is a list of dicts, one per session, with these columns:
 
@@ -253,26 +253,31 @@ def by_subject(sessions: list[dict]) -> OrderedDict:
     return groups
 
 
-def output_paths(session: dict, outdir) -> dict:
-    """Where a session's outputs go under ``outdir`` (the osl-dynamics layout).
+def group_by(sessions: list[dict], columns=None) -> OrderedDict:
+    """Sessions in units that share the values of some columns, in order of
+    first appearance; without columns, one unit (``None``) of all of them.
+
+    Parameters
+    ----------
+    sessions : list of dict
+        The sessions.
+    columns : list of str, optional
+        The columns, e.g. ``["subject"]``.
 
     Returns
     -------
-    paths : dict
-        ``preproc_file`` (the manifest's if given), ``preproc_dir``,
-        ``surfaces_dir`` (per subject), ``session_dir`` and ``parc_file``.
+    units : OrderedDict
+        The sessions of each unit, by a label made of its values (see
+        :func:`osl_ephys.pipeline.layout.unit_label`).
     """
-    outdir = Path(outdir)
-    id_ = session["id"]
-    subject = session.get("subject", id_)
-    return {
-        "preproc_dir": outdir / "preproc",
-        "preproc_file": (
-            Path(session["preproc_file"])
-            if "preproc_file" in session
-            else outdir / "preproc" / f"{id_}_preproc-raw.fif"
-        ),
-        "surfaces_dir": outdir / "surfaces" / subject,
-        "session_dir": outdir / id_,
-        "parc_file": outdir / id_ / f"{id_}_parc-raw.fif",
-    }
+    from osl_ephys.pipeline.layout import unit_label
+
+    if not columns:
+        return OrderedDict([(None, list(sessions))])
+    units = OrderedDict()
+    for row in sessions:
+        absent = [c for c in columns if row.get(c) in (None, "")]
+        if absent:
+            raise ValueError(f"Session '{row['id']}' has no {absent}, which a stage groups by.")
+        units.setdefault(unit_label([row[c] for c in columns]), []).append(row)
+    return units

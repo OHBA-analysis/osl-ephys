@@ -30,7 +30,7 @@ def maxfilter(dataset, userargs):
     session = dataset["session"]
     if "raw_file" not in session:
         raise ValueError(f"Session '{session['id']}' has no raw_file to maxfilter.")
-    outdir = Path(dataset["paths"]["session_dir"]).parent / "maxfilter"
+    outdir = Path(dataset["paths"]["stage_dir"])
     outdir.mkdir(parents=True, exist_ok=True)
     userargs.pop("target", None)
     run_maxfilter([str(session["raw_file"])], str(outdir), **userargs)
@@ -42,4 +42,6 @@ def maxfilter(dataset, userargs):
         trans=userargs.get("trans"),
     )
     logger.info(f"Maxfiltered file: {dataset['maxfilter_file']}")
+    # The data of the stages that follow
+    dataset.setdefault("outputs", {})["raw"] = dataset["maxfilter_file"]
     return dataset
