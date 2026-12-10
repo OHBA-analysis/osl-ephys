@@ -568,7 +568,8 @@ def glm_add_regressor(dataset, userargs):
             names = []
             for code, label in _categories(dataset, key):
                 names.append(f"{name}_{label}")
-                design.add_regressor(name=names[-1], rtype=rtype, codes=code)
+                # datainfo: the covariate the codes are matched against
+                design.add_regressor(name=names[-1], rtype=rtype, codes=code, datainfo=key)
             # The regressors of the covariate, for a 'unique' contrast
             if getattr(design, "osl_unique_regressors", None) is None:
                 design.osl_unique_regressors = {}
@@ -576,7 +577,9 @@ def glm_add_regressor(dataset, userargs):
         else:
             codes = _floats(codes[0] if isinstance(codes, list) else codes)
             codes = codes[0] if len(codes) == 1 else codes
-            design.add_regressor(name=name, rtype=rtype, codes=codes)
+            # A covariate's codes (key), or else the event codes of the epochs
+            extra = {"datainfo": key} if key is not None else {}
+            design.add_regressor(name=name, rtype=rtype, codes=codes, **extra)
     elif rtype == "Parametric":
         design.add_regressor(name=name, rtype=rtype, datainfo=key, preproc=preproc)
     elif rtype == "MeanEffects":

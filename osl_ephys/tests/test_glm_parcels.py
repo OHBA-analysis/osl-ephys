@@ -98,6 +98,11 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     with open(outdir / "group" / "design_config.pkl", "rb") as f:
         design = pickle.load(f)
     assert [r["name"] for r in design.regressors] == [f"Subject_sub-0{i}" for i in range(1, 5)]
+    # Each session loads on its own subject's regressor, and only on that
+    with open(outdir / "group" / "group_glm.pkl", "rb") as f:
+        matrix = pickle.load(f).design.design_matrix
+    assert matrix.shape == (8, 4)
+    assert (matrix.sum(axis=0) == 2).all() and (matrix.sum(axis=1) == 1).all()
 
     with open(outdir / "group" / "group_glm_perm.pkl", "rb") as f:
         perm = pickle.load(f)
