@@ -204,6 +204,11 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
     (stage,) = data["stages"]
     assert stage["name"] == "group" and stage["lane"] == "all"
+    # The custom step's code is kept with the record, and shown
+    (entry,) = json.loads((tmp_path / "pipeline.json").read_text())["stages"]
+    assert "def plot_group_mean" in entry["code"]["plot_group_mean"]
+    (step,) = stage["steps"]
+    assert step["custom"] and "def plot_group_mean" in step["code"]
     assert [p["path"] for p in stage["results"]] == ["group/plot_group_mean/group_mean.webp"]
 
 

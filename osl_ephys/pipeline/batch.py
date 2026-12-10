@@ -118,7 +118,7 @@ def run_batch(
     # The stages named as the output directory has them, and added to its record
     layout = Layout(outdir)
     stages, pipeline = record.resolve(
-        cfg.stages(config), record.load(layout.pipeline_file), overwrite
+        cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
     record.save(layout.pipeline_file, pipeline)
 

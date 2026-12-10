@@ -55,10 +55,11 @@ def save(path, recorded) -> None:
     path.write_text(json.dumps({"stages": recorded}, indent=1, default=str))
 
 
-def entry(stage) -> dict:
+def entry(stage, extra_funcs=None) -> dict:
     """A stage as ``pipeline.json`` lists it: its name, section, ``by``,
-    whether the config named it, its step names and its config."""
-    return {
+    whether the config named it, its step names, its config, and the code
+    of its custom steps (those of ``extra_funcs`` it uses)."""
+    out = {
         "name": stage.name,
         "section": stage.section,
         "level": stage.level,
@@ -67,9 +68,32 @@ def entry(stage) -> dict:
         "steps": [name for name, _ in stage.steps],
         "config": stage.to_config(),
     }
+    code = custom_code(stage, extra_funcs)
+    if code:
+        out["code"] = code
+    return out
 
 
-def resolve(stages, recorded, overwrite=False):
+def custom_code(stage, extra_funcs) -> dict:
+    """The source code of the custom functions a stage's steps use, by the
+    step's name."""
+    import inspect
+
+    from osl_ephys.pipeline.registry import config_name
+
+    names = {name for name, _ in stage.steps}
+    code = {}
+    for func in extra_funcs or []:
+        name = config_name(func.__name__)
+        if name in names or func.__name__ in names:
+            try:
+                code[name] = inspect.getsource(func)
+            except (OSError, TypeError):
+                code[name] = f"# The code of {func.__name__} could not be read"
+    return code
+
+
+def resolve(stages, recorded, overwrite=False, extra_funcs=None):
     """Match a config's stages with the stages already run in the output
     directory.
 
@@ -86,6 +110,8 @@ def resolve(stages, recorded, overwrite=False):
     overwrite : bool, optional
         Replace an earlier stage that the config changed, instead of
         stopping.
+    extra_funcs : list of callable, optional
+        The custom steps, whose code the record keeps.
 
     Returns
     -------
@@ -136,9 +162,9 @@ def resolve(stages, recorded, overwrite=False):
                 renamed[stage.name] = name
                 stage = replace(stage, name=name)
         if index is None:
-            recorded.append(entry(stage))
+            recorded.append(entry(stage, extra_funcs))
         else:
-            recorded[index] = entry(stage)
+            recorded[index] = entry(stage, extra_funcs)
             earlier = [i for i in earlier if i != index]
         resolved.append(stage)
     # Inputs refer to stages by the names they now have

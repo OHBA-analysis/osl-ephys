@@ -146,6 +146,20 @@ def read_blocks(info, section=None) -> list[dict]:
     return entries
 
 
+def read_code(info) -> dict:
+    """The source code of the custom functions recorded in
+    ``info["description"]`` (the ``extra_funcs`` blocks), by function name."""
+    code = {}
+    for match in _BLOCK.finditer(info["description"] or ""):
+        if match.group(1) != "extra_funcs":
+            continue
+        text = match.group(2).strip()
+        found = re.search(r"def\s+(\w+)\s*\(", text)
+        if found:
+            code[found.group(1)] = text
+    return code
+
+
 def get_pipeline(info) -> list:
     """The config that produced the data, from its records.
 

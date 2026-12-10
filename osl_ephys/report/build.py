@@ -20,19 +20,21 @@ LOG_LINES = 40
 # ---- The stages and their lanes -------------------------------------------------
 
 
-def recorded_stages(qc_dir: Path) -> list[dict]:
+def recorded_stages(qc_dir: Path, outdir: Path | None = None, sessions=None) -> list[dict]:
     """The stages whose QC is in the QC directory, in the order they ran.
 
     Runs record their stages in ``qc_dir/pipeline.json`` (see
     :mod:`osl_ephys.pipeline.record`). For a QC directory without it (from
     an earlier version, or QC saved outside ``run_batch``), the sections
-    whose QC is there, one stage each.
+    whose QC is there, one stage each, with the steps (and custom code)
+    recorded in a session's data, when the output directory is known.
     """
     from osl_ephys.pipeline import record
 
     stages = record.load(qc_dir / "pipeline.json")
     if stages:
         return stages
+    recorded = _recorded_in_data(outdir, sessions)
     found = []
     for section, folders in [
         ("preproc", ["preproc"]),
@@ -43,7 +45,41 @@ def recorded_stages(qc_dir: Path) -> list[dict]:
     ]:
         if any((qc_dir / f).is_dir() for f in folders):
             level = "group" if section == "group" else "session"
-            found.append({"name": section, "section": section, "level": level, "by": None, "steps": []})
+            stage = {"name": section, "section": section, "level": level, "by": None, "steps": []}
+            stage.update(recorded.get(section, {}))
+            found.append(stage)
+    return found
+
+
+def _recorded_in_data(outdir, sessions) -> dict:
+    """The steps (as a stage's ``config`` and ``steps``) and custom code of
+    each section, as a session's data records them (see
+    :func:`osl_ephys.pipeline.provenance.get_pipeline`): of the first session
+    whose most processed file is found."""
+    import mne
+
+    from osl_ephys.pipeline import provenance
+
+    if outdir is None or not sessions:
+        return {}
+    id_ = sessions[0]["id"]
+    for path in (outdir / id_ / f"{id_}_sflip_parc-raw.fif", outdir / id_ / f"{id_}_parc-raw.fif",
+                 outdir / "preproc" / f"{id_}_preproc-raw.fif"):
+        if path.exists():
+            info = mne.io.read_info(path, verbose=False)
+            break
+    else:
+        return {}
+    code = provenance.read_code(info)
+    found = {}
+    for item in provenance.get_pipeline(info):
+        ((section, value),) = item.items()
+        if section == "meta" or section in found:
+            continue
+        steps = value.get("steps", []) if isinstance(value, dict) else value or []
+        names = [next(iter(s)) if isinstance(s, dict) else s for s in steps]
+        found[section] = {"config": {section: steps}, "steps": names,
+                          "code": {k: v for k, v in code.items() if k in names}}
     return found
 
 
@@ -66,7 +102,9 @@ def _steps(stage: dict) -> list[dict]:
             custom = False
         except LookupError:
             per, custom = "session", True
-        out.append({"name": name, "options": options, "custom": custom, "per": per})
+        code = (stage.get("code") or {}).get(name)
+        out.append({"name": name, "options": options, "custom": custom or code is not None,
+                    "per": per, "code": code})
     return out
 
 
@@ -551,7 +589,7 @@ def unit_view(stage, sessions, qc_dir, outdir):
 def views(qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None) -> tuple[list, list, list]:
     """The stages as the report shows them, their lanes, and the arrows
     between them (in the order the stages ran)."""
-    stages = recorded_stages(qc_dir)
+    stages = recorded_stages(qc_dir, outdir, sessions)
     out, flow, previous, first_preproc = [], [], None, True
     for column, stage in enumerate(stages, start=1):
         stage = {**stage, "steps": _steps(stage)}

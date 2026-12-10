@@ -99,6 +99,13 @@ td.missing { color: #ccc; }
 .log { font-family: monospace; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; color: #444; }
 .note { color: var(--muted); font-style: italic; }
 .full { flex: 1; overflow: auto; padding: 14px 18px; background: #fff; }
+.full-stage { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 6px; padding: 8px 12px; margin: 0 0 10px 0; }
+.full-stage h3 { margin: 0 0 6px 0; font-size: 14px; }
+.full-stage h3 small { font-weight: normal; color: var(--muted); }
+.steps-table { width: auto; }
+.steps-table td { text-align: left; white-space: normal; vertical-align: top; padding: 2px 8px; font-size: 12px; }
+.steps-table td.n { color: var(--muted); }
+.steps-table td.name { font-family: monospace; font-weight: 600; white-space: nowrap; }
 """
 
 JS = r"""
@@ -231,7 +238,27 @@ function renderHome() {
         html += `<div class="card" style="${colour(v.lane)}" onclick="openStage('${v.id}')"><h3>${esc(v.name)}</h3><p>${esc(v.what)}</p><p>${line}</p>`
             + (v.table ? (n ? `<p class="attention">${n} ${v.table} to check</p>` : '<p>Nothing to check</p>') : '') + '</div>';
     });
-    document.getElementById('home').innerHTML = html + '</div><p class="note" style="margin-top:16px">Click a stage to see its QC; hover over it to see what it does.</p>';
+    html += '</div><p class="note" style="margin-top:12px">Click a stage to see its QC; hover over it to see what it does.</p>';
+    // Every stage with its steps, their settings and the code of custom steps
+    html += '<h2 style="margin-top:22px">The pipeline in full</h2>';
+    VIEWS.forEach(v => {
+        html += `<div class="full-stage" style="${colour(v.lane)}"><h3>${esc(v.name)} <small>${esc(lane(v.lane).label.toLowerCase())}, ${esc(v.section)} section</small></h3>`;
+        html += v.steps.length ? '<table class="steps-table"><tbody>' + v.steps.map((x, i) =>
+            `<tr><td class="n">${i + 1}</td><td class="name">${esc(stepName(x))}</td><td>${esc(options(x.options))}</td></tr>`
+            + (x.code ? `<tr><td></td><td colspan="2"><details><summary>Code of ${esc(x.name)}</summary><pre>${esc(x.code)}</pre></details></td></tr>` : '')
+        ).join('') + '</tbody></table>' : '<p class="note">Its steps are not recorded.</p>';
+        html += '</div>';
+    });
+    document.getElementById('home').innerHTML = html;
+}
+
+function options(o) {
+    return Object.entries(o || {}).map(([k, x]) => `${k}: ${typeof x === 'string' ? x : JSON.stringify(x)}`).join(', ');
+}
+
+function codeHtml(steps) {
+    return steps.filter(x => x.code).map(x =>
+        `<details><summary>Code of ${esc(x.name)} (custom)</summary><pre>${esc(x.code)}</pre></details>`).join('');
 }
 
 // ---- A stage -----------------------------------------------------------------------------
@@ -247,7 +274,8 @@ function openStage(id) {
     const settings = v.steps.map(x => stepName(x) + (Object.keys(x.options).length ? ': ' + JSON.stringify(x.options) : '')).join('\n');
     document.getElementById('stage-head').innerHTML =
         `<h2>${esc(v.name)} <small>· ${esc(lane(v.lane).label.toLowerCase())} · <a href="#" onclick="renderHome(); return false">back to the overview</a></small></h2>`
-        + `<p>${esc(v.what)}</p>` + (v.steps.length ? `<details><summary>Steps and settings: ${foldSteps(v.steps).map(esc).join(' → ')}</summary><pre>${esc(settings)}</pre></details>` : '');
+        + `<p>${esc(v.what)}</p>` + (v.steps.length ? `<details><summary>Steps and settings: ${foldSteps(v.steps).map(esc).join(' → ')}</summary><pre>${esc(settings)}</pre></details>` : '')
+        + codeHtml(v.steps);
     if (v.table) {
         document.getElementById('stage-body').innerHTML =
             '<div id="table-pane"><div id="controls"><input type="text" id="filter" placeholder="Filter..." oninput="update()">'

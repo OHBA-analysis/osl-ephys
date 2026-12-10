@@ -284,3 +284,19 @@ def test_the_ecg_and_eog_plots_mark_what_was_detected(raw):
         assert len(fig.axes[0].lines[0].get_xdata()) > 0
     # Data without an ECG or EOG channel has no plot
     assert plot_ecg(raw.copy().pick("mag")) is None
+
+
+def test_without_a_record_the_steps_come_from_the_data(tmp_path):
+    from osl_ephys.pipeline import provenance
+
+    info = mne.create_info(["MEG0111"], 100.0, "mag")
+    raw = mne.io.RawArray(np.zeros((1, 500)), info, verbose=False)
+    provenance.add_block(raw.info, provenance.record("preproc", steps=[{"filter": {"l_freq": 1}}, {"my_step": {}}]))
+    provenance.add_text_block(raw.info, "extra_funcs", "def my_step(dataset, userargs):\n    return dataset")
+    (tmp_path / "out" / "preproc").mkdir(parents=True)
+    raw.save(tmp_path / "out" / "preproc" / "s1_preproc-raw.fif", verbose=False)
+    _touch(tmp_path / "qc", ["preproc/s1/psd.webp"])
+    (stage,), _, _ = _views(tmp_path / "qc", [{"id": "s1"}], tmp_path / "out")
+    assert [s["name"] for s in stage["steps"]] == ["filter", "my_step"]
+    assert stage["steps"][0]["options"] == {"l_freq": 1} and not stage["steps"][0]["custom"]
+    assert stage["steps"][1]["custom"] and "def my_step" in stage["steps"][1]["code"]
