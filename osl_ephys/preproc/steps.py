@@ -694,11 +694,22 @@ def glm_fit(dataset, userargs):
                 regressors[kind] = dataset["covs"][keys]
             dataset[name] = glm_spectrum(dataset[target], **regressors, **userargs)
     design = dataset[name].design
+    # The efficiency (correlation between regressors) and leverage only say
+    # something with more than one regressor
+    if len(design.regressor_names) < 2:
+        plots["efficiency"] = plots["leverage"] = False
     for plot, wanted in plots.items():
-        if wanted:
-            dataset["fig"][f"{name}design_{plot}"] = getattr(design, f"plot_{plot}")(
-                show=False
-            )
+        if not wanted:
+            continue
+        if plot == "summary":
+            from osl_ephys.glm.design_plot import plot_design
+
+            groups = {key.capitalize(): names for key, names in
+                      (getattr(dataset["design_config"], "osl_unique_regressors", None) or {}).items()}
+            figure = plot_design(design, groups)
+        else:
+            figure = getattr(design, f"plot_{plot}")(show=False)
+        dataset["fig"][f"{name}design_{plot}"] = figure
     return dataset
 
 
@@ -738,7 +749,7 @@ def glm_permutations(dataset, userargs):
     }
     dataset[name] = classes[(kind, is_epochs)](glm, contrast, fl_contrast, **userargs)
     if plot_sig:
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(figsize=(10, 6))
         dataset[name].plot_sig_clusters(threshold, ax=ax)
         dataset["fig"][f"{name}sig{threshold}"] = fig
     return dataset

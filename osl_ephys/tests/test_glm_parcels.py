@@ -120,3 +120,20 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
 def test_run_batch_points_covs_users_to_the_session_columns(tmp_path):
     with pytest.raises(TypeError, match="add_covariates"):
         run_batch(CONFIG, [{"id": "a", "raw_file": "x.fif"}], tmp_path, covs={"a": [1]})
+
+
+def test_the_design_plot_groups_the_regressors_of_one_covariate():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from types import SimpleNamespace
+
+    from osl_ephys.glm.design_plot import _groups, plot_design
+
+    names = ["Mean", "Subject_a", "Subject_b", "Subject_c", "Age"]
+    assert _groups(names, {"Subject": names[1:4]}) == [("Mean", 0, 1), ("Subject (3)", 1, 3), ("Age", 4, 1)]
+    design = SimpleNamespace(design_matrix=np.eye(5), regressor_names=names,
+                             contrasts=np.ones((1, 5)), contrast_names=["All"])
+    fig = plot_design(design, {"Subject": names[1:4]})
+    labels = [t.get_text() for t in fig.axes[0].get_xticklabels()]
+    assert labels == ["Mean", "Subject (3)", "Age"]

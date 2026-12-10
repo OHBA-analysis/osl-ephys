@@ -629,6 +629,7 @@ def plot_joint_clusters(
     topo_prop=1 / 5,
     topo_cmap=None,
     topomap_args=None,
+    max_topos=3,
 ):
     """Plot a GLM-Epochs contrast from cluster objects, with spatial line colouring and topograpies.
 
@@ -665,6 +666,10 @@ def plot_joint_clusters(
         Colormap to use for plotting (Default is 'RdBu_r' if pooled topo data range
         is positive and negative, otherwise 'Reds' or 'Blues' depending on sign of
         pooled data range)
+    max_topos : int
+        With ``times='auto'``, the topographies of the strongest clusters
+        only, so that they do not crowd each other (every significant
+        cluster is still shaded). Default 3.
     """
     if ax is None:
         fig = plt.figure()
@@ -717,7 +722,11 @@ def plot_joint_clusters(
     table_template = "{0:<12d}{1:<16.3f}{2:<12.2f}{3:<12.2f}{4:<14d}"
 
     if type(times) == str and times == "auto":
-        topo_centres = np.linspace(0, 1, len(clusters) + 2)[1:-1]
+        # Topographies of the strongest clusters only, in time order, so that
+        # they do not crowd each other
+        strongest = sorted(range(len(clusters)), key=lambda i: -abs(clusters[i][0]))
+        shown = sorted(strongest[:max_topos])
+        topo_centres = np.linspace(0, 1, len(shown) + 2)[1:-1]
         times_topo = times
     else:
         topo_centres = np.linspace(0, 1, len(times) + 2)[1:-1]
@@ -762,10 +771,12 @@ def plot_joint_clusters(
             ymax=ymax_span,
         )
         if type(times_topo) == str and times_topo == "auto":
+            if idx not in shown:
+                continue
             tmid = int(np.floor(tinds.mean()))
             # Create topomap axis
             topo_pos = [
-                topo_centres[idx] - 0.2,
+                topo_centres[shown.index(idx)] - 0.2,
                 1 - title_prop - topo_prop,
                 0.4,
                 topo_prop,
