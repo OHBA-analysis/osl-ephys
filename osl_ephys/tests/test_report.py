@@ -249,3 +249,21 @@ def test_flags_point_to_problems_only(tmp_path):
     assert issues[32] == ["heart rate from the ECG 30 bpm, outside 40-120 bpm"]
     assert issues[35] == ["dipoles in the smallest parcel: 3 (limit 5)"]
     assert content.METRICS["ica_eog"]["tab"] == "Artefacts"
+
+
+def test_the_data_over_time_shows_nulled_data_blank(raw, tmp_path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from osl_ephys.preproc.qc import plot_data_overview
+
+    nulled = raw.copy()
+    nulled._data[:, 100:300] = 0  # two seconds nulled, as by MaxFilter
+    fig = plot_data_overview(nulled, tmp_path / "overview.webp")
+    assert (tmp_path / "overview.webp").exists()
+    image = fig.axes[1].images[0].get_array()
+    assert image.mask[:, 1:3].all() and not image.mask[:, 5].any()
+    # Parcel time courses: one image of the parcels
+    info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
+    parcels = mne.io.RawArray(np.random.default_rng(0).standard_normal((5, 2000)), info, verbose=False)
+    assert plot_data_overview(parcels) is not None

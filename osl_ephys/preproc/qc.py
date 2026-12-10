@@ -594,6 +594,67 @@ def ica_sources(ica, raw):
     return ica.get_sources(raw).pick(names)
 
 
+def plot_data_overview(raw, filename=None):
+    """Every channel over the whole recording, per sensor type: an image of
+    the channels (rows) over time (columns), coloured by the standard
+    deviation of the signal in each second (log scale).
+
+    Blank stretches are data that is zero (e.g. nulled by MaxFilter); bad
+    channels are labelled in red, and a strip on top marks the bad
+    segments. For parcel or state time courses the rows are the parcels or
+    states.
+    """
+    from osl_ephys.utils.picks import data_picks
+
+    kinds = [t for t in ("mag", "grad", "eeg") if t in raw.get_channel_types()]
+    groups = [(k, mne.pick_types(raw.info, meg=k if k != "eeg" else False, eeg=k == "eeg", exclude=[])) for k in kinds]
+    if not groups and data_picks(raw.info):
+        groups = [("parcels", mne.pick_channels(raw.ch_names, data_picks(raw.info), ordered=True))]
+    if not groups:
+        return None
+    sfreq = raw.info["sfreq"]
+    step = max(1, int(round(sfreq)))
+    n_seconds = raw.n_times // step
+    if n_seconds < 2:
+        return None
+    heights = [0.25] + [max(1.2, min(4.0, len(picks) / 40)) for _, picks in groups]
+    fig, axes = plt.subplots(len(groups) + 1, 1, figsize=(14, sum(heights) + 1), sharex=True,
+                             height_ratios=heights, layout="constrained")
+    # The bad segments, as a strip on top
+    strip = axes[0]
+    for a in raw.annotations:
+        if a["description"].lower().startswith("bad"):
+            start = a["onset"] - raw.first_time
+            strip.axvspan(start, start + a["duration"], color="#c62828", lw=0)
+    strip.set_yticks([])
+    strip.set_ylabel("Bad", rotation=0, ha="right", va="center", fontsize=9)
+    strip.set_title("Size of the signal per second (standard deviation, log scale); blank: zero; "
+                    "red ticks: bad channels", loc="left", fontsize=10)
+    for ax, (kind, picks) in zip(axes[1:], groups):
+        data = raw.get_data(picks=picks)[:, : n_seconds * step].reshape(len(picks), n_seconds, step)
+        spread = data.std(axis=2)
+        with np.errstate(divide="ignore"):
+            image = np.log10(spread)
+        image[spread == 0] = np.nan
+        finite = image[np.isfinite(image)]
+        if finite.size == 0:
+            continue
+        vmin, vmax = np.percentile(finite, [1, 99])
+        shown = ax.imshow(image, aspect="auto", interpolation="nearest", cmap="viridis", vmin=vmin, vmax=vmax,
+                          extent=[0, n_seconds, len(picks), 0])
+        # The bad channels, as red ticks (their names are in the report)
+        bads = [i for i, c in enumerate(picks) if raw.ch_names[c] in raw.info["bads"]]
+        ax.set_yticks([i + 0.5 for i in bads])
+        ax.set_yticklabels([])
+        ax.tick_params(axis="y", length=6, width=1.5, color="#c62828")
+        ax.set_ylabel(f"{kind}\n({len(picks)})", rotation=0, ha="right", va="center", fontsize=9)
+        fig.colorbar(shown, ax=ax, pad=0.01, aspect=10).ax.tick_params(labelsize=7)
+    axes[-1].set_xlabel("Time (s)", fontsize=9)
+    if filename is not None:
+        save_figure(fig, filename)
+    return fig
+
+
 def plot_evoked(epochs, filename=None):
     """The evoked response of each condition, as the global field power per
     channel type.
@@ -907,7 +968,7 @@ def _save_qc_plots(
         "head_movement": lambda f: plot_head_movement(raw, f, head_pos=head_pos),
         "events": lambda f: plot_events(events, event_id, f),
         "evoked": lambda f: plot_evoked(epochs, f),
-        "raw_data": lambda f: plot_raw_data(raw, f),
+        "data_overview": lambda f: plot_data_overview(raw, f),
     }
     for n, this_ica in enumerate(icas, start=1):
         name = "ica" if n == 1 else f"ica_{n}"

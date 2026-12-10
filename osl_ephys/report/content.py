@@ -154,8 +154,8 @@ GROUP_TABS = {"sign_flip": "Sign flipping", "glm_permutations": "Statistics", "g
 PLOTS = {
     "events": ("Events over time", "When each trigger code occurred.",
                "Gaps in the triggers, or codes that should not be there."),
-    "data_overview": ("Data over time", "Every channel (rows) over the recording, coloured by the size of its signal per second.",
-                      "Blank stretches (data nulled, e.g. by MaxFilter), flat or jumping channels, and the bad segments."),
+    "data_overview": ("Data over time", "Every channel (rows) over the recording, coloured by the size of its signal per second (log scale), per sensor type. The strip on top marks the bad segments; red ticks mark the bad channels.",
+                      "Blank stretches (data nulled, e.g. by MaxFilter), channels that stand out over the whole recording (missed bad channels), and stripes across all channels (artefacts, e.g. blinks in the EEG) outside the bad segments."),
     "sum_square": ("Signal power over time", "The summed squared signal of each channel type over the recording. Shaded red: the segments marked bad.",
                    "Large peaks outside the shaded segments (artefacts that were missed), or long shaded stretches (much data lost)."),
     "sum_square_exclude_bads": ("Signal power over time, without the bad channels", "As above, leaving out the channels marked bad.",
