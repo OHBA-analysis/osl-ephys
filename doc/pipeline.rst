@@ -368,30 +368,45 @@ skipped, unless ``overwrite=True``.
 The QC report
 -------------
 
-``qc/report.html`` (open it in a browser) starts with the pipeline: a box
-per stage, in the order the stages ran, with a legend. The colours show
-where each stage runs:
+``qc/report.html`` (open it in a browser) starts with an overview: the
+pipeline, and a card per stage saying what it did and how many sessions
+need a look.
 
-- all stages that run on single sessions share one colour;
-- each level of group stages has a colour of its own: all sessions
-  together, by subject, by any other column.
+The pipeline has a box per stage, in the order the stages ran, and a lane
+per grouping, each in its own colour: the stages on single recordings, the
+steps that run once per subject (e.g. the surfaces of a subject's MRI, which
+its sessions share), group stages by a column (``by: subject``, ...), and
+group stages on all sessions together. Some colours are fixed, so that they
+are the same in every report: session, subject, visit, task or condition, a
+group column (e.g. patients and controls), and all sessions. Custom steps
+are marked *(custom)*.
 
-Hovering over a stage lists its steps with their options; clicking it opens
-its QC:
+Clicking a stage opens its QC:
 
-- **a session stage** shows the table of sessions, with the numbers the
-  stages saved (sortable, filterable, with values far from the rest
-  highlighted), next to the selected session's plots of that stage;
-- **a group stage** shows its own plots, in a tab per kind of analysis
-  (e.g. *Sign flipping*, *Statistics*). A stage with ``by`` has a choice of
-  unit, e.g. the subject.
+- **a table** of its sessions (or subjects, or units), with the numbers that
+  stage saved, next to the plots of the selected one. Sort by any column,
+  filter by name, and use *Needs attention* to keep only those with an issue;
+- **tabs of plots**, each plot with what it shows and what to look for, and
+  panels with the facts (e.g. the bad channels by name, why each ICA
+  component was rejected, the events, the log of the stage);
+- a group stage on all sessions shows its results, with the GLM's design
+  checks below them.
+
+**Issues.** A number is flagged (red) only when it points to a problem, and
+only on the problem side: past a limit that is a problem whatever the other
+sessions do (e.g. a heart rate outside 40-120 bpm, a head shape more than
+5 mm from the scalp, an empty parcel), or, where there is no such limit,
+unusual among the sessions by enough to matter (e.g. at least 3 more
+rejected ICA components than usual). Numbers such as the duration of a
+recording are shown but never flagged. Hovering over a red number gives the
+reason; clicking it opens the tab with the evidence. The *Issues* column
+lists the reasons, and a session that failed or finished with warnings is
+an issue too. The rules are in :mod:`osl_ephys.report.content`.
 
 The arrow keys move between sessions (up/down) and tabs (left/right), and
 shift+left/right between stages. The address names the open stage
-(``report.html#stats``), so a stage can be linked to.
-
-Figures that custom steps put in ``dataset["fig"]`` are saved, and shown in
-a *Custom* tab of their stage.
+(``report.html#stats``), so a stage can be linked to. The divider between
+the table and the plots can be dragged.
 
 
 Records of what was done
