@@ -15,6 +15,7 @@ own.
 from __future__ import annotations
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime
@@ -175,6 +176,9 @@ main {
     flex: 0 0 auto;
     width: 45%;
     min-width: 120px;
+    /* A width remembered from a wider window must not push the table's
+       right edge out of sight */
+    max-width: calc(100% - 206px);
     display: flex;
     flex-direction: column;
     background: #fff;
@@ -271,6 +275,23 @@ body.group-mode #table-pane, body.group-mode #divider, body.group-mode #session-
     font-size: 11px;
     margin: 2px 0 4px 0;
 }
+#stage-head summary {
+    cursor: pointer;
+}
+#stage-head pre {
+    margin: 4px 0;
+    padding: 6px 8px;
+    background: #f7f7f7;
+    border-radius: 4px;
+    white-space: pre-wrap;
+    max-height: 30vh;
+    overflow: auto;
+}
+#plots h2 small {
+    font-family: sans-serif;
+    font-weight: normal;
+    color: #666;
+}
 #stage-head small {
     font-weight: normal;
     color: #666;
@@ -295,6 +316,10 @@ th, td {
 th:first-child, td:first-child {
     text-align: left;
     font-family: monospace;
+}
+/* Room for a scroll bar drawn over the last column */
+th:last-child, td:last-child {
+    padding-right: 18px;
 }
 th {
     position: sticky;
@@ -529,8 +554,12 @@ function renderStage() {
             + s.units.map((u, i) => `<option ${i === unit ? 'selected' : ''}>${u}</option>`).join('')
             + '</select></label>'
         : '';
-    head.innerHTML = `<h2>${s.name} <small>${s.level}, ${s.section} section</small> ${unitChoice}</h2>`
-        + `<div class="steps">${s.steps.map(x => x.split(':')[0]).join(' &#8594; ') || '&nbsp;'}</div>`;
+    // Its steps, and on a click the settings they ran with
+    const names = s.steps.map(x => x.split(':')[0]).join(' &#8594; ');
+    const settings = s.steps.length
+        ? `<details class="steps"><summary>${names}</summary><pre>${escapeHtml(s.steps.join('\\n'))}</pre></details>`
+        : '<div class="steps">&nbsp;</div>';
+    head.innerHTML = `<h2>${s.name} <small>${s.level}, ${s.section} section</small> ${unitChoice}</h2>` + settings;
     document.getElementById('tabs').innerHTML = tabs.map((name, t) =>
         `<button class="${t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
     ).join('');
@@ -557,10 +586,22 @@ function renderStage() {
     const [id, subject, headModel] = rows[order[selected]];
     const path = file => file.replace('{id}', id).replace('{subject}', subject)
         .replace('{head_model}', headModel);
-    plots.innerHTML = `<h2>${id}</h2>` + files.map(file =>
+    // Some plots belong to the subject (the surfaces of its MRI) or to a head
+    // model shared by several sessions, not to the selected session alone
+    let title = id;
+    if (s.subject_tabs.includes(tabs[tab])) {
+        title = `Subject ${subject} <small>(shared by all its sessions; selected: ${id})</small>`;
+    } else if (s.head_model_tabs.includes(tabs[tab]) && headModel !== id) {
+        title = `Head model ${headModel} <small>(shared by its sessions; selected: ${id})</small>`;
+    }
+    plots.innerHTML = `<h2>${title}</h2>` + files.map(file =>
         `<img src="${path(file)}" onerror="missing(this)">`
     ).join('') + `<p class="caption">${DATA.captions[tabs[tab]] || ''}</p>`
         + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
+}
+
+function escapeHtml(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function missing(img) {
@@ -882,9 +923,15 @@ GROUP_COLOURS = ["#f28e2b", "#59a14f", "#b07aa1", "#e15759", "#76b7b2", "#9c755f
 # The tabs (of TABS) of the stages of each section
 SECTION_TABS = {
     "preproc": ["Preprocessing", "Spectra", "Artefacts", "Acquisition"],
-    "coreg": ["Surfaces", "MNI Registration", "Coregistration"],
+    "coreg": ["Coregistration", "Surfaces", "MNI Registration"],
     "parcellation": ["Parcellation"],
 }
+
+
+# Tabs whose plots belong to the subject, shared by all its sessions, and to
+# the head model, which several sessions can share
+SUBJECT_TABS = {"Surfaces", "MNI Registration"}
+HEAD_MODEL_TABS = {"Coregistration"}
 
 
 def _light(colour: str, amount: float = 0.82) -> str:
@@ -963,7 +1010,15 @@ def _session_stage_tabs(qc_dir: Path, stage: dict) -> dict:
         custom += [f"custom/{{id}}/{name}" for name in names]
     if custom:
         tabs["Custom"] = custom
-    return tabs
+    # Only the plots that at least one session saved, and the tabs with any
+    tabs = {tab: [p for p in plots if _any_saved(qc_dir, p)] for tab, plots in tabs.items()}
+    return {tab: plots for tab, plots in tabs.items() if plots}
+
+
+def _any_saved(qc_dir: Path, pattern: str) -> bool:
+    """Whether any session (subject, head model) saved a plot."""
+    wildcard = re.sub(r"\{(id|subject|head_model)\}", "*", pattern)
+    return next(qc_dir.glob(wildcard), None) is not None
 
 
 def _group_stage_tabs(qc_dir: Path, stage: dict) -> tuple[dict, list]:
@@ -1034,6 +1089,8 @@ def _pipeline_view(qc_dir: Path) -> tuple[list[dict], list[dict]]:
             view["tabs"], view["units"] = _group_stage_tabs(qc_dir, stage)
         else:
             view["tabs"] = _session_stage_tabs(qc_dir, stage)
+        view["subject_tabs"] = [t for t in view["tabs"] if t in SUBJECT_TABS]
+        view["head_model_tabs"] = [t for t in view["tabs"] if t in HEAD_MODEL_TABS]
         views.append(view)
     legend = [{"level": level, "colour": colour} for level, colour in colours.items()]
     return views, legend

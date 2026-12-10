@@ -162,11 +162,37 @@ def test_the_pipeline_shows_every_stage_coloured_by_level(tmp_path):
     assert by_name["preproc"]["colour"] == by_name["stats"]["colour"]
     assert by_name["group"]["colour"] == by_name["groupstats"]["colour"] != by_name["group2"]["colour"]
     assert [l["level"] for l in legend] == ["per session", "group: all sessions", "group: by subject"]
-    # A later preproc stage's plots are in its own folder
-    assert by_name["stats"]["tabs"]["Preprocessing"][0].startswith("stats/{id}/")
-    assert by_name["stats"]["tabs"]["Custom"] == ["stats/{id}/custom_glm.webp"]
+    # A later preproc stage's plots are in its own folder, and only the tabs
+    # it has plots for are offered
+    assert by_name["stats"]["tabs"] == {"Custom": ["stats/{id}/custom_glm.webp"]}
     # A stage with units has a plot pattern per unit
     assert by_name["group2"]["units"] == ["sub-01", "sub-02"]
     assert by_name["group2"]["tabs"] == {"Statistics": ["group2/{unit}/glm_fit/design.webp"]}
     assert by_name["group"]["tabs"] == {"Sign flipping": ["group/sign_flip/sign_flip.webp"]}
     assert by_name["stats"]["steps"] == ["glm_fit: {'method': 'epochs'}"]
+
+
+def test_the_report_script_is_valid_javascript(tmp_path):
+    import shutil
+    import subprocess
+
+    from osl_ephys.report import JS
+
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "report.js"
+    script.write_text(JS)
+    result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_plots_no_session_saved_are_not_offered(tmp_path):
+    from osl_ephys.report import _pipeline_view
+
+    _touch(tmp_path, ["preproc/s1/psd.webp", "preproc/s2/sum_square.webp"])
+    (stage,) = _pipeline_view(tmp_path)[0]
+    # Only the tabs with a plot, and in them only the plots some session has
+    assert stage["tabs"] == {
+        "Preprocessing": ["preproc/{id}/sum_square.webp"],
+        "Spectra": ["preproc/{id}/psd.webp"],
+    }
