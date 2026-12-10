@@ -511,6 +511,10 @@ def apply_ica(dataset, userargs):
     ica.exclude = bad_ics
     log_or_print(f"[apply_ica] Excluding ICs {bad_ics} and applying to raw.")
 
+    ica.labels_["manual"] = [int(c) for c in bad_ics]
+    from osl_ephys.preproc.functions import keep_ica_qc
+
+    keep_ica_qc(ica, dataset["raw"])
     dataset["raw"] = ica.apply(dataset["raw"].copy())
     ica.save(str(ica_path), overwrite=True)
     return dataset

@@ -371,18 +371,30 @@ def ica_autoreject(dataset, userargs):
     ecg_method = userargs.pop("ecgmethod", "ctps")
     ecg_threshold = userargs.pop("ecgthreshold", "auto")
     apply = userargs.pop("apply", True)
+    scores = {}
     if eog_method not in (None, "None"):
-        inds, _ = ica.find_bads_eog(
+        inds, eog_scores = ica.find_bads_eog(
             dataset["raw"], threshold=eog_threshold, measure=eog_measure
         )
         ica.exclude.extend(inds)
         logger.info(f"{len(inds)} EOG components")
+        # A score per EOG channel, for the QC
+        channels = [dataset["raw"].ch_names[i] for i in mne.pick_types(dataset["raw"].info, eog=True)]
+        per_channel = eog_scores if isinstance(eog_scores, list) else [eog_scores]
+        for channel, values in zip(channels or ["EOG"], per_channel):
+            scores.update(functions._scores(f"EOG ({channel})", values, eog_threshold, eog_measure))
     if ecg_method not in (None, "None"):
-        inds, _ = ica.find_bads_ecg(
+        inds, ecg_scores = ica.find_bads_ecg(
             dataset["raw"], threshold=ecg_threshold, method=ecg_method
         )
         ica.exclude.extend(inds)
         logger.info(f"{len(inds)} ECG components")
+        channels = [dataset["raw"].ch_names[i] for i in mne.pick_types(dataset["raw"].info, ecg=True)]
+        name = f"ECG ({channels[0]})" if channels else "ECG"
+        scores.update(functions._scores(name, ecg_scores, ecg_threshold, "ctps" if ecg_method == "ctps" else "correlation"))
+    # A component found by both the EOG and the ECG is excluded once
+    ica.exclude = sorted(set(int(c) for c in ica.exclude))
+    functions.keep_ica_qc(ica, dataset["raw"], scores)
     if apply:
         ica.apply(dataset["raw"])
     return dataset
@@ -393,7 +405,10 @@ def apply_ica(dataset, userargs):
     """Remove the excluded components of the last ICA from the data
     (:meth:`mne.preprocessing.ICA.apply`)."""
     userargs.pop("target", None)
-    dataset["raw"] = _latest_ica(dataset).apply(dataset["raw"], **userargs)
+    ica = _latest_ica(dataset)
+    if not hasattr(ica, "osl_sources"):
+        functions.keep_ica_qc(ica, dataset["raw"])
+    dataset["raw"] = ica.apply(dataset["raw"], **userargs)
     return dataset
 
 

@@ -41,6 +41,7 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
     message : str
         What was done.
     """
+    from osl_ephys.preproc.functions import keep_ica_qc
     from osl_ephys.preproc.ica.manual.apply import apply_one, record_review
     from osl_ephys.preproc.qc import save_qc_plots
     from osl_ephys.report import save_summary
@@ -49,6 +50,11 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
     ica_file = ica_files(outdir, id)[run - 1]
     review = review_files(outdir, id)
     if review is not None and exclude is None:
+        # Every component's time course before the cleaning, for the QC plot
+        # (in the cleaned data the removed components are zero)
+        before = mne.preprocessing.read_ica(ica_file, verbose=False).get_sources(
+            mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
+        )
         message = apply_one(
             qc_dir.parent / "ica",
             None,
@@ -63,6 +69,7 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
             logger.warning(f"{id}: {message}")
             return message
         ica = mne.preprocessing.read_ica(ica_file, verbose=False)
+        ica.osl_sources = before.pick([ica._ica_names[int(c)] for c in sorted(set(ica.exclude))]) if ica.exclude else None
         raw = mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
     else:
         ica = mne.preprocessing.read_ica(ica_file, verbose=False)
@@ -70,6 +77,7 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
             ica.exclude = sorted(exclude)
         raw = mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
         ica.labels_["manual"] = [int(c) for c in ica.exclude]
+        keep_ica_qc(ica, raw)
         ica.apply(raw, verbose=False)
         record_review(raw.info, ica.exclude)
         raw.save(preproc_file, overwrite=True, verbose=False)

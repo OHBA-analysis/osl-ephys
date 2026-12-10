@@ -555,6 +555,36 @@ def detect_bad_channels_psd(raw, fmin=2, fmax=80, n_fft=2000, alpha=0.05):
     return [ch for ch, is_bad in zip(good, bad) if is_bad]
 
 
+def keep_ica_qc(ica, raw, scores=None):
+    """Keep on an ICA what its QC plots need, before its components are
+    removed from the data: the time courses of the rejected components (in
+    the cleaned data they are zero) and the scores they were rejected by.
+
+    Parameters
+    ----------
+    ica : mne.preprocessing.ICA
+        The ICA, with ``exclude`` set.
+    raw : mne.io.Raw
+        The data, before the components are removed.
+    scores : dict, optional
+        The scores, by name (e.g. ``"EOG (EEG061)"``): ``scores`` (one per
+        component), ``threshold`` and ``measure``.
+    """
+    names = [ica._ica_names[int(c)] for c in sorted(set(ica.exclude))]
+    if names:
+        ica.osl_sources = ica.get_sources(raw).pick(names)
+    if scores:
+        ica.osl_scores = {**getattr(ica, "osl_scores", {}), **scores}
+    return ica
+
+
+def _scores(name, values, threshold, measure):
+    """Scores of the components, as keep_ica_qc keeps them."""
+    return {name: {"scores": [float(v) for v in np.ravel(values)],
+                   "threshold": float(threshold) if isinstance(threshold, (int, float)) else None,
+                   "measure": measure}}
+
+
 def ica_label(
     raw,
     picks="mag",
@@ -629,6 +659,7 @@ def ica_label(
     ica.labels_ = {ica._ica_names[i]: labels[i] for i in range(ica.n_components_)}
     if exclude:
         ica.exclude = exclude
+        keep_ica_qc(ica, raw, _scores("icalabel", probs, threshold, "probability"))
         ica.apply(raw)
     else:
         logger.info("No artefact components found")
@@ -740,9 +771,17 @@ def ica_ecg_eog_correlation(
     ica.labels_ = {"ecg": list(ecg_indices), "eog": list(eog_indices)}
     for i in exclude:
         logger.info(f"  ICA{i:03d}: {labels[i]} ({probs[i]:.2f}) excluded")
+    scores = {}
+    if ecg_method is not None:
+        scores.update(_scores("ECG", ecg_scores, ecg_threshold, "ctps" if ecg_method == "ctps" else "correlation"))
+    if len(mne.pick_types(raw_fit.info, eog=True)):
+        scores.update(_scores("EOG", eog_scores, eog_threshold, eog_measure))
     if exclude:
         ica.exclude = exclude
+        keep_ica_qc(ica, raw, scores)
         ica.apply(raw)
+    elif scores:
+        ica.osl_scores = scores
     else:
         logger.info("No artefact components found")
     return raw, ica, ic_labels

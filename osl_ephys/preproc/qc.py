@@ -420,92 +420,178 @@ def plot_ecg(raw, filename=None):
     return _plot_channels(raw, picks, filename) if len(picks) > 0 else None
 
 
-def plot_bad_ica(raw, ica, filename=None):
-    """The properties of the rejected ICA components, one row each.
+def _ica_types(ica):
+    """The sensor types the ICA was fitted on that a topography can show."""
+    types = ica.get_channel_types()
+    return [t for t in ("mag", "grad", "eeg") if t in types]
 
-    Each row shows MNE's component properties (topography, epochs image, ERP,
-    spectrum and variance), with a second topography for the gradiometers when
-    the data has both magnetometers and gradiometers. The title carries the
-    component's label, from either the manual labelling or MNE's automatic
-    EOG/ECG labelling.
+
+def _score_of(scores, component):
+    """The strongest score of a component over the ICA's scores, with its
+    name: e.g. ("ECG (EEG063)", 0.62)."""
+    best = None
+    for name, s in (scores or {}).items():
+        value = s["scores"][component]
+        if best is None or abs(value) > abs(best[1]):
+            best = (name, value)
+    return best
+
+
+def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
+    """The rejected ICA components, one row each.
+
+    Each row has the component's name and why it was rejected (with its
+    correlation with the ECG or EOG, when it was found that way), its
+    topography per sensor type, its power spectrum, its time course over
+    the whole recording, and a 10-second close-up of it.
+
+    Parameters
+    ----------
+    raw : mne.io.Raw
+        The data the ICA was applied to.
+    ica : mne.preprocessing.ICA
+        The ICA, with the rejected components in ``exclude``.
+    filename : str, optional
+        Where to save the plot.
+    sources : mne.io.Raw, optional
+        The time courses of the rejected components from before they were
+        removed from the data (see :func:`ica_sources`). Without them, they
+        are computed from ``raw``, which only shows them if they have not
+        been removed from it yet.
+    scores : dict, optional
+        The scores the components were rejected by, by name (see
+        :func:`plot_ica_scores`).
     """
-    mne.set_log_level("ERROR")
-    ica = deepcopy(ica)
-    excluded = np.sort(np.unique(ica.exclude))[::-1]
-    n = len(excluded)
-    if len(ica.labels_) != n:
-        ica.labels_ = {ica._ica_names[i]: "" for i in excluded}
-    both = "mag" in raw.get_channel_types() and "grad" in raw.get_channel_types()
+    from scipy.signal import welch
 
-    fig = plt.figure(figsize=(16, 5 * max(n, 1)), facecolor=[0.95] * 3)
-    if n == 0:
-        ax = plt.subplot(111, frameon=False)
-        ax.text(0.5, 0.5, "No components rejected", ha="center", va="center")
-        ax.set_xticks([])
+    excluded = sorted(int(c) for c in ica.exclude)
+    if not excluded:
+        fig, ax = plt.subplots(figsize=(8, 1))
+        ax.axis("off")
+        ax.text(0.5, 0.5, "No components were rejected", ha="center", va="center")
+        if filename is not None:
+            save_figure(fig, filename)
+        return fig
+    names = [ica._ica_names[c] for c in excluded]
+    if sources is None:
+        sources = ica.get_sources(raw)
+    data = sources.copy().pick(names).get_data()
+    sfreq = sources.info["sfreq"]
+    times = np.arange(data.shape[1]) / sfreq
+    types = _ica_types(ica)
+    widths = [1] * len(types) + [1.6, 3, 1.6]
+    # A row per component, with its heading above it
+    fig = plt.figure(figsize=(16, 2.9 * len(excluded)), layout="constrained")
+    rows = fig.subfigures(len(excluded), 1, squeeze=False)[:, 0]
+    for sub, component, name, course in zip(rows, excluded, names, data):
+        reasons = ica_reasons(ica, component)
+        best = _score_of(scores, component)
+        score = f", r = {best[1]:.2f} with {best[0]}" if best else ""
+        sub.suptitle(f"{name}: {'; '.join(reasons)}{score}", x=0.01, ha="left", fontsize=11, fontweight="bold")
+        axes = sub.subplots(1, len(widths), width_ratios=widths)
+        for ax, kind in zip(axes, types):
+            ica.plot_components(picks=[component], ch_type=kind, axes=ax, show=False, colorbar=False)
+            ax.set_title(kind, fontsize=9)
+        # The power spectrum
+        ax = axes[len(types)]
+        freqs, power = welch(course, fs=sfreq, nperseg=min(len(course), int(4 * sfreq)))
+        keep = (freqs >= 1) & (freqs <= min(sfreq / 2, 100))
+        ax.semilogy(freqs[keep], power[keep], color="k", lw=1)
+        ax.set_xlabel("Frequency (Hz)", fontsize=9)
+        ax.set_title("Spectrum", fontsize=9)
         ax.set_yticks([])
-    for i, component in enumerate(excluded):
-        lower = 0.1 + i / (n * 1.1)
-        scale = n * 1.3
-        # Adapted from mne/viz/ica._create_properties_layout
-        if both:
-            topomap1 = [
-                0.08,
-                lower + 0.5 / scale,
-                (0.3 - 0.08) / 2 + 0.08,
-                0.45 / scale,
-            ]
-            topomap2 = [(0.3 - 0.08) / 2 + 0.08, lower + 0.5 / scale, 0.3, 0.45 / scale]
-        else:
-            topomap1 = [0.08, lower + 0.5 / scale, 0.3, 0.45 / scale]
-        layout = [
-            ("topomap", topomap1),
-            ("image", [0.5, lower + 0.6 / scale, 0.45, 0.35 / scale]),
-            ("erp", [0.5, lower + 0.5 / scale, 0.45, 0.1 / scale]),
-            ("spectrum", [0.08, lower + 0.1 / scale, 0.32, 0.3 / scale]),
-            ("variance", [0.5, lower + 0.025 / scale, 0.45, 0.25 / scale]),
-        ]
-        axes = [fig.add_axes(loc, label=name) for name, loc in layout]
-        ica.plot_properties(raw, picks=component, axes=axes, show=False, verbose=0)
-
-        name = ica._ica_names[component]
-        if name in ica.labels_:
-            # The manual labelling convention
-            label = str(ica.labels_[name]).upper()
-        else:
-            # MNE's automatic labelling convention
-            flags = [
-                k.upper() for k in ("eog", "ecg") if component in ica.labels_.get(k, [])
-            ]
-            label = "/".join(flags)
-        title = f"{name} - {label}" if label else name
-        if both:
-            ax2 = fig.add_axes(topomap2, label="topomap2")
-            mne.viz.ica._plot_ica_topomap(
-                ica, component, ch_type="grad", axes=ax2, show=False
-            )
-            ax2.set_title(f"{title}\n (grad)")
-            title = f"{title}\n (mag)"
-        axes[0].set_title(title, fontsize=12)
-
-        # Whether the component has already been removed from the data
-        source = ica._transform_raw(raw, 0, len(raw.times))[component]
-        removed = np.isclose(source.mean(), 0, atol=1e-9)
-        fig.text(
-            0.5,
-            lower + 1 / scale,
-            (
-                "Excluded from preprocessed data"
-                if removed
-                else "Not yet excluded from data"
-            ),
-            ha="center",
-            va="center",
-            fontsize=14,
-            color="black" if removed else "red",
-        )
+        ax.minorticks_off()
+        # The whole recording: the range of the time course per second
+        ax = axes[len(types) + 1]
+        step = max(1, int(sfreq))
+        n = len(course) // step
+        blocks = course[: n * step].reshape(n, step)
+        ax.fill_between(np.arange(n), blocks.min(axis=1), blocks.max(axis=1), color="0.3", lw=0)
+        ax.set_xlim(0, max(n, 1))
+        ax.set_xlabel("Time (s)", fontsize=9)
+        ax.set_title("Whole recording", fontsize=9)
+        ax.set_yticks([])
+        # A close-up of 10 s around the largest deflection
+        ax = axes[len(types) + 2]
+        centre = int(np.argmax(np.abs(course)))
+        half = int(5 * sfreq)
+        lo, hi = max(0, centre - half), min(len(course), centre + half)
+        ax.plot(times[lo:hi], course[lo:hi], color="k", lw=0.7)
+        ax.set_xlabel("Time (s)", fontsize=9)
+        ax.set_title("10 s around its largest deflection", fontsize=9)
+        ax.set_yticks([])
+        for a in axes[len(types):]:
+            a.tick_params(labelsize=8)
+            a.spines[["top", "right", "left"]].set_visible(False)
     if filename is not None:
         save_figure(fig, filename)
     return fig
+
+
+def plot_ica_scores(ica, scores, filename=None):
+    """Every component's score with each ECG and EOG channel (the measure
+    the components were rejected by, e.g. the correlation), with the
+    threshold, and the rejected components in red.
+
+    Parameters
+    ----------
+    ica : mne.preprocessing.ICA
+        The ICA.
+    scores : dict
+        For each score, e.g. ``"EOG (EEG061)"``: ``scores`` (one per
+        component), ``threshold`` and ``measure``.
+    filename : str, optional
+        Where to save the plot.
+    """
+    if not scores:
+        return None
+    excluded = set(int(c) for c in ica.exclude)
+    fig, axes = plt.subplots(len(scores), 1, figsize=(14, 2.2 * len(scores)), squeeze=False)
+    for ax, (name, s) in zip(axes[:, 0], scores.items()):
+        values = np.abs(np.asarray(s["scores"], dtype=float))
+        x = np.arange(len(values))
+        colours = ["#c62828" if c in excluded else "0.6" for c in x]
+        ax.bar(x, values, color=colours, width=0.8)
+        threshold = s.get("threshold")
+        if isinstance(threshold, (int, float)):
+            ax.axhline(abs(threshold), color="#c62828", ls="--", lw=1)
+            ax.text(-0.5, abs(threshold), "threshold ", va="bottom", ha="left", fontsize=8, color="#c62828")
+            note = ""
+        else:
+            note = " (threshold set by MNE from the scores)"
+        ax.set_ylabel(f"|{s.get('measure', 'score')}|", fontsize=9)
+        ax.set_title(name + note, loc="left", fontsize=10)
+        ax.set_xticks(x)
+        ax.set_xticklabels([ica._ica_names[c].replace("ICA", "") for c in x], fontsize=7)
+        ax.set_xlim(-0.6, len(values) - 0.4)
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[-1, 0].set_xlabel("Component (red: rejected)", fontsize=9)
+    fig.tight_layout()
+    if filename is not None:
+        save_figure(fig, filename)
+    return fig
+
+
+def _kept_sources(ica):
+    """The time courses kept from before the rejected components were
+    removed (see :func:`osl_ephys.preproc.functions.keep_ica_qc`), if they
+    cover every rejected component; else None, to compute them from the
+    data."""
+    sources = getattr(ica, "osl_sources", None)
+    names = {ica._ica_names[int(c)] for c in ica.exclude}
+    if sources is not None and names <= set(sources.ch_names):
+        return sources
+    return None
+
+
+def ica_sources(ica, raw):
+    """The time courses of an ICA's rejected components, kept before they
+    are removed from the data so that the QC can show them (in the cleaned
+    data they are zero)."""
+    names = [ica._ica_names[int(c)] for c in sorted(set(ica.exclude))]
+    if not names:
+        return None
+    return ica.get_sources(raw).pick(names)
 
 
 def plot_evoked(epochs, filename=None):
@@ -558,7 +644,13 @@ def ica_reasons(ica, component):
     ``labelled by hand``, ``ECG (correlates with EEG063)``, ``EOG``, or
     ``eye blink (icalabel)``."""
     reasons = []
+    name = ica._ica_names[component]
     for key, components in ica.labels_.items():
+        # icalabel keeps a label per component, by its name
+        if isinstance(components, str):
+            if key == name and components not in ("brain", "other", "brain/other"):
+                reasons.append(f"{components} (icalabel)")
+            continue
         if component not in [int(c) for c in components]:
             continue
         parts = key.split("/")
@@ -769,13 +861,17 @@ def _save_qc_plots(
     )
     if icas:
         summary["ica_n_components"] = [int(i.n_components_) for i in icas]
-        summary["ica_n_excluded"] = sum(len(i.exclude) for i in icas)
+        summary["ica_n_excluded"] = sum(len(set(i.exclude)) for i in icas)
         summary["ica_rejected"] = [
-            {"component": str(i._ica_names[c]), "reasons": ica_reasons(i, c)}
+            {"component": str(i._ica_names[c]), "reasons": ica_reasons(i, c),
+             **({"score": list(_score_of(getattr(i, "osl_scores", None), int(c)))}
+                if _score_of(getattr(i, "osl_scores", None), int(c)) else {})}
             for i in icas
-            for c in i.exclude
+            for c in sorted(set(int(x) for x in i.exclude))
         ]
-        kinds = [ica_kind(r["reasons"]) for r in summary["ica_rejected"]]
+        # A component's kind: that of its strongest score, else of its reasons
+        kinds = [r["score"][0].split(" ")[0] if r.get("score") else ica_kind(r["reasons"])
+                 for r in summary["ica_rejected"]]
         summary["ica_n_excluded_by_kind"] = {k: kinds.count(k) for k in sorted(set(kinds))}
     if epochs is not None:
         summary["n_epochs"] = len(epochs)
@@ -815,7 +911,10 @@ def _save_qc_plots(
     }
     for n, this_ica in enumerate(icas, start=1):
         name = "ica" if n == 1 else f"ica_{n}"
-        plotters[name] = lambda f, i=this_ica: plot_bad_ica(raw, i, f)
+        plotters[name] = lambda f, i=this_ica: plot_bad_ica(raw, i, f, _kept_sources(i), getattr(i, "osl_scores", None))
+        scores_name = "ica_scores" if n == 1 else f"ica_scores_{n}"
+        if getattr(this_ica, "osl_scores", None):
+            plotters[scores_name] = lambda f, i=this_ica: plot_ica_scores(i, i.osl_scores, f)
     for name, plotter in plotters.items():
         if not wanted(name):
             continue
