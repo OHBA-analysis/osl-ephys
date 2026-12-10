@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from copy import deepcopy
 from pathlib import Path
 
@@ -456,6 +457,39 @@ def _preproc_report(dataset, qc_dir, folder):
     )
 
 
+def _written_files(dataset, started) -> dict:
+    """The coregistration and source reconstruction files a coreg,
+    source_recon or parcellation stage wrote for the session: those of the
+    coregistration transform, forward model, source grid, BEM solution,
+    beamformer filters and minimum-norm inverse operator that were written
+    after the stage started.
+
+    The steps after the stage still find these files by their usual names in
+    the stage's folders; the record says which files each stage made.
+    """
+    from osl_ephys.session import Session
+    from osl_ephys.source_recon.freesurfer import FreeSurferFilenames
+
+    session = Session.from_dataset(dataset)
+    freesurfer = FreeSurferFilenames(session)
+    candidates = {
+        "transform": [session.coreg.head_scaledmri_t_file, freesurfer.trans_file],
+        "forward_model": [session.fwd_model_file, freesurfer.fwd_model_file],
+        "source_grid": [session.mni_grid_file],
+        "bem_solution": [session.bem_solution_file],
+        "filters": [session.filters_file],
+        "inverse_operator": [freesurfer.inverse_operator_file],
+    }
+    written = {}
+    for kind, paths in candidates.items():
+        for path in map(Path, paths):
+            # A second's slack for file systems that store whole seconds
+            if path.exists() and path.stat().st_mtime >= started - 1:
+                written[kind] = str(path)
+                break
+    return written
+
+
 def _save_stage_figures(figures, stage, id_, session_dir, qc_dir):
     """Save the figures the steps of a coreg, source_recon or parcellation
     stage put in ``dataset["fig"]``: as PNG in the session's folder, and in
@@ -502,6 +536,7 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
         ]
     # A stage's steps work out their session files afresh
     dataset.pop("session_files", None)
+    started = time.time()
     recorded = {"subject": [], "session": []}
     made_before = set(dataset["fig"])
     for name, userargs in stage.steps:
@@ -514,6 +549,9 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
             paths["surfaces_dir"],
             provenance.record(stage.section, steps=recorded["subject"], stage=stage.name),
         )
+    # (A parcellation stage can beamform too: beamform_and_parcellate)
+    if paths:
+        dataset["outputs"].update(_written_files(dataset, started))
     _write_stage_record(layout, session, stage, dataset, steps=recorded["session"] or None)
     made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
     _save_stage_figures(made, stage, session["id"], paths["session_dir"], qc_dir)

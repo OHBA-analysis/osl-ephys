@@ -49,6 +49,13 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
         assert (coreg / "coreg.png").exists()
         assert (coreg / "model-fwd.fif").exists()
         assert (tmp_path / id_ / "src" / "filters-lcmv.h5").exists()
+        # Each stage records the files it wrote for the session
+        outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in provenance.read_records(tmp_path / id_)}
+        assert outputs["coreg"] == {"transform": str(coreg / "head_scaledmri-trans.fif")}
+        assert outputs["source_recon"]["forward_model"] == str(coreg / "model-fwd.fif")
+        assert outputs["source_recon"]["source_grid"] == str(coreg / "model-mni-grid.nii.gz")
+        assert outputs["parcellation"]["filters"] == str(tmp_path / id_ / "src" / "filters-lcmv.h5")
+        assert outputs["parcellation"]["raw"].endswith("_desc-lcmvOrth_parc-raw.fif")
         parc = mne.io.read_raw_fif(
             tmp_path / id_ / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif", verbose=False
         )
@@ -99,6 +106,9 @@ def test_volumetric_minimum_norm_on_mni152_surfaces(sessions, tmp_path):
     )
     assert results[0][1] == "ok", results
     assert (tmp_path / "elekta" / "freesurfer" / "op-inv.fif").exists()
+    outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in provenance.read_records(tmp_path / "elekta")}
+    assert outputs["source_recon"]["inverse_operator"] == str(tmp_path / "elekta" / "freesurfer" / "op-inv.fif")
+    assert "filters" not in outputs["source_recon"]
     parc = mne.io.read_raw_fif(
         tmp_path / "elekta" / "elekta_atlas-Glasser52_desc-mneOrth_parc-raw.fif", verbose=False
     )

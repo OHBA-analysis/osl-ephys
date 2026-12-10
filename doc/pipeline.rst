@@ -217,6 +217,13 @@ it wrote for a session in the session's folder (``<id>/provenance.json``),
 and the output directory keeps the order of the stages
 (``pipeline.json``). The next stage, or a later run, reads both.
 
+The record also lists the coregistration and source reconstruction files a
+stage wrote (the coregistration transform, forward model, source grid,
+beamformer filters or minimum-norm inverse operator), so you can see which
+stage made which file. The steps themselves find those files by their
+usual names, in the folders of the latest coreg and source_recon stages
+(see `The output directory`_).
+
 
 Group stages
 ------------
