@@ -198,8 +198,9 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     assert (tmp_path / "qc" / "group" / "plot_group_mean" / "group_mean.webp").exists()
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
-    assert data["group_tabs"] == {"plot_group_mean": ["group/plot_group_mean/group_mean.webp"]}
-    assert not any("sign_flip" in p for plots in data["tabs"].values() for p in plots)
+    (stage,) = data["stages"]
+    assert stage["name"] == "group" and stage["group"]
+    assert stage["tabs"] == {"plot_group_mean": ["group/plot_group_mean/group_mean.webp"]}
 
 
 def plot_in_source_recon(dataset, userargs):
@@ -225,4 +226,6 @@ def test_figures_of_the_source_recon_sections_are_saved_and_shown(tmp_path):
         assert (tmp_path / "qc" / "custom" / id_ / "source_recon_leadfield_check.webp").exists()
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
-    assert "custom/{id}/source_recon_leadfield_check.webp" in data["tabs"]["Custom"]
+    (stage,) = data["stages"]
+    assert stage["name"] == "source_recon"
+    assert stage["tabs"]["Custom"] == ["custom/{id}/source_recon_leadfield_check.webp"]

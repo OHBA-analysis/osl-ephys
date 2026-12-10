@@ -363,6 +363,35 @@ A preprocessing stage that already wrote its outputs for a session is
 skipped, unless ``overwrite=True``.
 
 
+The QC report
+-------------
+
+``qc/report.html`` (open it in a browser) starts with the pipeline: a box
+per stage, in the order the stages ran, with a legend. The colours show
+where each stage runs:
+
+- all stages that run on single sessions share one colour;
+- each level of group stages has a colour of its own: all sessions
+  together, by subject, by any other column.
+
+Hovering over a stage lists its steps with their options; clicking it opens
+its QC:
+
+- **a session stage** shows the table of sessions, with the numbers the
+  stages saved (sortable, filterable, with values far from the rest
+  highlighted), next to the selected session's plots of that stage;
+- **a group stage** shows its own plots, in a tab per kind of analysis
+  (e.g. *Sign flipping*, *Statistics*). A stage with ``by`` has a choice of
+  unit, e.g. the subject.
+
+The arrow keys move between sessions (up/down) and tabs (left/right), and
+shift+left/right between stages. The address names the open stage
+(``report.html#stats``), so a stage can be linked to.
+
+Figures that custom steps put in ``dataset["fig"]`` are saved, and shown in
+a *Custom* tab of their stage.
+
+
 Records of what was done
 ------------------------
 

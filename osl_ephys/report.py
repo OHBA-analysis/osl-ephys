@@ -67,11 +67,10 @@ TABS = {
     ],
 }
 
-# The group view has a tab per group stage. The QC of a group stage is in
-# qc/<stage>/<step> (qc/<stage>/<unit>/<step> for a stage with units). The
-# stage named group (the first in a config) has a tab per kind of analysis
-# instead: a step's tab is named here (the GLM steps share one), any other
-# step's tab after the step
+# A group stage shows its QC plots in a tab per kind of analysis. Its plots
+# are in qc/<stage>/<step> (qc/<stage>/<unit>/<step> for a stage with by);
+# a step's tab is named here (the GLM steps share one), any other step's tab
+# after the step
 GROUP_TABS = {"sign_flip": "Sign flipping", "glm_": "Statistics"}
 
 # Notes shown under the group plots, by the end of their path
@@ -198,27 +197,87 @@ body.dragging {
     align-items: center;
     gap: 14px;
 }
-/* The group mode shows the group plots only */
+/* A group stage shows its plots only, without the sessions table */
 body.group-mode #table-pane, body.group-mode #divider, body.group-mode #session-controls {
     display: none;
 }
-#mode button {
-    border-radius: 0;
+/* The pipeline: a box per stage, coloured by level, in the order they run */
+#pipeline {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 16px;
+    background: #fff;
+    border-bottom: 1px solid #ddd;
 }
-#mode button:first-child {
-    border-radius: 4px 0 0 4px;
+#stages {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
 }
-#mode button:last-child {
-    border-radius: 0 4px 4px 0;
-    border-left: none;
+#stages .stage {
+    border: 2px solid var(--colour);
+    background: var(--light);
+    border-radius: 6px;
+    padding: 2px 10px;
+    font-weight: 600;
+    line-height: 1.2;
 }
-#mode button.active {
-    background: #dbe9ff;
-    font-weight: bold;
+#stages .stage small {
+    display: block;
+    font-weight: normal;
+    font-size: 10px;
+    color: #555;
 }
-#mode button:disabled {
-    color: #bbb;
-    cursor: default;
+#stages .stage.active {
+    background: var(--colour);
+    color: #fff;
+}
+#stages .stage.active small {
+    color: #eee;
+}
+#stages .arrow {
+    color: #999;
+}
+#legend {
+    margin-left: auto;
+    display: flex;
+    gap: 12px;
+    color: #555;
+    white-space: nowrap;
+}
+#legend .chip {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+    background: var(--colour);
+}
+#stage-head {
+    padding: 8px 12px 0 12px;
+    border-left: 6px solid var(--colour);
+    background: #fff;
+}
+#stage-head h2 {
+    font-size: 14px;
+    margin: 0;
+}
+#stage-head .steps {
+    color: #666;
+    font-family: monospace;
+    font-size: 11px;
+    margin: 2px 0 4px 0;
+}
+#stage-head small {
+    font-weight: normal;
+    color: #666;
+    margin-right: 12px;
+}
+#stage-head label {
+    font-weight: normal;
 }
 #table-scroll {
     flex: 1;
@@ -306,6 +365,7 @@ button:hover {
 #tabs button.active {
     background: #fff;
     font-weight: bold;
+    border-top: 3px solid var(--colour);
 }
 #plots {
     flex: 1;
@@ -339,14 +399,15 @@ button:hover {
 """
 
 JS = """
-const columns = DATA.columns, rows = DATA.rows, tabs = Object.keys(DATA.tabs);
+const columns = DATA.columns, rows = DATA.rows, stages = DATA.stages;
 const nInfo = 3;  // id, subject and head model come before the metrics
 const pageSize = 200;
-let order = [], selected = 0, tab = 0, sortColumn = null, ascending = true;
-// 'sessions': the table and the selected session's plots; 'group': the group
-// plots only, in a tab per kind of analysis
-const groupTabs = Object.keys(DATA.group_tabs);
-let mode = 'sessions', groupTab = 0;
+let order = [], selected = 0, sortColumn = null, ascending = true;
+// The stage shown (clicked in the pipeline), its open tab and, for a group
+// stage with units, the unit shown. A session stage shows the sessions table
+// and the selected session's plots; a group stage its own plots only
+let stage = Math.max(0, stages.findIndex(s => !s.group && Object.keys(s.tabs).length));
+let tab = 0, unit = 0;
 
 // Values far from the rest of a column are highlighted: more than 5 scaled
 // median absolute deviations from the median (and anything that is true)
@@ -432,27 +493,63 @@ function render() {
     const tr = document.getElementById(`row-${selected}`);
     if (tr) tr.scrollIntoView({block: 'nearest'});
 
+    renderStage();
+}
+
+function renderPipeline() {
+    document.getElementById('stages').innerHTML = stages.map((s, i) =>
+        (i ? '<span class="arrow">&#8594;</span>' : '')
+        + `<button class="stage ${i === stage ? 'active' : ''}" `
+        + `style="--colour: ${s.colour}; --light: ${s.light}" `
+        + `title="${s.level}&#10;${s.steps.join('&#10;').replace(/"/g, '&quot;')}" `
+        + `onclick="showStage(${i})">${s.name}`
+        // The section, when the name does not say it
+        + `<small>${s.name === s.section ? '&nbsp;' : s.section}</small></button>`
+    ).join('');
+    document.getElementById('legend').innerHTML = DATA.legend.map(l =>
+        `<span><span class="chip" style="--colour: ${l.colour}"></span>${l.level}</span>`
+    ).join('');
+}
+
+function renderStage() {
     const plots = document.getElementById('plots');
-    if (mode === 'group') {
-        // The group tabs, and the plots of the open one, each under its name
-        document.getElementById('tabs').innerHTML = groupTabs.map((name, t) =>
-            `<button class="${t === groupTab ? 'active' : ''}" onclick="showGroupTab(${t})">${name}</button>`
-        ).join('');
-        const name = groupTabs[groupTab];
-        plots.innerHTML = `<h2>Group: ${name}</h2>` + DATA.group_tabs[name].map(file =>
-            `<img src="${file}" onerror="missing(this)">`
-            + `<p class="caption">${DATA.group_captions[file]
-                || file.split('/').pop().replace('.webp', '')}</p>`
-        ).join('') + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
+    const head = document.getElementById('stage-head');
+    if (stages.length === 0) {
+        head.innerHTML = '';
+        document.getElementById('tabs').innerHTML = '';
+        plots.innerHTML = '<div class="placeholder">No QC saved yet</div>';
         return;
     }
-
-    // The session tabs
+    const s = stages[stage], tabs = Object.keys(s.tabs);
+    document.getElementById('plot-pane').style.setProperty('--colour', s.colour);
+    // The stage: its name, level and steps (and the unit of a stage with units)
+    const unitChoice = s.units.length
+        ? `<label>${s.level.replace('group: by ', '')} `
+            + '<select onchange="showUnit(this.selectedIndex)">'
+            + s.units.map((u, i) => `<option ${i === unit ? 'selected' : ''}>${u}</option>`).join('')
+            + '</select></label>'
+        : '';
+    head.innerHTML = `<h2>${s.name} <small>${s.level}, ${s.section} section</small> ${unitChoice}</h2>`
+        + `<div class="steps">${s.steps.map(x => x.split(':')[0]).join(' &#8594; ') || '&nbsp;'}</div>`;
     document.getElementById('tabs').innerHTML = tabs.map((name, t) =>
         `<button class="${t === tab ? 'active' : ''}" onclick="showTab(${t})">${name}</button>`
     ).join('');
-
-    // Plots of the selected session
+    if (tabs.length === 0) {
+        plots.innerHTML = '<div class="placeholder">This stage saves no QC plots</div>';
+        return;
+    }
+    const files = s.tabs[tabs[tab]];
+    if (s.group) {
+        const u = s.units[unit] || '';
+        plots.innerHTML = files.map(file => {
+            const path = file.replace('{unit}', u);
+            return `<img src="${path}" onerror="missing(this)">`
+                + `<p class="caption">${DATA.group_captions[file]
+                    || file.split('/').pop().replace('.webp', '')}</p>`;
+        }).join('') + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
+        return;
+    }
+    // The plots of the selected session
     if (order.length === 0) {
         plots.innerHTML = '<div class="placeholder">No sessions</div>';
         return;
@@ -460,7 +557,7 @@ function render() {
     const [id, subject, headModel] = rows[order[selected]];
     const path = file => file.replace('{id}', id).replace('{subject}', subject)
         .replace('{head_model}', headModel);
-    plots.innerHTML = `<h2>${id}</h2>` + DATA.tabs[tabs[tab]].map(file =>
+    plots.innerHTML = `<h2>${id}</h2>` + files.map(file =>
         `<img src="${path(file)}" onerror="missing(this)">`
     ).join('') + `<p class="caption">${DATA.captions[tabs[tab]] || ''}</p>`
         + '<div class="placeholder" id="placeholder" hidden>Not available</div>';
@@ -480,34 +577,41 @@ function select(i) {
 }
 
 function showTab(t) {
-    tab = (t + tabs.length) % tabs.length;
-    render();
+    const n = stages.length ? Object.keys(stages[stage].tabs).length : 0;
+    if (n === 0) return;
+    tab = (t + n) % n;
+    renderStage();
 }
 
-function showGroupTab(t) {
-    groupTab = (t + groupTabs.length) % groupTabs.length;
-    render();
+function showUnit(u) {
+    unit = u;
+    renderStage();
 }
 
-function setMode(m) {
-    mode = m;
-    document.body.classList.toggle('group-mode', mode === 'group');
-    document.getElementById('mode-sessions').className = mode === 'sessions' ? 'active' : '';
-    document.getElementById('mode-group').className = mode === 'group' ? 'active' : '';
+// A stage clicked in the pipeline: a session stage shows the sessions table
+// with its plots, a group stage its own plots
+function showStage(i) {
+    if (stages.length === 0) return;
+    stage = (i + stages.length) % stages.length;
+    tab = 0;
+    unit = 0;
+    document.body.classList.toggle('group-mode', stages[stage].group);
+    // The address names the stage, so that a stage can be linked to
+    history.replaceState(null, '', '#' + stages[stage].name);
+    renderPipeline();
     render();
 }
 
 document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-    if (mode === 'group') {
-        if (e.key === 'ArrowRight') showGroupTab(groupTab + 1);
-        else if (e.key === 'ArrowLeft') showGroupTab(groupTab - 1);
-        else return;
-    }
-    else if (e.key === 'ArrowDown') select(selected + 1);
-    else if (e.key === 'ArrowUp') select(selected - 1);
+    if (e.target.tagName === 'SELECT') return;
+    if (e.shiftKey && e.key === 'ArrowRight') showStage(stage + 1);
+    else if (e.shiftKey && e.key === 'ArrowLeft') showStage(stage - 1);
     else if (e.key === 'ArrowRight') showTab(tab + 1);
     else if (e.key === 'ArrowLeft') showTab(tab - 1);
+    else if (stages.length && stages[stage].group) return;
+    else if (e.key === 'ArrowDown') select(selected + 1);
+    else if (e.key === 'ArrowUp') select(selected - 1);
     else return;
     e.preventDefault();
 });
@@ -539,9 +643,12 @@ divider.addEventListener('pointerdown', e => {
     divider.addEventListener('pointerup', up);
 });
 
-// The group mode only when there are group plots
-document.getElementById('mode-group').disabled = groupTabs.length === 0;
-setMode('sessions');
+// The stage named in the address (report.html#stats), else the first with
+// session plots
+const linked = stages.findIndex(s => '#' + s.name === location.hash);
+if (linked >= 0) stage = linked;
+renderPipeline();
+document.body.classList.toggle('group-mode', stages.length > 0 && stages[stage].group);
 update();
 """
 
@@ -742,70 +849,203 @@ def _copy_plots(table: pd.DataFrame, qc_dir: Path, outdir: Path) -> None:
         list(pool.map(copy, copies))
 
 
-def _discovered_plots(qc_dir: Path, pattern: str) -> list[str]:
-    """The preprocessing plots matching a pattern that any session saved.
+def _discovered_plots(qc_dir: Path, pattern: str, folder: str = "preproc") -> list[str]:
+    """The plots of a preproc stage (in ``qc_dir/<folder>``) matching a
+    pattern, that any session saved.
 
     For the plots whose names are not fixed: the custom figures and the
     further ICA plots of a session with several ICA runs.
     """
-    preproc = qc_dir / "preproc"
+    preproc = qc_dir / folder
     names = (
         sorted({p.name for p in preproc.glob(f"*/{pattern}")})
         if preproc.is_dir()
         else []
     )
-    return [f"preproc/{{id}}/{name}" for name in names]
+    return [f"{folder}/{{id}}/{name}" for name in names]
 
 
 def _group_tab(step: str) -> str:
-    """The group view's tab for the figures of a step of the stage named group."""
+    """The tab of a group stage that the figures of a step go in."""
     for prefix, tab in GROUP_TABS.items():
         if step.startswith(prefix):
             return tab
     return step
 
 
-def _group_stages(qc_dir: Path) -> list[str]:
-    """The group stages whose QC is in the QC directory, in pipeline order
-    (see :mod:`osl_ephys.pipeline.record`); a QC directory from before the
-    stages were recorded has one, ``group``."""
+# The colour of the stages that run on single sessions, and the colours of
+# the levels of group stages (all sessions, by subject, ...), in the order
+# the levels first appear in the pipeline
+SESSION_COLOUR = "#4e79a7"
+GROUP_COLOURS = ["#f28e2b", "#59a14f", "#b07aa1", "#e15759", "#76b7b2", "#9c755f", "#edc948"]
+
+# The tabs (of TABS) of the stages of each section
+SECTION_TABS = {
+    "preproc": ["Preprocessing", "Spectra", "Artefacts", "Acquisition"],
+    "coreg": ["Surfaces", "MNI Registration", "Coregistration"],
+    "parcellation": ["Parcellation"],
+}
+
+
+def _light(colour: str, amount: float = 0.82) -> str:
+    """A colour mixed with white, for backgrounds."""
+    rgb = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(c + (255 - c) * amount):02x}" for c in rgb)
+
+
+def _recorded_stages(qc_dir: Path) -> list[dict]:
+    """The stages whose QC is in the QC directory, in the order they run.
+
+    Runs record their stages in ``qc_dir/pipeline.json`` (see
+    :mod:`osl_ephys.pipeline.record`). For a QC directory without that file
+    (from an earlier version, or QC saved outside ``run_batch``), the
+    sections whose QC is there, one stage each.
+    """
     from osl_ephys.pipeline import record
 
     recorded = record.load(qc_dir / "pipeline.json")
-    if not recorded:
-        return ["group"]
-    return [r["name"] for r in recorded if r["level"] == "group"]
+    if recorded:
+        return recorded
+    found = []
+    for section, folders in [
+        ("preproc", ["preproc"]),
+        ("coreg", ["surfaces", "coreg"]),
+        ("parcellation", ["parc"]),
+        ("group", ["group", "sign_flip"]),
+    ]:
+        if any((qc_dir / f).is_dir() for f in folders):
+            level = "group" if section == "group" else "session"
+            found.append({"name": section, "section": section, "level": level, "by": None, "steps": []})
+    return found
 
 
-def _group_tabs(qc_dir: Path) -> dict:
-    """The group plots that exist, by tab, as paths relative to the QC
-    directory: a tab per group stage, and for the stage named group a tab
-    per kind of analysis. A QC directory from before the stages were
-    recorded keeps the sign flipping in ``qc/sign_flip``."""
+def _step_lines(stage: dict) -> list[str]:
+    """The steps of a stage with their options, one line each, for the
+    pipeline's tooltips."""
+    from osl_ephys.pipeline import config as cfg
+
+    if not stage.get("config"):
+        return list(stage.get("steps", []))
+    ((section, value),) = stage["config"].items()
+    steps = value.get("steps") or [] if isinstance(value, dict) else value or []
+    lines = []
+    for step in steps:
+        name, options = cfg._normalise_step(section, step)
+        lines.append(f"{name}: {options}" if options else name)
+    return lines
+
+
+def _session_stage_tabs(qc_dir: Path, stage: dict) -> dict:
+    """The QC plots of a session stage, by tab, as paths relative to the QC
+    directory with ``{id}``, ``{subject}`` and ``{head_model}`` for the
+    session's."""
+    from osl_ephys.pipeline.layout import qc_folder
+
+    class _Stage:  # what qc_folder needs of a stage
+        name, section = stage["name"], stage["section"]
+
+    preproc, parc = qc_folder(_Stage, "preproc"), qc_folder(_Stage, "parc")
     tabs = {}
-    for name in _group_stages(qc_dir):
-        stage_dir = qc_dir / name
-        if not stage_dir.is_dir():
-            continue
-        for path in sorted(stage_dir.rglob("*.webp")):
-            relative = path.relative_to(qc_dir).as_posix()
-            step = path.parent.name
-            tab = _group_tab(step) if name == "group" else name
-            tabs.setdefault(tab, []).append(relative)
-    legacy = qc_dir / "sign_flip" / "sign_flip.webp"
-    if legacy.exists():
-        tabs.setdefault("Sign flipping", []).insert(0, "sign_flip/sign_flip.webp")
-    # The sign flipping first, as it comes before the statistics
-    if "Sign flipping" in tabs:
-        tabs = {"Sign flipping": tabs.pop("Sign flipping"), **tabs}
+    for tab in SECTION_TABS.get(stage["section"], []):
+        plots = [
+            p.replace("preproc/", f"{preproc}/", 1).replace("parc/", f"{parc}/", 1)
+            for p in TABS[tab]
+        ]
+        if tab == "Artefacts":
+            plots += _discovered_plots(qc_dir, "ica_*.webp", preproc)
+        tabs[tab] = plots
+    custom = []
+    if stage["section"] == "preproc":
+        custom += _discovered_plots(qc_dir, "custom_*.webp", preproc)
+    # The figures of the steps of a coreg, source_recon or parcellation stage
+    if (qc_dir / "custom").is_dir():
+        names = sorted({p.name for p in (qc_dir / "custom").glob(f"*/{stage['name']}_*.webp")})
+        custom += [f"custom/{{id}}/{name}" for name in names]
+    if custom:
+        tabs["Custom"] = custom
     return tabs
 
 
-def _group_captions(tabs: dict) -> dict:
+def _group_stage_tabs(qc_dir: Path, stage: dict) -> tuple[dict, list]:
+    """The QC plots of a group stage, by tab (a tab per kind of analysis),
+    as paths relative to the QC directory, with ``{unit}`` for the unit of a
+    stage with ``by``; and the units."""
+    stage_dir = qc_dir / stage["name"]
+    units = []
+    if stage.get("by") and stage_dir.is_dir():
+        units = sorted(d.name for d in stage_dir.iterdir() if d.is_dir())
+    tabs = {}
+
+    def add(step, path):
+        tabs.setdefault(_group_tab(step), [])
+        if path not in tabs[_group_tab(step)]:
+            tabs[_group_tab(step)].append(path)
+
+    for unit_dir in [stage_dir / u for u in units] if units else [stage_dir]:
+        if not unit_dir.is_dir():
+            continue
+        for path in sorted(unit_dir.rglob("*.webp")):
+            relative = path.relative_to(unit_dir).as_posix()
+            prefix = f"{stage['name']}/{{unit}}" if units else stage["name"]
+            add(path.parent.name, f"{prefix}/{relative}")
+    # The sign flipping of a QC directory from an earlier version
+    legacy = qc_dir / "sign_flip" / "sign_flip.webp"
+    if stage["name"] == "group" and legacy.exists():
+        tabs.setdefault("Sign flipping", []).insert(0, "sign_flip/sign_flip.webp")
+    if "Sign flipping" in tabs:
+        tabs = {"Sign flipping": tabs.pop("Sign flipping"), **tabs}
+    return tabs, units
+
+
+def _level(stage: dict) -> str:
+    """A stage's level, as the pipeline's legend says it."""
+    if stage["level"] == "session":
+        return "per session"
+    by = stage.get("by")
+    return f"group: by {', '.join(by)}" if by else "group: all sessions"
+
+
+def _pipeline_view(qc_dir: Path) -> tuple[list[dict], list[dict]]:
+    """The stages as the report shows them, and the legend of their colours.
+
+    Every stage of the pipeline is in the list, also those that saved no QC
+    plots, so that the report always shows the whole pipeline. Each has its
+    name, section, level (``per session``, ``group: all sessions``,
+    ``group: by subject``, ...), colour, steps, QC tabs, and for a group
+    stage with ``by`` its units.
+    """
+    colours = {"per session": SESSION_COLOUR}
+    views = []
+    for stage in _recorded_stages(qc_dir):
+        level = _level(stage)
+        if level not in colours:
+            colours[level] = GROUP_COLOURS[(len(colours) - 1) % len(GROUP_COLOURS)]
+        view = {
+            "name": stage["name"],
+            "section": stage["section"],
+            "group": stage["level"] == "group",
+            "level": level,
+            "colour": colours[level],
+            "light": _light(colours[level]),
+            "steps": _step_lines(stage),
+            "units": [],
+        }
+        if view["group"]:
+            view["tabs"], view["units"] = _group_stage_tabs(qc_dir, stage)
+        else:
+            view["tabs"] = _session_stage_tabs(qc_dir, stage)
+        views.append(view)
+    legend = [{"level": level, "colour": colour} for level, colour in colours.items()]
+    return views, legend
+
+
+def _group_captions(views: list[dict]) -> dict:
     """The captions of the group plots shown, by their paths."""
     return {
         path: caption
-        for plots in tabs.values()
+        for view in views
+        if view["group"]
+        for plots in view["tabs"].values()
         for path in plots
         for end, caption in GROUP_CAPTIONS.items()
         if path.endswith(end)
@@ -813,11 +1053,21 @@ def _group_captions(tabs: dict) -> dict:
 
 
 def _sign_flip_summary(qc_dir: Path) -> dict | None:
-    """The sign flipping summary of the last group stage that flipped."""
+    """The sign flipping summary of the last group stage that flipped all
+    sessions together (a stage with ``by`` has one per unit, so its
+    sessions are found in each unit's)."""
     found = None
-    for name in _group_stages(qc_dir):
-        summary = _read_json(qc_dir / name / "sign_flip" / "summary.json")
-        found = summary or found
+    for stage in _recorded_stages(qc_dir):
+        if stage["level"] != "group":
+            continue
+        stage_dir = qc_dir / stage["name"]
+        summaries = [_read_json(stage_dir / "sign_flip" / "summary.json")]
+        if stage.get("by") and stage_dir.is_dir():
+            summaries = [_read_json(d / "sign_flip" / "summary.json") for d in sorted(stage_dir.iterdir()) if d.is_dir()]
+        merged = {}
+        for summary in filter(None, summaries):
+            merged.update({k: v for k, v in summary.items() if isinstance(v, dict)})
+        found = merged or found
     return found or _read_json(qc_dir / "sign_flip" / "summary.json")
 
 
@@ -830,13 +1080,23 @@ def generate_report(
 ) -> Path:
     """Generate the QC report.
 
-    Builds a table with one row per session from the QC files the pipeline
-    steps have saved so far, shown next to the QC plots of the selected
-    session, or next to the group plots (the sign flipping and the figures of
-    the group steps) with the "Group results" button. The table can be sorted
-    by each metric and filtered, and values
-    far from the rest of their column are highlighted. Sessions are navigated
-    with the up/down arrows and the plots with the left/right arrows.
+    The report shows the pipeline at the top: a box per stage, in the
+    order the stages run, coloured by level (the stages on single sessions
+    in one colour, each level of group stages in its own: all sessions, by
+    subject, ...). Hovering over a stage lists its steps; clicking it opens
+    its QC:
+
+    - a session stage shows a table with one row per session, with the
+      numbers the stages saved, next to the selected session's plots of
+      that stage. The table can be sorted by each metric and filtered, and
+      values far from the rest of their column are highlighted;
+    - a group stage shows its own plots, in a tab per kind of analysis, and
+      for a stage with ``by`` a choice of unit (e.g. subject).
+
+    The up/down arrows move between sessions, left/right between tabs, and
+    shift+left/right between stages. The stages are read from
+    ``qc_dir/pipeline.json``, which :func:`~osl_ephys.pipeline.run_batch`
+    writes; without it, the report shows the sections whose QC it finds.
 
     Parameters
     ----------
@@ -889,25 +1149,15 @@ def generate_report(
     if metrics is not None:
         table = table.join(metrics, on="Session")
 
-    tabs = {name: list(plots) for name, plots in TABS.items()}
-    tabs["Artefacts"] += _discovered_plots(qc_dir, "ica_*.webp")
-    custom = _discovered_plots(qc_dir, "custom_*.webp")
-    # The custom figures of the coreg, source_recon and parcellation sections
-    if (qc_dir / "custom").is_dir():
-        names = sorted({p.name for p in (qc_dir / "custom").glob("*/*.webp")})
-        custom += [f"custom/{{id}}/{name}" for name in names]
-    if custom:
-        tabs["Custom"] = custom
-
-    group_tabs = _group_tabs(qc_dir)
+    stages, legend = _pipeline_view(qc_dir)
     data = json.loads(table.to_json(orient="split", double_precision=6))
     data = {
         "columns": data["columns"],
         "rows": data["data"],
-        "tabs": tabs,
+        "stages": stages,
+        "legend": legend,
         "captions": CAPTIONS,
-        "group_tabs": group_tabs,
-        "group_captions": _group_captions(group_tabs),
+        "group_captions": _group_captions(stages),
     }
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -922,16 +1172,14 @@ def generate_report(
 <body>
 <header>
 <h1>QC Report</h1>
-<div id="mode">
-<button id="mode-sessions" onclick="setMode('sessions')">Sessions</button><button id="mode-group" onclick="setMode('group')">Group</button>
-</div>
 <span id="session-controls">
 <input type="text" id="filter" placeholder="Filter sessions..." oninput="update()">
 <label><input type="checkbox" id="only-flagged" onchange="update()"> highlighted only</label>
 <span id="count"></span>
 </span>
-<span class="info">&#8593;&#8595; sessions &nbsp; &#8592;&#8594; plots &nbsp; | &nbsp; Generated: {timestamp}</span>
+<span class="info">&#8593;&#8595; sessions &nbsp; &#8592;&#8594; plots &nbsp; shift+&#8592;&#8594; stages &nbsp; | &nbsp; Generated: {timestamp}</span>
 </header>
+<nav id="pipeline"><div id="stages"></div><div id="legend"></div></nav>
 <main>
 <div id="table-pane">
 <div id="table-scroll"><table id="table"></table></div>
@@ -943,6 +1191,7 @@ def generate_report(
 </div>
 <div id="divider" title="Drag to resize"></div>
 <div id="plot-pane">
+<div id="stage-head"></div>
 <div id="tabs"></div>
 <div id="plots"></div>
 </div>

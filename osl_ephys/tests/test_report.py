@@ -101,18 +101,25 @@ def test_a_run_given_only_ids_finds_the_recorded_subject(tmp_path):
     assert _session_row({"id": "s2"}, tmp_path / "qc", tmp_path, {}, None)["subject"] == "s2"
 
 
-def test_group_plots_are_in_a_tab_per_kind_of_analysis(tmp_path):
-    from osl_ephys.report import _group_tabs
+def _touch(directory, paths):
+    for path in paths:
+        (directory / path).parent.mkdir(parents=True, exist_ok=True)
+        (directory / path).write_bytes(b"")
 
-    for path in [
+
+def test_an_older_qc_directory_shows_its_sections(tmp_path):
+    from osl_ephys.report import _pipeline_view
+
+    _touch(tmp_path, [
+        "preproc/s1/psd.webp",
         "sign_flip/sign_flip.webp",
         "group/glm_fit/group_glmdesign_summary.webp",
         "group/glm_permutations/group_glm_permsig99.webp",
         "group/my_step/my_plot.webp",
-    ]:
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).write_bytes(b"")
-    assert _group_tabs(tmp_path) == {
+    ])
+    stages, legend = _pipeline_view(tmp_path)
+    assert [(s["name"], s["level"]) for s in stages] == [("preproc", "per session"), ("group", "group: all sessions")]
+    assert stages[1]["tabs"] == {
         "Sign flipping": ["sign_flip/sign_flip.webp"],
         "Statistics": [
             "group/glm_fit/group_glmdesign_summary.webp",
@@ -120,4 +127,46 @@ def test_group_plots_are_in_a_tab_per_kind_of_analysis(tmp_path):
         ],
         "my_step": ["group/my_step/my_plot.webp"],
     }
-    assert _group_tabs(tmp_path / "empty") == {}
+    assert [l["level"] for l in legend] == ["per session", "group: all sessions"]
+    assert _pipeline_view(tmp_path / "empty") == ([], [{"level": "per session", "colour": "#4e79a7"}])
+
+
+def test_the_pipeline_shows_every_stage_coloured_by_level(tmp_path):
+    from osl_ephys.pipeline import config as cfg
+    from osl_ephys.pipeline import record
+    from osl_ephys.report import _pipeline_view
+
+    config = cfg.load_config([
+        {"preproc": ["resample"]},
+        {"source_recon": ["beamform"]},
+        {"group": [{"sign_flip": {"n_embeddings": 3}}]},
+        {"preproc": {"name": "stats", "steps": [{"glm_fit": {"method": "epochs"}}]}},
+        {"group": {"by": "subject", "steps": [{"glm_fit": {"method": "epochs"}}]}},
+        {"group": {"name": "groupstats", "steps": [{"glm_fit": {"method": "epochs"}}]}},
+    ])
+    record.save(tmp_path / "pipeline.json", [record.entry(s) for s in config["stages"]])
+    _touch(tmp_path, [
+        "preproc/s1/psd.webp",
+        "stats/s1/custom_glm.webp",
+        "group/sign_flip/sign_flip.webp",
+        "group2/sub-01/glm_fit/design.webp",
+        "group2/sub-02/glm_fit/design.webp",
+        "groupstats/glm_fit/design.webp",
+    ])
+    stages, legend = _pipeline_view(tmp_path)
+    by_name = {s["name"]: s for s in stages}
+    # Every stage, also one without QC plots
+    assert list(by_name) == ["preproc", "source_recon", "group", "stats", "group2", "groupstats"]
+    assert by_name["source_recon"]["tabs"] == {}
+    # The session stages share a colour, each level of group stages has its own
+    assert by_name["preproc"]["colour"] == by_name["stats"]["colour"]
+    assert by_name["group"]["colour"] == by_name["groupstats"]["colour"] != by_name["group2"]["colour"]
+    assert [l["level"] for l in legend] == ["per session", "group: all sessions", "group: by subject"]
+    # A later preproc stage's plots are in its own folder
+    assert by_name["stats"]["tabs"]["Preprocessing"][0].startswith("stats/{id}/")
+    assert by_name["stats"]["tabs"]["Custom"] == ["stats/{id}/custom_glm.webp"]
+    # A stage with units has a plot pattern per unit
+    assert by_name["group2"]["units"] == ["sub-01", "sub-02"]
+    assert by_name["group2"]["tabs"] == {"Statistics": ["group2/{unit}/glm_fit/design.webp"]}
+    assert by_name["group"]["tabs"] == {"Sign flipping": ["group/sign_flip/sign_flip.webp"]}
+    assert by_name["stats"]["steps"] == ["glm_fit: {'method': 'epochs'}"]
