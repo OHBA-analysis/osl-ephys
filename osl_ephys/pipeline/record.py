@@ -1,26 +1,32 @@
-"""The stages run in an output directory, kept in ``<outdir>/pipeline.json``.
+"""Keeping track of the stages run in an output directory.
 
-Running a pipeline as one config or as several configs one after the other
-into the same output directory gives the same stage names, files and report.
-For that, each run adds its stages to the record of the output directory
-instead of starting again:
+The file ``<outdir>/pipeline.json`` lists the stages that have run in the
+output directory, in order. It has two uses.
 
-- A stage the config names is that stage: a stage of the record with the
-  same name is rerun (it must be of the same section).
-- An unnamed stage whose steps are those of an unnamed stage of the same
-  section in the record is that stage, run again (e.g. resuming a run).
-- An unnamed stage with other steps than every unnamed stage of its section
-  in the record is a new stage, numbered as it would be in one config:
-  a statistics config run after the sign flip has stages ``preproc2`` and
-  ``group2``.
-- An unnamed stage that shares some steps with a stage of the record but
-  not all is most likely that stage changed (e.g. a step added to the
-  preprocessing). That is an error, as a rerun and a new stage would both
-  be guesses: the config names the stage to keep both, or ``overwrite``
-  replaces the recorded stage.
+**Running a pipeline in parts.** A pipeline can be one config, or several
+configs run one after the other into the same output directory (e.g. one
+for the preprocessing, one for the source reconstruction, one for the
+statistics). Both give the same stage names, files and report. For that,
+each run compares its stages with the ones already listed, and adds its new
+ones to the list:
 
-The record also gives the order of the stages, which decides what each stage
-reads: the latest data of a session written by the stages before it.
+- A stage with a ``name`` is the stage of that name. If it ran before, it
+  runs again. (A name of another section's stage is an error.)
+- An unnamed stage with exactly the same steps as an earlier unnamed stage
+  of its section is that stage, run again. This is how a run that stopped
+  halfway is resumed.
+- An unnamed stage with entirely different steps is a new stage. It is
+  numbered as it would be in one config: statistics run after the sign
+  flip get the stages ``preproc2`` and ``group2``.
+- An unnamed stage with some of the same steps is most likely an earlier
+  stage that was changed, e.g. with a step added. Rerunning the earlier
+  stage and adding a new one would both be a guess, so the run stops and
+  asks to decide: give the stage a ``name`` to keep both, or pass
+  ``overwrite=True`` to replace the earlier stage.
+
+**Knowing what each stage reads.** A stage reads the latest data that the
+stages listed before it wrote for a session (see
+:func:`osl_ephys.pipeline.chain.session_inputs`).
 """
 
 from __future__ import annotations
@@ -34,7 +40,8 @@ logger = logging.getLogger("osl_ephys")
 
 
 def load(path) -> list[dict]:
-    """The recorded stages, in pipeline order; none if there is no record."""
+    """The stages listed in a ``pipeline.json``, in order; an empty list if
+    there is no file yet."""
     path = Path(path)
     if not path.exists():
         return []
@@ -42,14 +49,15 @@ def load(path) -> list[dict]:
 
 
 def save(path, recorded) -> None:
-    """Write the record."""
+    """Write the list of stages to a ``pipeline.json``."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"stages": recorded}, indent=1, default=str))
 
 
 def entry(stage) -> dict:
-    """A stage as the record keeps it."""
+    """A stage as ``pipeline.json`` lists it: its name, section, ``by``,
+    whether the config named it, its step names and its config."""
     return {
         "name": stage.name,
         "section": stage.section,
@@ -62,25 +70,29 @@ def entry(stage) -> dict:
 
 
 def resolve(stages, recorded, overwrite=False):
-    """The config's stages named as the record has them, and the record with
-    the config's stages added (see the module's description).
+    """Match a config's stages with the stages already run in the output
+    directory.
+
+    Each stage of the config gets the name it has in the output directory,
+    following the rules in this module's description, and the new stages
+    are added to the list.
 
     Parameters
     ----------
     stages : list of Stage
         The config's stages.
     recorded : list of dict
-        The stages recorded in the output directory.
+        The stages listed in ``pipeline.json``.
     overwrite : bool, optional
-        Replace a recorded stage whose steps an unnamed stage of the config
-        changed, instead of stopping.
+        Replace an earlier stage that the config changed, instead of
+        stopping.
 
     Returns
     -------
     stages : list of Stage
-        The stages with their names in this output directory.
+        The config's stages, with their names in the output directory.
     recorded : list of dict
-        The record with the config's stages, in pipeline order.
+        The updated list of stages, in the order they run.
     """
     recorded = [dict(r) for r in recorded]
     earlier = list(range(len(recorded)))  # the stages of earlier runs
@@ -150,8 +162,19 @@ def _unnamed_of(record, section) -> bool:
 
 
 def contexts(recorded) -> dict:
-    """For each stage, the coreg and source_recon stages whose outputs it
-    uses: the latest of each before it, or itself."""
+    """Which coregistration and source reconstruction each stage uses.
+
+    A source_recon stage needs a coregistration, and a parcellation stage
+    needs both. They use the latest coreg and source_recon stages before
+    them (or themselves). This matters only when those sections run more
+    than once, each into its own folder.
+
+    Returns
+    -------
+    contexts : dict
+        For each stage name, ``{"coreg": name, "source_recon": name}`` of
+        the stages it uses (either can be absent).
+    """
     found, current = {}, {}
     for r in recorded:
         if r["section"] in ("coreg", "source_recon"):

@@ -1,4 +1,12 @@
-"""Run the session stages of a config on one session."""
+"""Running the stages of a config on one session.
+
+:func:`run_chain` runs a config's per-session stages (everything but group
+stages) on one session, one stage after the other. Each stage reads the
+latest data that the stages before it wrote for the session (see
+:func:`session_inputs`), and records which files it wrote in the session's
+``provenance.json``, so that the stages after it, and later runs, can find
+them.
+"""
 
 from __future__ import annotations
 
@@ -83,9 +91,10 @@ def run_chain(
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
     pipeline : list of dict, optional
-        The stages of the output directory, in pipeline order (see
-        :mod:`osl_ephys.pipeline.record`); by default the config's. A stage
-        reads the latest data the stages before it wrote for the session.
+        All the stages of the output directory, in order (see
+        :mod:`osl_ephys.pipeline.record`); by default the config's. Each
+        stage reads the latest data that the stages before it in this list
+        wrote for the session.
 
     Returns
     -------
@@ -155,7 +164,8 @@ def run_chain(
 
 
 def _as_session(session) -> dict:
-    """A manifest row from whatever the caller passed."""
+    """The session as a dict, whether it was given as a dict, a file name
+    or a Raw object."""
     if isinstance(session, (str, Path)):
         return {"id": find_run_id(str(session)), "raw_file": str(session)}
     if isinstance(session, mne.io.BaseRaw):
@@ -171,8 +181,9 @@ def _as_session(session) -> dict:
 
 
 def _record_session(layout, session):
-    """Which subject and head model the session belongs to, so that a later
-    run given only the session ids (e.g. a group stage) still finds them."""
+    """Note the session's subject and head model in its ``provenance.json``.
+    A later run that is given only the session ids (e.g. for a group stage)
+    can then still find the subject's surfaces and the coregistration."""
     known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
     if known:
         provenance.write_record(
@@ -181,12 +192,18 @@ def _record_session(layout, session):
 
 
 def session_inputs(layout, session, pipeline, stage) -> dict:
-    """The files a session's stage reads, by kind (``raw``, ``glm``, ...).
+    """The files a stage reads for a session.
 
-    The latest file of each kind that the stages before it in the pipeline
-    wrote for the session, or those of the stage named in its ``input``.
-    Output directories from before the stages recorded their outputs are
-    read where those runs left the data.
+    Each stage writes files of some kinds: ``raw`` (a data file), ``glm``,
+    ``epochs``, ... A stage reads, of each kind, the file that the stages
+    before it (in the order of ``pipeline``) wrote last for the session. A
+    stage with ``input`` reads the files of that stage instead.
+
+    When the stages before it wrote no data file, a coreg, source_recon,
+    parcellation or group stage reads, in this order: the session's
+    ``preproc_file``, the preprocessed data where earlier versions of
+    osl-ephys left it, or the session's ``raw_file``. A group stage first
+    looks for parcel time courses where earlier versions left them.
 
     Parameters
     ----------
@@ -238,8 +255,8 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
 
 
 def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, overwrite):
-    """One stage: its paths and input, its steps, and the record of what it
-    wrote for the session."""
+    """Run one stage on the session: find what it reads, set its paths, run
+    its steps, and record what it wrote."""
     session = dataset["session"]
     inputs = session_inputs(layout, session, pipeline, stage) if layout else {}
     context = record.contexts(pipeline).get(stage.name, {})
@@ -263,7 +280,8 @@ def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, over
 
 
 def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
-    """Keep the record of a stage with the files it wrote for the session."""
+    """Note in the session's ``provenance.json`` that the stage ran, with
+    its steps and the files it wrote (``dataset["outputs"]``)."""
     if layout is None:
         return
     provenance.write_record(
@@ -279,8 +297,10 @@ def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
 
 
 def _done(layout, session, stage) -> dict | None:
-    """The outputs of a stage that already ran for the session, if they all
-    still exist; for an older output directory, its data file."""
+    """The files a preproc stage wrote for the session in an earlier run,
+    if it ran and they all still exist; None otherwise. For an output
+    directory of an earlier version of osl-ephys: its data file, if it
+    exists."""
     for entry in provenance.read_records(layout.session_dir(session)):
         if provenance.stage_of(entry) == stage.name and entry.get("outputs"):
             outputs = entry["outputs"]
@@ -294,7 +314,13 @@ def _done(layout, session, stage) -> dict | None:
 
 
 def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, overwrite):
-    """A preproc stage: read its input, run the steps, write, report."""
+    """Run a preproc stage on the session.
+
+    It is skipped if it already wrote its files in an earlier run (unless
+    ``overwrite``). Otherwise it reads its input, runs its steps, writes
+    what they made or changed (see :func:`_not_saved`), records that, and
+    saves its QC.
+    """
     from osl_ephys.preproc.dataset import append_preproc_info, import_data, write_dataset
 
     session = dataset["session"]
@@ -361,9 +387,11 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
 
 
 def _fingerprint(raw):
-    """A hash of what makes the data what it is: the samples, the channels,
-    the bad channels and the annotations (not the description, which every
-    stage adds its record to). About a second per GB."""
+    """A short code that changes whenever the data changes: computed from
+    the samples, the channel names, the bad channels, the sampling rate and
+    the annotations. (Not from the description, which every stage adds its
+    record to.) Comparing it before and after a stage tells whether the
+    stage changed the data. It takes about a second per GB."""
     if raw is None:
         return None
     data = raw._data if getattr(raw, "preload", False) else raw.get_data()
@@ -386,12 +414,18 @@ def _fingerprint(raw):
 
 
 def _not_saved(stage, dataset, before, fitted) -> set:
-    """What a preproc stage does not write.
+    """Which results a preproc stage does not write.
 
-    With ``save``, everything but what it lists (and the figures). Without,
-    what the stage only read: the data when no step changed it, and the
-    epochs (or time-frequency data) a GLM was fitted on, as the stage keeps
-    its GLM rather than what it was fitted on.
+    With the stage option ``save``: everything that is not in its list
+    (figures are always written).
+
+    Without it, the stage writes what it made or changed, and not what it
+    only read:
+
+    - the data is not written when no step changed it (``before`` is its
+      fingerprint when the stage started);
+    - the epochs (or time-frequency data) are not written when a GLM was
+      fitted on them in the stage (``fitted``): the GLM is the result.
     """
     results = {k for k, v in dataset.items() if k not in RUNNER_KEYS and v is not None}
     if stage.save is not None:
@@ -405,7 +439,8 @@ def _not_saved(stage, dataset, before, fitted) -> set:
 
 
 def _preproc_report(dataset, qc_dir, folder):
-    """The per-session preprocessing QC: the numbers and plots for the report."""
+    """Save the session's preprocessing QC (numbers and plots) for the
+    report, in ``qc_dir/<folder>/<id>``."""
     from osl_ephys.preproc.qc import save_qc_plots
 
     save_qc_plots(
@@ -422,9 +457,10 @@ def _preproc_report(dataset, qc_dir, folder):
 
 
 def _save_stage_figures(figures, stage, id_, session_dir, qc_dir):
-    """The figures the steps of a coreg, source_recon or parcellation stage
-    added to ``dataset["fig"]``: as PNG in the session directory and in
-    ``qc_dir/custom/<id>`` for the report's Custom tab."""
+    """Save the figures the steps of a coreg, source_recon or parcellation
+    stage put in ``dataset["fig"]``: as PNG in the session's folder, and in
+    ``qc_dir/custom/<id>`` for the report's Custom tab. The file names start
+    with the stage's name."""
     import matplotlib.pyplot as plt
 
     from osl_ephys.report import save_figure
@@ -439,12 +475,14 @@ def _save_stage_figures(figures, stage, id_, session_dir, qc_dir):
 
 
 def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
-    """A coreg, source_recon or parcellation stage.
+    """Run a coreg, source_recon or parcellation stage on the session.
 
-    The stage is recorded (see :mod:`osl_ephys.pipeline.provenance`): its
-    per-subject steps with the subject's surfaces, the others with the
-    session, and a parcellation copies the records of the coregistration and
-    source reconstruction it used into the parcel file.
+    The stage is recorded (see :mod:`osl_ephys.pipeline.provenance`): steps
+    that run once per subject (e.g. surface extraction) in the subject's
+    surfaces folder, the other steps in the session's folder. A parcellation
+    stage also copies the records of the coregistration and source
+    reconstruction it used into the parcel file, so that the file says how
+    it was made.
     """
     session = dataset["session"]
     paths = dataset["paths"]

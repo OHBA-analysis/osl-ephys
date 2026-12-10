@@ -78,13 +78,17 @@ class Stage:
         units, e.g. ``[subject]``; the steps run once per unit. By default
         once, on all sessions.
     missing : {'error', 'skip'}
-        Group stages only: what a unit does when one of its sessions failed
-        before or lacks the file the stage reads. ``error`` (the default)
-        stops that unit, and the other units go on; ``skip`` runs the unit
-        on the sessions it has, and names the ones left out.
+        Group stages only: what to do when a session failed in an earlier
+        stage, or lacks the file the stage reads. ``error`` (the default):
+        the stage does not run; without ``by`` this stops the whole run,
+        with ``by`` only that unit is skipped and the other units still run.
+        ``skip``: the stage runs on the sessions that are there, and the log
+        names the ones left out.
     save : list of str, optional
         What the stage writes (``raw``, ``epochs``, ``glm``, ...). By
-        default what it made or changed, and not what it only read.
+        default, what it made or changed, and not what it only read: e.g. a
+        stage that epochs the data and fits a GLM writes the GLM, but not
+        the data or the epochs again.
     """
 
     section: str

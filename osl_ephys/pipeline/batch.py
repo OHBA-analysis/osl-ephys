@@ -1,4 +1,11 @@
-"""Run a config on every session of a manifest, in parallel."""
+"""Running a config on a set of sessions.
+
+:func:`run_batch` runs the stages of a config in order. Session stages
+(maxfilter, preproc, coreg, source_recon, parcellation) run on each session
+separately, several sessions at a time. A group stage waits until the
+stages before it have finished for every session, and then runs on the
+sessions together. See the documentation page "How the pipeline works".
+"""
 
 from __future__ import annotations
 
@@ -32,16 +39,26 @@ def run_batch(
     mneverbose="WARNING",
     surface_extraction_method="fsl",
 ):
-    """Run a config on every session, then the group steps, then the report.
+    """Run a config's stages on a set of sessions, then make the QC report.
+
+    The stages run in the order of the config. Stages that follow each
+    other on single sessions run together, one session per worker. A group
+    stage runs once the stages before it have finished for every session.
+    A session that fails is left out of the stages after it.
+
+    The output directory keeps a list of the stages that ran in it
+    (``pipeline.json``), so that running a pipeline as several configs one
+    after the other gives the same as running it as one (see
+    :mod:`osl_ephys.pipeline.record`).
 
     Parameters
     ----------
-    config : str or dict
-        The config (see :mod:`osl_ephys.pipeline.config`).
+    config : str, list or dict
+        The config (see :func:`osl_ephys.pipeline.config.load_config`).
     sessions : list of dict, str or list of str
-        The manifest (see :mod:`osl_ephys.pipeline.manifest`).
+        The sessions (see :mod:`osl_ephys.pipeline.manifest`).
     outdir : str
-        Output directory.
+        Output directory (see :mod:`osl_ephys.pipeline.layout`).
     n_workers : int, optional
         Sessions processed at the same time.
     log_dir : str, optional
@@ -57,7 +74,9 @@ def run_batch(
         :func:`~osl_ephys.pipeline.manifest.add_covariates`), so that they
         stay with their session when another session fails.
     overwrite : bool, optional
-        Rerun sessions whose preprocessing output exists.
+        Rerun preproc stages that already wrote their output for a session,
+        and replace a stage of an earlier run that this config changed (see
+        :mod:`osl_ephys.pipeline.record`).
     random_seed : 'auto', int or None, optional
         Seed for Python and NumPy in every worker; 'auto' draws one.
     verbose, mneverbose : str, optional
@@ -69,9 +88,9 @@ def run_batch(
     -------
     results : list of tuple
         For each session: its id, status ("ok", "partial" or "failed"),
-        time taken in seconds, and the warnings or error message. Empty
-        when the config has no per-session steps (only group or per-subject
-        steps).
+        time taken in seconds, and the warnings or error message, over all
+        its session stages (the worst status, the total time). Empty when
+        the config has only group stages.
     """
     if covs is not None:
         raise TypeError(
@@ -171,8 +190,9 @@ def run_batch(
 
 
 def _blocks(stages):
-    """The stages in runs: consecutive session stages together, each group
-    stage on its own."""
+    """Split the stages into blocks that run one after the other: stages
+    that follow each other on single sessions form one block (a worker runs
+    them all for a session), and each group stage is a block of its own."""
     blocks = []
     for stage in stages:
         if stage.level == "session" and blocks and blocks[-1][-1].level == "session":
@@ -183,16 +203,17 @@ def _blocks(stages):
 
 
 def _pass_log_dir(log_dir, block):
-    """The logs of a run of session stages: in ``log_dir`` when its first
-    stage is named after its section (as a config without repeats always
-    is), else in a folder named after that stage."""
+    """The folder for the logs of a block of session stages: ``log_dir``
+    itself, or ``log_dir/<stage>`` when the block starts with a later visit
+    of a section (e.g. ``logs/stats``), so that its logs do not replace
+    the first ones."""
     first = block[0]
     return log_dir if first.name == first.section else log_dir / first.name
 
 
 def _merge_results(rows, results):
-    """Each session's row across the runs of session stages: its worst
-    status, the time taken in all, and every message."""
+    """Combine a session's results over the blocks of session stages: the
+    worst status, the total time, and all the messages."""
     order = {"ok": 0, "partial": 1, "failed": 2}
     for id_, status, seconds, message in results:
         if id_ not in rows:
@@ -208,9 +229,9 @@ def _merge_results(rows, results):
 
 
 def _record_qc(qc_dir, pipeline):
-    """The stages in the QC directory's own record, for the report. A QC
-    directory can be shared by runs into different output directories, so
-    its record keeps the stages of all of them."""
+    """Add the stages to the QC directory's own ``pipeline.json``, which
+    the report reads. Runs into different output directories can share a
+    QC directory, so this list keeps the stages of all of them."""
     path = Path(qc_dir) / "pipeline.json"
     recorded = record.load(path)
     names = [r["name"] for r in recorded]
@@ -224,13 +245,18 @@ def _record_qc(qc_dir, pipeline):
 
 
 def _process(session, config, **kwargs):
-    """One session in a worker: everything it prints goes to its log file."""
+    """Run the stages of a block on one session, in a worker. Everything it
+    prints goes to the session's log file."""
     chain.run_chain(config, session, **kwargs)
 
 
 def _split_by_scope(stages, extra_funcs):
-    """The steps of session stages split into the stages of their
-    per-subject steps and those of their per-session steps."""
+    """Split session stages into their steps that run once per subject
+    (e.g. surface extraction) and their steps that run on every session.
+
+    The per-subject steps run first, on one session of each subject; every
+    stage then runs on every session (with no steps, it is only recorded).
+    """
     split = {"subject": [], "session": []}
     for stage in stages:
         steps = {"subject": [], "session": []}
@@ -284,20 +310,29 @@ def _fetch_data(config, sessions):
 
 
 class MissingInputs(ValueError):
-    """A group stage with ``missing: error`` lacks sessions."""
+    """A group stage cannot run because sessions are missing: they failed
+    in an earlier stage, or lack the files the stage reads. Raised for a
+    group stage without ``by`` and with ``missing: error`` (the default)."""
 
 
 def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite, qc_dir):
-    """A group stage: its steps once per unit of sessions, or once on all of
-    them without ``by``.
+    """Run a group stage: once on all sessions, or with ``by`` once per unit
+    (e.g. per subject).
 
-    A session is missing from its unit when it failed in an earlier stage or
-    lacks a file the steps read (see :class:`~osl_ephys.pipeline.registry.Step`).
-    With ``missing: error`` such a unit does not run (and a stage without
-    ``by`` stops the run with :class:`MissingInputs`); with ``skip`` it runs
-    on the sessions it has. The files the steps write for each session (e.g.
-    the sign-flipped data) are recorded with the session, for the stages
-    after it.
+    Each unit gets the files of its sessions (the latest each session's
+    stages wrote). A session is missing when it failed in an earlier stage,
+    or lacks a file the stage's steps read (e.g. a first-level GLM). Then:
+
+    - with ``missing: error`` (the default) the unit does not run. Without
+      ``by`` that stops the whole run (:class:`MissingInputs`); with ``by``
+      the other units still run.
+    - with ``missing: skip`` the unit runs on the sessions it has, and the
+      log names the ones left out.
+
+    The stage's results go to its folder (``<stage>/`` or
+    ``<stage>/<unit>/``). Files it writes for single sessions (e.g. the
+    sign-flipped data) are noted in each session's ``provenance.json``, so
+    that the stages after it read them.
 
     Returns
     -------
@@ -404,7 +439,7 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
 
 
 def _save_group_figures(figures, made_by, group_dir, qc_dir):
-    """The figures the group steps made (``dataset["fig"]``, by name): as PNG
+    """Save the figures the group steps put in ``dataset["fig"]``: as PNG
     with the stage's results, and in ``qc_dir/<step>`` for the report."""
     import matplotlib.pyplot as plt
 
@@ -421,7 +456,7 @@ def _save_group_figures(figures, made_by, group_dir, qc_dir):
 
 
 def _report(qc_dir, sessions, outdir):
-    """The QC report across sessions, from what the steps saved."""
+    """Make the QC report from what the stages saved."""
     from osl_ephys.report import generate_report
 
     generate_report(qc_dir, sessions, outdir)
