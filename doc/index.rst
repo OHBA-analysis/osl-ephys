@@ -43,6 +43,7 @@ Contents
 
    Install <install>
    Documentation <documentation>
+   How the pipeline works <pipeline>
    FAQ <faq>
    API Reference <autoapi/osl_ephys/index>
 

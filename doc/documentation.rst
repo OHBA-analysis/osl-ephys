@@ -7,8 +7,8 @@ class and function. New users may find the :doc:`FAQ <faq>` useful.
 The pipeline
 ------------
 
-A config names the steps of each stage (``maxfilter``, ``preproc``,
-``coreg``, ``source_recon``, ``parcellation``, ``group``) and
+A config names the steps of each section of the pipeline (``maxfilter``,
+``preproc``, ``coreg``, ``source_recon``, ``parcellation``, ``group``) and
 :func:`~osl_ephys.pipeline.run_batch` runs it on a set of sessions in
 parallel, writing a log per session and a QC report:
 
@@ -44,6 +44,10 @@ parallel, writing a log per session and a QC report:
 The same run from the command line, with the sessions in a CSV file::
 
    osl-ephys run config.yml sessions.csv derivatives --n-workers 2
+
+:doc:`How the pipeline works <pipeline>` explains the sessions, the config
+and its stages (including running a section more than once), what each
+stage reads, and where everything is written.
 
 Tutorials
 ---------

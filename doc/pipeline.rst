@@ -1,0 +1,377 @@
+How the pipeline works
+======================
+
+A run of the pipeline needs three things:
+
+- the **sessions**: which recordings to process, and the files and
+  information that belong to each;
+- the **config**: which steps to run on them, in which order;
+- the **output directory**: where everything is written.
+
+:func:`~osl_ephys.pipeline.run_batch` puts them together:
+
+.. code-block:: python
+
+   from osl_ephys.pipeline import run_batch
+
+   run_batch(config, sessions, "derivatives", n_workers=4)
+
+This page explains each of the three, and how they fit together.
+
+
+The sessions
+------------
+
+A session is one recording. The sessions are a list of dicts, or a CSV file
+with one row per session:
+
+.. code-block:: python
+
+   sessions = [
+       {"id": "sub-01_run-01", "subject": "sub-01", "raw_file": "raw/sub-01_run-01.fif", "smri_file": "smri/sub-01.nii.gz"},
+       {"id": "sub-01_run-02", "subject": "sub-01", "raw_file": "raw/sub-01_run-02.fif", "smri_file": "smri/sub-01.nii.gz"},
+       {"id": "sub-02_run-01", "subject": "sub-02", "raw_file": "raw/sub-02_run-01.fif", "smri_file": "smri/sub-02.nii.gz"},
+   ]
+
+``id``
+    The session's name. It must be unique; output files and log files are
+    named after it.
+``subject``
+    The participant. Sessions of the same subject share the surfaces
+    extracted from the subject's structural MRI, and group stages can work
+    per subject (see `Group stages`_).
+``raw_file``
+    The recording.
+``smri_file``
+    The structural MRI, for source reconstruction. Without one, the MNI152
+    template brain is used.
+``head_model_id`` (optional)
+    Sessions with the same value share one coregistration and forward
+    model, e.g. when every session of a subject uses the same template
+    head shape. By default each session has its own.
+
+Any other column is information about the session, e.g. age, group or
+condition. The GLM steps use these columns as covariates.
+:func:`~osl_ephys.pipeline.add_covariates` adds the columns of a table
+(e.g. a spreadsheet with one row per subject) to the sessions.
+
+
+The config
+----------
+
+The pipeline has six **sections**, one for each kind of processing:
+
+``maxfilter``
+    MaxFilter, for Elekta/MEGIN recordings.
+``preproc``
+    Preprocessing: filtering, bad segment and channel detection, ICA,
+    epoching, and first-level GLMs.
+``coreg``
+    Coregistration: surfaces from the structural MRI, and the alignment of
+    the MEG sensors to the MRI.
+``source_recon``
+    The forward model and the beamformer (or minimum norm).
+``parcellation``
+    Parcel time courses.
+``group``
+    Steps on all the sessions together: sign flipping, group GLMs.
+
+The first five run on each session separately; ``group`` runs on the
+sessions together.
+
+The simplest config has one key per section, each with its list of steps:
+
+.. code-block:: yaml
+
+   meta:
+     event_codes: {famous: 5, unfamiliar: 13, scrambled: 17}
+   preproc:
+     - filter: {l_freq: 1, h_freq: 45}
+     - bad_segments: {picks: mag}
+   coreg:
+     - extract_surfaces: {include_nose: false}
+     - coregister: {use_nose: false}
+   source_recon:
+     - forward_model: {model: Single Layer}
+     - beamform: {chantypes: mag, rank: {mag: 60}}
+   parcellation:
+     - parcellate: {parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz}
+   group:
+     - sign_flip: {}
+
+The sections always run in the order above, whatever order they are
+written in. ``meta`` holds the event codes (for finding events and
+epoching) and version checks.
+
+
+Running a section more than once: stages
+----------------------------------------
+
+Many analyses need a section more than once. The toolbox paper's analysis,
+for example:
+
+1. preprocess, coregister, source-reconstruct and parcellate each session;
+2. sign-flip the parcel time courses of all sessions together (``group``);
+3. epoch each session's sign-flipped data and fit a GLM (``preproc``
+   again);
+4. fit a group GLM to the sessions' GLMs (``group`` again).
+
+For this the config is written as a **list**. Each item of the list is a
+**stage**: one visit to a section. The stages run in the order of the list:
+
+.. code-block:: yaml
+
+   - meta:
+       event_codes: {famous: 5, unfamiliar: 13, scrambled: 17}
+   - preproc:
+       - filter: {l_freq: 1, h_freq: 45}
+       - bad_segments: {picks: mag}
+   - coreg:
+       - extract_surfaces: {include_nose: false}
+       - coregister: {use_nose: false}
+   - source_recon:
+       - forward_model: {model: Single Layer}
+       - beamform: {chantypes: mag, rank: {mag: 60}}
+   - parcellation:
+       - parcellate: {parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz}
+   - group:
+       - sign_flip: {}
+   - preproc:
+       name: stats
+       steps:
+         - find_events: {min_duration: 0.005}
+         - epochs: {tmin: -0.2, tmax: 0.3}
+         - glm_add_regressor: {name: faces, rtype: Categorical, codes: [5 13]}
+         - glm_fit: {method: epochs}
+   - group:
+       name: groupstats
+       steps:
+         - glm_add_regressor: {name: mean, rtype: Constant}
+         - glm_add_contrast: {name: mean, values: {mean: 1}}
+         - glm_fit: {method: epochs}
+
+The dict form above is a shorthand: it means the same as the list with the
+sections in the standard order.
+
+A stage is either just a list of steps, or a dict with its ``steps`` and
+any of these options:
+
+``name``
+    The stage's name. Output folders, logs and QC are named after it (see
+    `The output directory`_). Letters and digits only.
+``input``
+    The name of an earlier stage whose output the stage should read,
+    instead of the latest data (see `What each stage reads`_).
+``by``
+    Group stages only: run once per subject (``by: subject``), or per
+    value of any other session column (see `Group stages`_).
+``missing``
+    Group stages only: what to do when a session failed earlier (see
+    `Group stages`_).
+``save``
+    Which results to write (see `What gets saved`_).
+
+Stage names
+~~~~~~~~~~~
+
+A stage without a ``name`` is named after its section the first time the
+section appears, and numbered after that: in the list above without names,
+the stages would be ``preproc``, ``coreg``, ``source_recon``,
+``parcellation``, ``group``, ``preproc2`` and ``group2``. So a config that
+visits each section once writes exactly where it always did.
+
+Naming a stage makes its outputs easier to find: ``stats/`` rather than
+``preproc2/``.
+
+
+What each stage reads
+---------------------
+
+Each stage reads the **latest data** of a session: what the stages before
+it last wrote for that session. In the example above:
+
+======================  ===========================================  ==========================================
+Stage                   Reads                                        Writes
+======================  ===========================================  ==========================================
+``preproc``             the recording (``raw_file``)                 the preprocessed data
+``coreg``               the preprocessed data                        the coregistration
+``source_recon``        the preprocessed data                        the forward model and beamformer filters
+``parcellation``        the preprocessed data and the filters        the parcel time courses
+``group``               each session's parcel time courses           the sign-flipped parcel time courses
+``stats``               the sign-flipped parcel time courses         the first-level GLM
+``groupstats``          each session's first-level GLM               the group GLM
+======================  ===========================================  ==========================================
+
+``input`` chooses another stage's output instead. For example, to run the
+statistics on the parcel time courses before the sign flip:
+
+.. code-block:: yaml
+
+   - preproc:
+       name: stats
+       input: parcellation
+       steps: [...]
+
+How does the pipeline know what a stage wrote? Each stage records the files
+it wrote for a session in the session's folder (``<id>/provenance.json``),
+and the output directory keeps the order of the stages
+(``pipeline.json``). The next stage, or a later run, reads both.
+
+
+Group stages
+------------
+
+A group stage runs once, on all the sessions. With ``by``, it runs once per
+**unit** instead: ``by: subject`` makes a unit of each subject's sessions,
+e.g. to sign-flip each subject's runs to one another, or to combine each
+subject's first-level GLMs. ``by`` can name any column of the sessions, or
+several (``by: [subject, task]``); every session needs a value in each.
+
+A session can be missing from a group stage: it failed in an earlier stage,
+or it lacks the file the stage needs (e.g. a first-level GLM). What happens
+then is set by ``missing``:
+
+``missing: error`` (the default)
+    The stage does not run. Without ``by`` this stops the whole run, with
+    an error that names the missing sessions. With ``by``, only the units
+    with a missing session are skipped; the other units still run.
+``missing: skip``
+    The stage runs on the sessions that are there, and the log names the
+    ones that were left out.
+
+The default makes sure that a group result is never quietly based on fewer
+sessions than intended.
+
+
+What gets saved
+---------------
+
+A ``preproc`` stage writes what it **made or changed**, and not what it
+only read:
+
+- the data, but only when a step changed it (filtered it, marked bad
+  segments, ...). A stage that only epochs and fits a GLM does not write
+  another copy of its input;
+- the epochs, unless a GLM was fitted on them in the same stage: the stage
+  keeps the GLM, not what the GLM was fitted on;
+- everything else the steps made: events, ICA, GLMs, figures, and new keys
+  of custom steps.
+
+``save`` lists what to write instead, e.g. ``save: [glm, epochs]``. Figures
+are always written.
+
+The other sections write their own outputs (coregistration, filters, parcel
+time courses, sign-flipped data, group results), described below.
+
+
+The output directory
+--------------------
+
+For the example config above, with sessions ``sub-01_run-01``, ...:
+
+.. code-block:: text
+
+   derivatives/
+   ├── pipeline.json                     the stages run here, in order
+   ├── preproc/                          the preproc stage
+   │   └── sub-01_run-01_preproc-raw.fif
+   ├── surfaces/sub-01/                  the surfaces of sub-01's structural MRI
+   ├── sub-01_run-01/                    everything else of one session
+   │   ├── provenance.json               what each stage did and wrote
+   │   ├── coreg/                        coregistration and forward model
+   │   ├── src/filters-lcmv.h5           beamformer filters
+   │   ├── sub-01_run-01_atlas-Glasser52_desc-lcmv_parc-raw.fif        parcel time courses
+   │   └── sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif   sign-flipped
+   ├── stats/                            the stats stage
+   │   ├── sub-01_run-01_glm.pkl
+   │   └── sub-01_run-01_events.npy, figures, ...
+   ├── groupstats/                       the groupstats stage
+   │   └── group_glm.pkl, design_config.pkl, figures
+   ├── logs/                             a log per session
+   │   ├── summary.csv
+   │   └── stats/                        the logs of the stats stage
+   └── qc/report.html                    the QC report
+
+The rules behind it:
+
+- A ``preproc`` stage writes to a folder named after the stage:
+  ``<stage>/<id>_<stage>-raw.fif``, with its other results next to it
+  (``<id>_glm.pkl``, ``<id>_epo.fif``, ...).
+- A group stage writes to a folder named after the stage; with ``by``, a
+  subfolder per unit (``<stage>/sub-01/``).
+- Everything else of a session is in its own folder, ``<id>/``.
+- The surfaces of a structural MRI are in ``surfaces/<subject>/``.
+- The coregistration and forward model are in ``<head model>/coreg/``,
+  where the head model is the session's ``head_model_id``, or its ``id``.
+
+Parcel time courses are named after how they were made:
+
+- ``atlas-Glasser52``: the atlas (``atlas-Glasser_nparc-52_...nii.gz``);
+- ``desc-lcmv`` or ``desc-mne``: the beamformer or minimum norm, with
+  ``Orth`` added for symmetric orthogonalisation (``desc-lcmvOrth``);
+- ``Sflip`` added to the ``desc`` once they are sign-flipped.
+
+So variants of the parcellation (another atlas, with or without
+orthogonalisation) are kept side by side instead of overwriting each other.
+
+When a section comes back, its outputs go where the first visit's do not:
+
+- a repeated ``coreg`` or ``source_recon`` stage writes to a folder named
+  after the stage (``<head model>/<stage>/``, ``<id>/<stage>/``), and the
+  stages after it use those;
+- a repeated ``parcellation`` stage adds its name to the ``desc`` of its
+  parcel files (``desc-lcmvParcellation2``).
+
+The file names follow the BIDS naming scheme (``key-value`` parts such as
+``atlas-`` and ``desc-``), so that the output can later be written as a BIDS
+derivatives dataset.
+
+
+Running a pipeline in parts
+---------------------------
+
+A pipeline does not have to be one config. Running its parts one after the
+other **into the same output directory** gives the same stage names, files
+and report as one config. For example, the toolbox paper's scripts run the
+preprocessing, the source reconstruction, the sign flip and the statistics
+separately.
+
+For that, each run adds its stages to ``pipeline.json`` instead of starting
+again, and recognises the stages that are already there:
+
+- **A named stage** is the stage of that name. If it ran before, it runs
+  again.
+- **An unnamed stage with the same steps as an earlier unnamed stage of its
+  section** is that stage, run again. This is how a run that stopped
+  halfway is resumed.
+- **An unnamed stage with entirely different steps** is a new stage, and is
+  numbered as it would be in one config. The statistics run after the sign
+  flip, for example, get ``preproc2`` and ``group2``.
+- **An unnamed stage with some of the same steps** most likely is an earlier
+  stage that was changed, e.g. with a step added. The run stops and asks
+  you to decide: give the stage a ``name`` to keep both, or pass
+  ``overwrite=True`` to replace the earlier stage.
+
+A preprocessing stage that already wrote its outputs for a session is
+skipped, unless ``overwrite=True``.
+
+
+Records of what was done
+------------------------
+
+Every file the pipeline writes says how it was made. The data files carry
+the config of each stage that produced them in their
+``info["description"]``. :func:`~osl_ephys.pipeline.provenance.get_pipeline`
+reads them back as a config that can be run again:
+
+.. code-block:: python
+
+   import mne
+   from osl_ephys.pipeline.provenance import get_pipeline
+
+   info = mne.io.read_info("derivatives/sub-01_run-01/sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif")
+   config = get_pipeline(info)
+
+The coregistration and source reconstruction write no MNE files, so their
+records are in the session's ``provenance.json`` (and the subject's, for the
+surfaces). The parcellation copies them into the parcel file.

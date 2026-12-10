@@ -45,6 +45,8 @@ A config is YAML text (or a ``.yml`` file, or a Python dict) with one section pe
 
 The sections are ``maxfilter``, ``preproc``, ``coreg``, ``source_recon``, ``parcellation`` and ``group``, and any of them can be left out. ``meta`` holds the event trigger codes. In ``preproc``, any method of MNE's ``Raw`` or ``Epochs`` can be named (``filter``, ``resample``, ``crop``, ...) as well as the osl-ephys steps; ``osl_ephys.pipeline.registry.registered()`` lists every step by section.
 
+To run a section more than once (e.g. preprocessing again after the sign flip, for statistics), write the config as a list of stages; see :doc:`How the pipeline works <pipeline>`.
+
 How do I run a config?
 ~~~~~~~~~~~~~~~~~~~~~~
 
@@ -84,7 +86,12 @@ A new key of the dataset is saved under the session's name (``sub-01_rawabs.fif`
 Can I do group analysis with the config?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Yes: the ``group`` section runs after every session, on a dataset whose ``raw`` is the list of the sessions' preprocessed files and whose ``sessions`` is the manifest. ``sign_flip`` is the built-in group step; the GLM group steps (``glm_fit`` with ``run_on_group``) and custom functions work the same way as in ``preproc``.
+Yes: a ``group`` stage runs once the stages before it have finished for every session. Its dataset has ``raw``, the list of each session's latest data files, ``glm``, the list of their first-level GLMs, ``inputs``, every file of each session by kind, and ``sessions``, the sessions themselves. ``sign_flip`` is the built-in group step; the GLM group steps and custom functions work the same way as in ``preproc``. A group stage can also run once per subject (``by: subject``), and decides what to do with sessions that failed earlier (``missing``); see :doc:`How the pipeline works <pipeline>`.
+
+Where are the outputs written?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In folders named after the stages and the sessions, with file names that say how they were made (e.g. ``sub-01_atlas-Glasser52_desc-lcmv_parc-raw.fif``); see :doc:`How the pipeline works <pipeline>` for the whole tree.
 
 How can I use multiple cores?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
