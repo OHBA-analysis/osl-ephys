@@ -134,6 +134,11 @@ How do I refine the coregistration of a particular subject?
 
 Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see the :doc:`tutorials_build/source-recon_deleting-headshape-points` tutorial.
 
+What should I set ``rank`` to?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``rank`` in ``beamform``, ``beamform_and_parcellate`` and ``minimum_norm`` is the rank of the data covariance, i.e. the number of independent components left in the sensor data. MaxFilter's SSS leaves about 64 to 80, each ICA component removed takes one away, as do the average reference of EEG and each interpolated channel. The rank must not be above the rank of the data, otherwise the inverse uses eigenvalues that carry no signal and the result is wrong without any warning (osl-ephys raises an error instead, which names the rank of the data; use that value or a lower one). The default ``rank: info`` reads the MaxFilter rank from the recording, which is right only if nothing removed components after MaxFilter, so after ICA pass the rank yourself. It is a dict with one entry per channel type: ``{meg: 60}`` when magnetometers and gradiometers are used together, otherwise ``{mag: 60}``, ``{grad: 60}`` or ``{eeg: 45}``. A rank somewhat below that of the data is safe and regularises the estimate of the covariance.
+
 Which beamformer options should I use for EEG?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

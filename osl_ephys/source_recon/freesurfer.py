@@ -23,6 +23,7 @@ import mne
 import numpy as np
 
 from osl_ephys.session import Session, save_params
+from osl_ephys.source_recon.beamforming.lcmv import _check_data_rank
 
 logger = logging.getLogger("osl_ephys")
 
@@ -359,7 +360,7 @@ def minimum_norm(
     chantypes : str or list of str
         Channel types to use.
     rank : dict or str
-        Rank of the noise covariance, as for MNE.
+        Rank of the data, see :func:`osl_ephys.source_recon.beamforming.lcmv_beamformer`.
     depth, loose : optional
         Depth weighting and loose orientation constraint.
     frequency_range : list, optional
@@ -591,6 +592,7 @@ def calc_noise_cov(data, data_cov_rank, chantypes):
         )
     else:
         data_cov = mne.compute_covariance(data, method="empirical", rank=data_cov_rank)
+    _check_data_rank(data_cov, data_cov_rank, data.info)
 
     n_channels = data_cov.data.shape[0]
     noise_cov_diag = np.zeros(n_channels)

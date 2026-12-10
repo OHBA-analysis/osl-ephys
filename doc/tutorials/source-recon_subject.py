@@ -164,7 +164,7 @@ print("Completed")
 # 
 # Here we source reconstructing using just the gradiometers.
 # 
-# The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularise the estimate of the data covariance matrix.
+# The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularise the estimate of the data covariance matrix. The rank must not be set above the rank of the data (ICA lowers it by one per removed component); osl-ephys raises an error naming the rank of the data if it is.
 # 
 # More generally, a dipole is a 3D vector in space. Setting ``pick_ori="max-power-pre-weight-norm"`` means that we are computing a scalar beamformer, by projecting this 3D vector on the direction in which there is maximum power. 
 #
