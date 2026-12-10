@@ -553,6 +553,42 @@ def plot_events(events, event_id, filename=None):
     return fig
 
 
+def ica_reasons(ica, component):
+    """Why an ICA component was rejected, from the ICA's labels: e.g.
+    ``labelled by hand``, ``ECG (correlates with EEG063)``, ``EOG``, or
+    ``eye blink (icalabel)``."""
+    reasons = []
+    for key, components in ica.labels_.items():
+        if component not in [int(c) for c in components]:
+            continue
+        parts = key.split("/")
+        if parts[0] == "manual":
+            reasons.insert(0, "labelled by hand")
+        elif len(parts) == 3:
+            reasons.append(f"{parts[0].upper()} (correlates with {parts[2]})")
+        elif parts[0] in ("ecg", "eog"):
+            if not any(r.startswith(parts[0].upper()) for r in reasons):
+                reasons.append(parts[0].upper())
+        else:
+            reasons.append(f"{key} (icalabel)")
+    # A reason per channel makes the kind-only one redundant
+    reasons = [r for r in reasons if not (r in ("ECG", "EOG") and any(x.startswith(r + " (") for x in reasons))]
+    return reasons or ["unknown"]
+
+
+def ica_kind(reasons):
+    """The kind of artefact a rejected component was: ``ECG`` or ``EOG``
+    when it matched one, else its icalabel class, else ``hand`` (labelled by
+    hand only) or ``unknown``."""
+    for kind in ("ECG", "EOG"):
+        if any(r.startswith(kind) for r in reasons):
+            return kind
+    for r in reasons:
+        if r.endswith("(icalabel)"):
+            return r[: -len(" (icalabel)")]
+    return "hand" if "labelled by hand" in reasons else "unknown"
+
+
 def _count_events(raw):
     """The number of EOG and ECG events, when the channels to find them exist."""
     counts = {}
@@ -731,16 +767,23 @@ def _save_qc_plots(
     if icas:
         summary["ica_n_components"] = [int(i.n_components_) for i in icas]
         summary["ica_n_excluded"] = sum(len(i.exclude) for i in icas)
-        summary["ica_excluded_labels"] = [
-            {
-                str(i._ica_names[c]): str(i.labels_.get(i._ica_names[c], ""))
-                for c in i.exclude
-            }
+        summary["ica_rejected"] = [
+            {"component": str(i._ica_names[c]), "reasons": ica_reasons(i, c)}
             for i in icas
+            for c in i.exclude
         ]
+        kinds = [ica_kind(r["reasons"]) for r in summary["ica_rejected"]]
+        summary["ica_n_excluded_by_kind"] = {k: kinds.count(k) for k in sorted(set(kinds))}
     if epochs is not None:
         summary["n_epochs"] = len(epochs)
-        summary["n_epochs_dropped"] = int(sum(len(log) > 0 for log in epochs.drop_log))
+        # Epochs MNE dropped, not the events that were never epoched
+        summary["n_epochs_dropped"] = int(
+            sum(len(log) > 0 and tuple(log) != ("IGNORED",) for log in epochs.drop_log)
+        )
+        summary["epochs_per_condition"] = {
+            name: int((epochs.events[:, 2] == code).sum())
+            for name, code in epochs.event_id.items()
+        }
     head_pos = head_movement(raw) if wanted("head_movement") else None
     if head_pos is not None and len(head_pos) > 0:
         # Largest distance from the initial position, in mm
