@@ -32,7 +32,7 @@ def lcmv_beamformer(
     pick_ori: str | None = "max-power-pre-weight-norm",
     rank: str | dict = "info",
     noise_rank: str | dict = "info",
-    reduce_rank: bool = True,
+    reduce_rank: bool | None = None,
     frequency_range: list[float] | None = None,
     use_bilateral_pairs: bool = False,
     bilateral_tol: float | None = None,
@@ -89,10 +89,15 @@ def lcmv_beamformer(
         whitening, this should reflect the rank of that covariance, otherwise
         amplification of noise components can occur in whitening (e.g., often
         during source localization).
-    reduce_rank : bool
+    reduce_rank : bool, optional
         Whether to reduce the rank by one during computation of the filter.
         This removes the orientation with the weakest lead field at each
-        dipole (the radial orientation for MEG).
+        dipole. For MEG this is the radial orientation, which the sensors are
+        nearly blind to and which mostly carries noise, so it should be
+        removed (Westner et al., 2022, NeuroImage, section 3.3). EEG is
+        sensitive to all three orientations, so it should be kept. If None,
+        True when chantypes are all MEG types ('meg', 'mag', 'grad') and
+        False when they include 'eeg'.
     frequency_range : list
         Lower and upper range (in Hz) for frequency range to bandpass filter.
         If None, no filtering is performed.
@@ -128,6 +133,9 @@ def lcmv_beamformer(
 
     if isinstance(chantypes, str):
         chantypes = [chantypes]
+
+    if reduce_rank is None:
+        reduce_rank = _default_reduce_rank(chantypes)
 
     # Load data
     if isinstance(data, str):
@@ -491,6 +499,11 @@ def leadfields(
             "orientation must be 'l2-norm', 'max-dim', 'max-power' or None."
         )
     return out, _get_source_coords_mni(session, fwd)
+
+
+def _default_reduce_rank(chantypes: list[str]) -> bool:
+    """Reduce the leadfield rank for MEG-only data, not when EEG is included."""
+    return "eeg" not in chantypes
 
 
 def _data_and_noise_covariance(

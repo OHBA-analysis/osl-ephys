@@ -60,6 +60,8 @@ def beamform(dataset, userargs):
     Options: ``chantypes``, ``rank``, ``pick_ori``, ``reduce_rank``,
     ``frequency_range``, ``use_bilateral_pairs``,
     ``bilateral_tol``, ``bilateral_tol_midline``.
+    ``reduce_rank`` defaults to True for MEG and False when ``chantypes``
+    includes ``eeg``, see :func:`osl_ephys.source_recon.beamforming.lcmv_beamformer`.
     """
     beamforming.lcmv_beamformer(Session.from_dataset(dataset), **userargs)
     return dataset

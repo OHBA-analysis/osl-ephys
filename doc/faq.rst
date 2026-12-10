@@ -134,6 +134,11 @@ How do I refine the coregistration of a particular subject?
 
 Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see the :doc:`tutorials_build/source-recon_deleting-headshape-points` tutorial.
 
+Which beamformer options should I use for EEG?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``forward_model: {model: Triple Layer}``, since EEG needs the scalp and skull surfaces as well as the brain, and ``beamform: {chantypes: eeg, rank: {eeg: <rank>}}`` with the rank of the data after referencing and any interpolation or ICA. ``reduce_rank`` then defaults to False: for MEG the weakest (radial) orientation of each dipole mostly carries noise and is removed from the lead field by default, but EEG is sensitive to all three orientations, so nothing is removed (see `the MNE-Python documentation <https://mne.tools/stable/generated/mne.beamformer.make_lcmv.html>`_ and section 3.3 of `Westner et al., 2022 <https://doi.org/10.1016/j.neuroimage.2021.118789>`_). Set ``reduce_rank`` explicitly to override the default for either modality.
+
 Which sign flipping method should I use?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

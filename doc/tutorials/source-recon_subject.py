@@ -167,6 +167,8 @@ print("Completed")
 # The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularise the estimate of the data covariance matrix.
 # 
 # More generally, a dipole is a 3D vector in space. Setting ``pick_ori="max-power-pre-weight-norm"`` means that we are computing a scalar beamformer, by projecting this 3D vector on the direction in which there is maximum power. 
+#
+# For MEG the radial orientation of a dipole is nearly invisible to the sensors and mostly carries noise, so by default it is removed from the lead field before the orientation is chosen (``reduce_rank=True``). EEG is sensitive to all three orientations, so when ``chantypes`` includes ``"eeg"`` the default is ``reduce_rank=False``.
 
 from osl_ephys import parcellation
 from osl_ephys.source_recon import beamforming
