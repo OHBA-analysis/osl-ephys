@@ -44,19 +44,23 @@ def test_run_batch_writes_outputs_and_isolates_failures(sessions, tmp_path):
         out = tmp_path / "preproc" / f"{id_}_preproc-raw.fif"
         assert out.exists(), out
         assert mne.io.read_raw_fif(out, verbose=False).info["sfreq"] == 100
-        assert (tmp_path / "logs" / f"{id_}.log").exists()
+        assert (tmp_path / "logs" / "preproc" / f"{id_}.log").exists()
     # Only results are written, not the runner's own entries of the dataset
     written = {f.name for f in (tmp_path / "preproc").iterdir()}
     assert not any(f.endswith(("_session.pkl", "_paths.pkl", "_covs.pkl")) for f in written), written
-    assert (tmp_path / "logs" / "missing.log.err").exists()
-    with open(tmp_path / "logs" / "summary.csv") as f:
+    assert (tmp_path / "logs" / "preproc" / "missing.log.err").exists()
+    with open(tmp_path / "logs" / "preproc" / "summary.csv") as f:
         rows = {r["id"]: r for r in csv.DictReader(f)}
     assert rows["missing"]["status"] == "failed"
 
     # A second run skips the sessions whose output exists
     results = run_batch(CONFIG, sessions[:2], tmp_path, n_workers=1, qc_dir=False)
     assert all(s == "ok" for _, s, _, _ in results)
-    assert "Skipping preprocessing" in (tmp_path / "logs" / "elekta.log").read_text()
+    assert "Skipping preprocessing" in (tmp_path / "logs" / "preproc" / "elekta.log").read_text()
+    # The record says where the stage's logs are, for the report
+    import json
+    (entry,) = json.loads((tmp_path / "pipeline.json").read_text())["stages"]
+    assert entry["logs"] == "logs/preproc"
 
 
 def test_run_batch_with_the_report(sessions, tmp_path):

@@ -26,7 +26,8 @@ The output directory looks like this::
     group/                           the results of a group stage; with by,
                                      a folder per unit (e.g. per subject):
                                      <stage>/<unit>/
-    logs/                            a log file per session
+    logs/<stage>/                    a log file per session, for each run of
+                                     stages (named after its first stage)
 
 ``<head model>`` is the session's ``head_model_id``, or else its ``id``.
 

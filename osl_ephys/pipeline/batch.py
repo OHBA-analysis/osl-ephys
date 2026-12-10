@@ -161,27 +161,29 @@ def run_batch(
         # Steps that run once per subject go first, on the first session of
         # each subject; the sessions then share their output
         subject_stages, session_stages = _split_by_scope(block, extra_funcs)
+        block_logs = _block_log_dir(log_dir, block)
+        _note_logs(pipeline, block, block_logs, outdir)
         if subject_stages:
             firsts = [group[0] for group in manifest.by_subject(todo).values()]
             runner.run(
                 partial(_process, config={"meta": meta, "stages": subject_stages}, **common),
                 firsts,
                 n_workers,
-                log_dir / "subjects",
+                block_logs / "subjects",
             )
         if session_stages:
             results = runner.run(
                 partial(_process, config={"meta": meta, "stages": session_stages}, **common),
                 todo,
                 n_workers,
-                _pass_log_dir(log_dir, block),
+                block_logs,
             )
             _merge_results(rows, results)
             failed |= {id_ for id_, status, _, _ in results if status == "failed"}
     if not rows:
-        logger.info(
-            f"No per-session steps: summary.csv in {log_dir} is left as it is"
-        )
+        logger.info(f"No per-session steps: no logs written in {log_dir}")
+    # The record now says where each stage's logs are
+    record.save(layout.pipeline_file, pipeline)
 
     if qc_dir is not None:
         _record_qc(qc_dir, pipeline)
@@ -202,13 +204,25 @@ def _blocks(stages):
     return blocks
 
 
-def _pass_log_dir(log_dir, block):
-    """The folder for the logs of a block of session stages: ``log_dir``
-    itself, or ``log_dir/<stage>`` when the block starts with a later visit
-    of a section (e.g. ``logs/stats``), so that its logs do not replace
-    the first ones."""
-    first = block[0]
-    return log_dir if first.name == first.section else log_dir / first.name
+def _block_log_dir(log_dir, block):
+    """The folder for the logs of a block of session stages, named after
+    its first stage (e.g. ``logs/preproc``, ``logs/stats``): each run of a
+    pipeline keeps its own logs, and the report shows them with the
+    stages."""
+    return log_dir / block[0].name
+
+
+def _note_logs(pipeline, block, block_logs, outdir):
+    """Note in the stages' records where their logs are, relative to the
+    output directory when they are in it."""
+    try:
+        where = str(Path(block_logs).relative_to(outdir))
+    except ValueError:
+        where = str(block_logs)
+    names = {stage.name for stage in block}
+    for entry in pipeline:
+        if entry["name"] in names:
+            entry["logs"] = where
 
 
 def _merge_results(rows, results):

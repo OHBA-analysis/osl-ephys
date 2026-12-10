@@ -294,9 +294,11 @@ For the example config above, with sessions ``sub-01_run-01``, ...:
    │   └── sub-01_run-01_events.npy, figures, ...
    ├── groupstats/                       the groupstats stage
    │   └── group_glm.pkl, design_config.pkl, figures
-   ├── logs/                             a log per session
-   │   ├── summary.csv
-   │   └── stats/                        the logs of the stats stage
+   ├── logs/                             a log per session, per run of stages
+   │   ├── preproc/                      the run starting with the preproc stage
+   │   │   ├── sub-01_run-01.log
+   │   │   └── summary.csv               how each session went
+   │   └── stats/                        the run starting with the stats stage
    └── qc/report.html                    the QC report
 
 The rules behind it:
