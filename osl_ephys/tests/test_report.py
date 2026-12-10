@@ -267,3 +267,20 @@ def test_the_data_over_time_shows_nulled_data_blank(raw, tmp_path):
     info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
     parcels = mne.io.RawArray(np.random.default_rng(0).standard_normal((5, 2000)), info, verbose=False)
     assert plot_data_overview(parcels) is not None
+
+
+def test_the_ecg_and_eog_plots_mark_what_was_detected(raw):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from osl_ephys.preproc.qc import plot_ecg, plot_eog
+
+    full = mne.io.read_raw_fif(files.test_data.elekta, preload=True, verbose=False)
+    for plot, kind, what in ((plot_ecg, "ECG", "heartbeats"), (plot_eog, "EOG", "blinks")):
+        fig = plot(full)
+        title = fig.axes[0].get_title(loc="left")
+        assert f"({kind}):" in title and f"{what} detected" in title
+        # The detections are marked on the whole recording
+        assert len(fig.axes[0].lines[0].get_xdata()) > 0
+    # Data without an ECG or EOG channel has no plot
+    assert plot_ecg(raw.copy().pick("mag")) is None

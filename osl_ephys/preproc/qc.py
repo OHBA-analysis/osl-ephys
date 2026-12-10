@@ -397,27 +397,88 @@ def plot_head_movement(raw, filename=None, head_pos=None):
     return fig
 
 
-def _plot_channels(raw, picks, filename):
-    t = raw.times
-    fig, ax = plt.subplots(figsize=(16, 2))
-    ax.plot(t, raw.get_data(picks).T)
-    ax.set_xlim([t[0], t[-1]])
-    fig.tight_layout()
+def _plot_detections(raw, picks, events, kind, what, filename):
+    """ECG or EOG channels, one row each: the whole recording with the
+    detected events marked, and a 10-second close-up.
+
+    Parameters
+    ----------
+    raw : mne.io.Raw
+        The data.
+    picks : array of int
+        The channels.
+    events : array, shape (n, 3) or None
+        The detected events (heartbeats, blinks), in samples.
+    kind : str
+        ECG or EOG.
+    what : str
+        What the events are, plural (heartbeats, blinks).
+    filename : str, optional
+        Where to save the plot.
+    """
+    sfreq = raw.info["sfreq"]
+    times = raw.times
+    at = (events[:, 0] - raw.first_samp) / sfreq if events is not None and len(events) else np.array([])
+    minutes = times[-1] / 60
+    rate = f", {len(at) / minutes:.0f} per minute" if minutes > 0 else ""
+    fig, axes = plt.subplots(len(picks), 2, figsize=(16, 2.4 * len(picks)), width_ratios=[3, 1],
+                             squeeze=False, layout="constrained")
+    # The close-up: 10 s around the middle detection, or the middle of the recording
+    centre = at[len(at) // 2] if len(at) else times[-1] / 2
+    lo, hi = max(0, centre - 5), min(times[-1], centre + 5)
+    window = (times >= lo) & (times <= hi)
+    for (whole, close), pick in zip(axes, picks):
+        data = raw.get_data(picks=[pick])[0] * 1e6
+        # The whole recording as the range per half second, so that every
+        # peak shows however long the recording
+        step = max(1, int(sfreq / 2))
+        n = len(data) // step
+        blocks = data[: n * step].reshape(n, step)
+        whole.fill_between(np.arange(n) * step / sfreq, blocks.min(axis=1), blocks.max(axis=1), color="0.35", lw=0)
+        top = np.nanmax(blocks)
+        whole.plot(at, np.full(len(at), top), "|", color="#c62828", ms=8, mew=1)
+        whole.set_xlim(0, times[-1])
+        whole.set_title(f"{raw.ch_names[pick]} ({kind}): {len(at)} {what} detected{rate} (red ticks)",
+                        loc="left", fontsize=10, fontweight="bold")
+        whole.set_ylabel("µV", fontsize=9)
+        whole.set_xlabel("Time (s)", fontsize=9)
+        close.plot(times[window], data[window], color="k", lw=0.7)
+        shown = at[(at >= lo) & (at <= hi)]
+        close.plot(shown, np.full(len(shown), data[window].max()), "v", color="#c62828", ms=5)
+        close.set_title("10 s close-up", fontsize=9)
+        close.set_xlabel("Time (s)", fontsize=9)
+        for ax in (whole, close):
+            ax.tick_params(labelsize=8)
+            ax.spines[["top", "right"]].set_visible(False)
     if filename is not None:
         save_figure(fig, filename)
     return fig
 
 
 def plot_eog(raw, filename=None):
-    """The EOG channels over the recording."""
+    """The EOG channels over the recording, with the detected blinks."""
     picks = mne.pick_types(raw.info, eog=True)
-    return _plot_channels(raw, picks, filename) if len(picks) > 0 else None
+    if len(picks) == 0:
+        return None
+    try:
+        events = mne.preprocessing.find_eog_events(raw, verbose=False)
+    except Exception as e:
+        logger.warning(f"Blinks not detected for the QC: {e}")
+        events = None
+    return _plot_detections(raw, picks, events, "EOG", "blinks", filename)
 
 
 def plot_ecg(raw, filename=None):
-    """The ECG channels over the recording."""
+    """The ECG channels over the recording, with the detected heartbeats."""
     picks = mne.pick_types(raw.info, ecg=True)
-    return _plot_channels(raw, picks, filename) if len(picks) > 0 else None
+    if len(picks) == 0:
+        return None
+    try:
+        events, _, _ = mne.preprocessing.find_ecg_events(raw, verbose=False)
+    except Exception as e:
+        logger.warning(f"Heartbeats not detected for the QC: {e}")
+        events = None
+    return _plot_detections(raw, picks, events, "ECG", "heartbeats", filename)
 
 
 def _ica_types(ica):
