@@ -37,6 +37,7 @@ def recorded_stages(qc_dir: Path) -> list[dict]:
     for section, folders in [
         ("preproc", ["preproc"]),
         ("coreg", ["surfaces", "coreg"]),
+        ("source_recon", ["src"]),
         ("parcellation", ["parc"]),
         ("group", ["group", "sign_flip"]),
     ]:

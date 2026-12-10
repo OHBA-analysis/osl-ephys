@@ -541,6 +541,16 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
     times = np.arange(data.shape[1]) / sfreq
     types = _ica_types(ica)
     widths = [1] * len(types) + [1.6, 3, 1.6]
+    # Where a close-up can be: not in a bad segment, nor near the edges
+    usable = np.ones(data.shape[1])
+    edge = int(2 * sfreq)
+    usable[:edge] = usable[-edge:] = 0
+    for a in sources.annotations:
+        if a["description"].lower().startswith("bad"):
+            start = int((a["onset"] - sources.first_time) * sfreq)
+            usable[max(0, start) : start + int(a["duration"] * sfreq) + 1] = 0
+    if not usable.any():
+        usable[:] = 1
     # A row per component, with its heading above it
     fig = plt.figure(figsize=(16, 2.9 * len(excluded)), layout="constrained")
     rows = fig.subfigures(len(excluded), 1, squeeze=False)[:, 0]
@@ -572,14 +582,15 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
         ax.set_xlabel("Time (s)", fontsize=9)
         ax.set_title("Whole recording", fontsize=9)
         ax.set_yticks([])
-        # A close-up of 10 s around the largest deflection
+        # A close-up of 10 s around the largest deflection outside the bad
+        # segments and the edges of the recording
         ax = axes[len(types) + 2]
-        centre = int(np.argmax(np.abs(course)))
+        centre = int(np.argmax(np.abs(course) * usable))
         half = int(5 * sfreq)
         lo, hi = max(0, centre - half), min(len(course), centre + half)
         ax.plot(times[lo:hi], course[lo:hi], color="k", lw=0.7)
         ax.set_xlabel("Time (s)", fontsize=9)
-        ax.set_title("10 s around its largest deflection", fontsize=9)
+        ax.set_title("10 s around its largest deflection (outside bad segments)", fontsize=9)
         ax.set_yticks([])
         for a in axes[len(types):]:
             a.tick_params(labelsize=8)
