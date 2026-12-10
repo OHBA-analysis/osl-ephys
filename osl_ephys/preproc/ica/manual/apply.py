@@ -154,8 +154,14 @@ def apply_one(
             ["BAD_manual"] * len(bad_segs),
         )
     ica.exclude = list(bad_ics)
+    # The components removed by hand, kept with the ICA for the QC report
+    ica.labels_["manual"] = [int(c) for c in bad_ics]
     cleaned = ica.apply(raw, verbose=False)
+    record_review(cleaned.info, ica.exclude, len(bad_segs))
     cleaned.save(out_path, overwrite=overwrite, verbose=False)
+    # The ICA with the components that were removed, so that it says what
+    # was done to the data
+    ica.save(ica_path, overwrite=True, verbose=False)
     msg = (
         f"ok --- removed {len(bad_ics)} bad / kept "
         f"{ica.n_components_ - len(bad_ics)} "
@@ -165,6 +171,18 @@ def apply_one(
         n_removed, freed = _purge_review_assets(ica_root / subject)
         msg += f" [+ purged {n_removed} review files, freed {freed / 1e6:.1f} MB]"
     return msg
+
+
+def record_review(info, exclude, n_bad_segments=0):
+    """Record in the data's ``info["description"]`` that hand-labelled ICA
+    components (and bad segments) were removed, as a step of its
+    preprocessing (see :mod:`osl_ephys.pipeline.provenance`)."""
+    from osl_ephys.pipeline import provenance
+
+    options = {"exclude": sorted(int(c) for c in exclude)}
+    if n_bad_segments:
+        options["bad_segments"] = int(n_bad_segments)
+    provenance.add_block(info, provenance.record("preproc", steps=[{"apply_manual_ica": options}]))
 
 
 def main():

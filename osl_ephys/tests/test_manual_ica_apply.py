@@ -36,9 +36,13 @@ def test_apply_one_places_bad_segments_relative_to_cropped_raw(
     class IdentityICA:
         n_components_ = 1
         exclude = []
+        labels_ = {}
 
         def apply(self, raw, verbose=False):
             return raw
+
+        def save(self, fname, overwrite=False, verbose=False):
+            pass
 
     monkeypatch.setattr(mne.preprocessing, "read_ica", lambda *a, **k: IdentityICA())
     status = apply_one(tmp_path / "review", tmp_path / "raw", subject)

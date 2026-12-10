@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from copy import deepcopy
 
@@ -18,7 +19,9 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
     The components come from the browser review (``outdir/ica/<id>/label.txt``,
     with its bad segments annotated ``BAD_manual``) when it exists, else
     from the ICA file's ``exclude`` as saved by the GUI. The preprocessed
-    file is overwritten and the session's QC ICA plot updated.
+    file is overwritten, the ICA file saved with the removed components
+    (marked as removed by hand), the removal recorded in the data, and the
+    session's QC ICA plot and numbers updated.
 
     Parameters
     ----------
@@ -38,8 +41,9 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
     message : str
         What was done.
     """
-    from osl_ephys.preproc.ica.manual.apply import apply_one
+    from osl_ephys.preproc.ica.manual.apply import apply_one, record_review
     from osl_ephys.preproc.qc import save_qc_plots
+    from osl_ephys.report import save_summary
 
     preproc_file, qc_dir = session_files(outdir, id)
     ica_file = ica_files(outdir, id)[run - 1]
@@ -65,11 +69,19 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
         if exclude is not None:
             ica.exclude = sorted(exclude)
         raw = mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
+        ica.labels_["manual"] = [int(c) for c in ica.exclude]
         ica.apply(raw, verbose=False)
+        record_review(raw.info, ica.exclude)
         raw.save(preproc_file, overwrite=True, verbose=False)
         ica.save(ica_file, overwrite=True, verbose=False)
         message = f"ok: removed {len(ica.exclude)} components {sorted(ica.exclude)}"
     logger.info(f"{id}: {message}")
-    if (qc_dir / "preproc" / id).is_dir():
-        save_qc_plots(qc_dir, id, raw, ica=deepcopy(ica), plots=["ica"])
+    session_qc = qc_dir / "preproc" / id
+    if session_qc.is_dir():
+        # The ICA plot and numbers again; the numbers this does not work out
+        # (e.g. the epochs) are kept from the preprocessing
+        summary_file = session_qc / "summary.json"
+        earlier = json.loads(summary_file.read_text()) if summary_file.exists() else {}
+        summary = save_qc_plots(qc_dir, id, raw, ica=deepcopy(ica), plots=["ica"])
+        save_summary(session_qc, {**earlier, **summary})
     return message

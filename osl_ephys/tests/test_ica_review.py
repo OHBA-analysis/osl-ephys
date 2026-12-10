@@ -32,6 +32,7 @@ def test_the_gui_route_applies_the_saved_exclusions(run):
     assert message.startswith("ok")
     cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta_preproc-raw.fif")
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
+    _check_recorded(outdir, cleaned, [0, 1])
 
 
 def test_the_browser_route_reads_the_label_file(run):
@@ -48,3 +49,32 @@ def test_the_browser_route_reads_the_label_file(run):
     cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta_preproc-raw.fif")
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
     assert "BAD_manual" in cleaned.annotations.description
+    _check_recorded(outdir, cleaned, [0, 1])
+
+
+def _check_recorded(outdir, cleaned, exclude):
+    """The ICA file, the data's record and the QC say what was removed."""
+    import json
+
+    from osl_ephys.pipeline import provenance
+
+    saved = mne.preprocessing.read_ica(ica_files(outdir, "elekta")[0], verbose=False)
+    assert sorted(saved.exclude) == exclude and saved.labels_["manual"] == exclude
+    (entry,) = provenance.read_blocks(cleaned.info, "preproc")[-1:]
+    assert entry["config"]["preproc"][0]["apply_manual_ica"]["exclude"] == exclude
+    summary = json.loads((outdir / "qc" / "preproc" / "elekta" / "summary.json").read_text())
+    assert summary["ica_n_excluded"] == len(exclude)
+    # What the preprocessing saved and this does not work out is kept
+    assert summary["n_epochs"] == 7
+
+
+@pytest.fixture(autouse=True)
+def _qc(run):
+    """The session's QC from its preprocessing, with a number the review
+    does not work out."""
+    import json
+
+    outdir = run[0]
+    qc = outdir / "qc" / "preproc" / "elekta"
+    qc.mkdir(parents=True)
+    (qc / "summary.json").write_text(json.dumps({"n_epochs": 7, "ica_n_excluded": 0}))
