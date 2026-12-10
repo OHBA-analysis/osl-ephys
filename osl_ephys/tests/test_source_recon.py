@@ -78,8 +78,8 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
     assert (tmp_path / "qc" / "coreg" / "elekta" / "coreg.webp").exists()
     assert (tmp_path / "qc" / "group" / "sign_flip" / "sign_flip.webp").exists()
     report = (tmp_path / "qc" / "report.html").read_text()
-    assert "Coreg rms (mm)" in report and "Sign flip corr" in report
-    assert "Min dipoles per parcel" in report
+    assert "Head shape distance, mean (mm)" in report and "Match after flipping" in report
+    assert "Fewest dipoles in a parcel" in report
 
 
 MINIMUM_NORM_CONFIG = """

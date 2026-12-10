@@ -86,19 +86,18 @@ def test_frequency_bands_of_parcel_data(n_parcels, drawn):
 
 def test_a_run_given_only_ids_finds_the_recorded_subject(tmp_path):
     from osl_ephys.pipeline import provenance
-    from osl_ephys.report import _session_row
+    from osl_ephys.report.build import complete_sessions
 
     provenance.write_record(
         tmp_path / "s1", provenance.record("session", subject="sub-01", head_model_id="s0")
     )
-    row = _session_row({"id": "s1"}, tmp_path / "qc", tmp_path, {}, None)
-    assert (row["subject"], row["head_model"]) == ("sub-01", "s0")
-    assert "section" not in row and "date" not in row
+    (row,) = complete_sessions([{"id": "s1"}], tmp_path)
+    assert (row["subject"], row["head_model_id"]) == ("sub-01", "s0")
     # What the run was given comes first
-    row = _session_row({"id": "s1", "subject": "x"}, tmp_path / "qc", tmp_path, {}, None)
+    (row,) = complete_sessions([{"id": "s1", "subject": "x"}], tmp_path)
     assert row["subject"] == "x"
     # A session never coregistered is its own subject
-    assert _session_row({"id": "s2"}, tmp_path / "qc", tmp_path, {}, None)["subject"] == "s2"
+    assert complete_sessions([{"id": "s2"}], tmp_path)[0]["subject"] == "s2"
 
 
 def _touch(directory, paths):
@@ -107,76 +106,95 @@ def _touch(directory, paths):
         (directory / path).write_bytes(b"")
 
 
-def test_an_older_qc_directory_shows_its_sections(tmp_path):
-    from osl_ephys.report import _pipeline_view
+def _views(qc_dir, sessions=({"id": "s1"},), outdir=None):
+    from osl_ephys.report.build import complete_sessions, views
 
+    return views(qc_dir, complete_sessions(list(sessions), outdir), outdir)
+
+
+def _tabs(view):
+    return {t["name"]: [p["path"] for p in t["plots"]] for t in view["tabs"]}
+
+
+def test_an_older_qc_directory_shows_its_sections(tmp_path):
     _touch(tmp_path, [
         "preproc/s1/psd.webp",
         "sign_flip/sign_flip.webp",
         "group/glm_fit/group_glmdesign_summary.webp",
         "group/glm_permutations/group_glm_permsig99.webp",
-        "group/my_step/my_plot.webp",
     ])
-    stages, legend = _pipeline_view(tmp_path)
-    assert [(s["name"], s["level"]) for s in stages] == [("preproc", "per session"), ("group", "group: all sessions")]
-    assert stages[1]["tabs"] == {
-        "Sign flipping": ["sign_flip/sign_flip.webp"],
-        "Statistics": [
-            "group/glm_fit/group_glmdesign_summary.webp",
-            "group/glm_permutations/group_glm_permsig99.webp",
-        ],
-        "my_step": ["group/my_step/my_plot.webp"],
-    }
-    assert [l["level"] for l in legend] == ["per session", "group: all sessions"]
-    assert _pipeline_view(tmp_path / "empty") == ([], [{"level": "per session", "colour": "#4e79a7"}])
+    stages, lanes, flow = _views(tmp_path)
+    assert [(s["id"], s["lane"]) for s in stages] == [("preproc", "session"), ("group", "all")]
+    assert [l["key"] for l in lanes] == ["session", "all"]
+    assert flow == [("preproc", "group")]
+    # A group stage without a table shows its results, and its design checks apart
+    group = stages[1]
+    assert group["table"] is None
+    assert [p["path"] for p in group["results"]] == ["sign_flip/sign_flip.webp", "group/glm_permutations/group_glm_permsig99.webp"]
+    assert [p["path"] for p in group["checks"]] == ["group/glm_fit/group_glmdesign_summary.webp"]
+    assert _views(tmp_path / "empty") == ([], [], [])
 
 
-def test_the_pipeline_shows_every_stage_coloured_by_level(tmp_path):
+def test_the_pipeline_shows_every_stage_in_its_lane(tmp_path):
     from osl_ephys.pipeline import config as cfg
     from osl_ephys.pipeline import record
-    from osl_ephys.report import _pipeline_view
 
     config = cfg.load_config([
         {"preproc": ["resample"]},
+        {"coreg": ["extract_surfaces", "coregister"]},
         {"source_recon": ["beamform"]},
         {"group": [{"sign_flip": {"n_embeddings": 3}}]},
-        {"preproc": {"name": "stats", "steps": [{"glm_fit": {"method": "epochs"}}]}},
+        {"preproc": {"name": "stats", "steps": ["epochs", {"glm_fit": {"method": "epochs"}}]}},
         {"group": {"by": "subject", "steps": [{"glm_fit": {"method": "epochs"}}]}},
-        {"group": {"name": "groupstats", "steps": [{"glm_fit": {"method": "epochs"}}]}},
+        {"group": {"name": "groupstats", "steps": [{"glm_fit": {"method": "epochs"}}, "my_test"]}},
     ])
     record.save(tmp_path / "pipeline.json", [record.entry(s) for s in config["stages"]])
     _touch(tmp_path, [
         "preproc/s1/psd.webp",
-        "stats/s1/custom_glm.webp",
+        "stats/s1/custom_glmdesign_summary.webp",
         "group/sign_flip/sign_flip.webp",
         "group2/sub-01/glm_fit/design.webp",
-        "group2/sub-02/glm_fit/design.webp",
-        "groupstats/glm_fit/design.webp",
+        "groupstats/glm_permutations/result.webp",
     ])
-    stages, legend = _pipeline_view(tmp_path)
-    by_name = {s["name"]: s for s in stages}
-    # Every stage, also one without QC plots
-    assert list(by_name) == ["preproc", "source_recon", "group", "stats", "group2", "groupstats"]
-    assert by_name["source_recon"]["tabs"] == {}
-    # The session stages share a colour, each level of group stages has its own
-    assert by_name["preproc"]["colour"] == by_name["stats"]["colour"]
-    assert by_name["group"]["colour"] == by_name["groupstats"]["colour"] != by_name["group2"]["colour"]
-    assert [l["level"] for l in legend] == ["per session", "group: all sessions", "group: by subject"]
-    # A later preproc stage's plots are in its own folder, and only the tabs
-    # it has plots for are offered
-    assert by_name["stats"]["tabs"] == {"Custom": ["stats/{id}/custom_glm.webp"]}
-    # A stage with units has a plot pattern per unit
-    assert by_name["group2"]["units"] == ["sub-01", "sub-02"]
-    assert by_name["group2"]["tabs"] == {"Statistics": ["group2/{unit}/glm_fit/design.webp"]}
-    assert by_name["group"]["tabs"] == {"Sign flipping": ["group/sign_flip/sign_flip.webp"]}
-    assert by_name["stats"]["steps"] == ["glm_fit: {'method': 'epochs'}"]
+    sessions = [{"id": "s1", "subject": "sub-01"}, {"id": "s2", "subject": "sub-02"}]
+    stages, lanes, flow = _views(tmp_path, sessions)
+    by_id = {s["id"]: s for s in stages}
+    # Every stage, also those without plots, and the subject part of coreg apart
+    assert list(by_id) == ["preproc", "coreg-surfaces", "coreg", "source_recon", "group", "stats", "group2", "groupstats"]
+    assert [l["key"] for l in lanes] == ["session", "subject", "all"]
+    assert by_id["coreg-surfaces"]["lane"] == by_id["group2"]["lane"] == "subject"
+    assert by_id["coreg-surfaces"]["col"] == by_id["coreg"]["col"]
+    assert ("coreg-surfaces", "coreg") in flow and ("preproc", "coreg") in flow
+    assert [s["name"] for s in by_id["coreg"]["steps"]] == ["coregister"]
+    # A later preproc stage's plots are in its own folder; its GLM design has a tab
+    assert _tabs(by_id["stats"])["Design"] == ["stats/{id}/custom_glmdesign_summary.webp"]
+    assert [c["key"] for c in by_id["stats"]["columns"]] == []
+    # A stage by subject: a table of the subjects, with their plots
+    assert [r["id"] for r in by_id["group2"]["rows"]] == ["sub-01", "sub-02"]
+    assert _tabs(by_id["group2"]) == {"Design checks": ["group2/{unit}/glm_fit/design.webp"]}
+    # A custom step is marked
+    assert [s["custom"] for s in by_id["groupstats"]["steps"]] == [False, True]
+    assert [p["title"] for p in by_id["groupstats"]["results"]] == ["result"]
+
+
+def test_plots_no_session_saved_are_not_offered(tmp_path):
+    _touch(tmp_path, ["preproc/s1/psd.webp", "preproc/s2/sum_square.webp"])
+    (stage,), _, _ = _views(tmp_path, [{"id": "s1"}, {"id": "s2"}])
+    tabs = _tabs(stage)
+    # Only the plots some session has, the tabs with plots, and those with a panel
+    assert tabs["Bad segments & channels"] == ["preproc/{id}/sum_square.webp"]
+    assert tabs["Spectra"] == ["preproc/{id}/psd.webp"]
+    assert "Head shape" not in tabs and "Summary" in tabs and "Log" in tabs
+    # Each plot says what it shows and what to look for
+    spectra = next(t for t in stage["tabs"] if t["name"] == "Spectra")["plots"][0]
+    assert spectra["title"] == "Power spectra" and "alpha peak" in spectra["look"]
 
 
 def test_the_report_script_is_valid_javascript(tmp_path):
     import shutil
     import subprocess
 
-    from osl_ephys.report import JS
+    from osl_ephys.report.page import JS
 
     if shutil.which("node") is None:
         pytest.skip("node is not installed")
@@ -186,13 +204,48 @@ def test_the_report_script_is_valid_javascript(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def test_plots_no_session_saved_are_not_offered(tmp_path):
-    from osl_ephys.report import _pipeline_view
+FLAG_SCRIPT = """
+const DATA = {threshold: 3.5, stages: [], lanes: [], flow: [], key: [], meta: ''};
+const document = {getElementById: () => ({}), addEventListener: () => {}};
+const window = {addEventListener: () => {}};
+const location = {hash: ''};
+"""
 
-    _touch(tmp_path, ["preproc/s1/psd.webp", "preproc/s2/sum_square.webp"])
-    (stage,) = _pipeline_view(tmp_path)[0]
-    # Only the tabs with a plot, and in them only the plots some session has
-    assert stage["tabs"] == {
-        "Preprocessing": ["preproc/{id}/sum_square.webp"],
-        "Spectra": ["preproc/{id}/psd.webp"],
-    }
+
+def test_flags_point_to_problems_only(tmp_path):
+    import json
+    import shutil
+    import subprocess
+
+    from osl_ephys.report import content
+    from osl_ephys.report.build import _columns
+    from osl_ephys.report.page import JS
+
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    columns = _columns(["duration", "ica_eog", "heart_rate", "mni_overlap", "min_dipoles"])
+    rows = [{"duration": 500, "ica_eog": 1, "heart_rate": 60, "mni_overlap": 0.95, "min_dipoles": 14} for _ in range(30)]
+    rows += [
+        {"duration": 210},          # short: not a problem
+        {"ica_eog": 14},            # many eye components
+        {"heart_rate": 30},         # outside 40-120 bpm
+        {"mni_overlap": 0.93},      # a little low, above the 0.9 limit: fine
+        {"min_dipoles": 13},        # one fewer than the rest: fine
+        {"min_dipoles": 3},         # below 5
+    ]
+    view = {"columns": columns, "rows": [{"id": str(i), "values": r} for i, r in enumerate(rows)],
+            "tabs": [{"name": "Summary"}, {"name": "Artefacts"}]}
+    script = tmp_path / "flags.js"
+    script.write_text(
+        FLAG_SCRIPT + JS.split("// ---- The pipeline")[0].replace("const VIEWS = DATA.stages, LANES = DATA.lanes;", "")
+        + f"const v = {json.dumps(view)}; const st = columnStats(v);"
+        + "console.log(JSON.stringify(v.rows.map(r => issuesOf(v, r, st).map(x => x.text))));"
+    )
+    out = subprocess.run(["node", str(script)], capture_output=True, text=True, check=True).stdout
+    issues = json.loads(out)
+    assert all(not i for i in issues[:30])
+    assert issues[30] == [] and issues[33] == [] and issues[34] == []
+    assert issues[31] == ["eye components high: 14 (most are 1)"]
+    assert issues[32] == ["heart rate from the ECG 30 bpm, outside 40-120 bpm"]
+    assert issues[35] == ["dipoles in the smallest parcel: 3 (limit 5)"]
+    assert content.METRICS["ica_eog"]["tab"] == "Artefacts"

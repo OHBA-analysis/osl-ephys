@@ -171,7 +171,7 @@ def test_missing_skip_leaves_out_and_names_sessions_without_parcels(tmp_path, ca
     assert summary["missing"] == ["failed"]
     assert all((tmp_path / i / f"{i}_desc-sflip_parc-raw.fif").exists() for i in ids)
     report = (tmp_path / "qc" / "report.html").read_text()
-    assert "group/sign_flip/sign_flip.webp" in report and "Sign flip corr" in report
+    assert "group/sign_flip/sign_flip.webp" in report and "Match after flipping" in report
 
 
 def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
@@ -203,8 +203,8 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
     (stage,) = data["stages"]
-    assert stage["name"] == "group" and stage["group"]
-    assert stage["tabs"] == {"plot_group_mean": ["group/plot_group_mean/group_mean.webp"]}
+    assert stage["name"] == "group" and stage["lane"] == "all"
+    assert [p["path"] for p in stage["results"]] == ["group/plot_group_mean/group_mean.webp"]
 
 
 def plot_in_source_recon(dataset, userargs):
@@ -232,4 +232,5 @@ def test_figures_of_the_source_recon_sections_are_saved_and_shown(tmp_path):
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
     (stage,) = data["stages"]
     assert stage["name"] == "source_recon"
-    assert stage["tabs"]["Custom"] == ["custom/{id}/source_recon_leadfield_check.webp"]
+    custom = next(t for t in stage["tabs"] if t["name"] == "Custom")
+    assert [p["path"] for p in custom["plots"]] == ["custom/{id}/source_recon_leadfield_check.webp"]
