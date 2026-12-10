@@ -761,6 +761,9 @@ def _save_qc_plots(
 
     summary = scan_summary(raw)
     summary.update(_count_events(raw))
+    if event_id:
+        # The names of the trigger codes, for the report's events
+        summary["event_names"] = {str(code): str(name) for name, code in event_id.items()}
     icas = (
         [] if ica is None else (list(ica) if isinstance(ica, (list, tuple)) else [ica])
     )
