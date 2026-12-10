@@ -387,12 +387,30 @@ def surfaces_view(stage, sessions, qc_dir, outdir):
             "rows": rows, "tabs": tabs}
 
 
+def _source_values(summary: dict) -> dict:
+    """The beamformer's numbers, from its QC summary."""
+    used, estimated = summary.get("rank_used"), summary.get("rank_estimated")
+    values = {"rank_used": used, "rank_estimated": estimated, "n_dipoles": summary.get("n_dipoles")}
+    if used is not None and estimated is not None:
+        values["rank_excess"] = max(0, used - estimated)
+    return {k: v for k, v in values.items() if v is not None}
+
+
 def source_recon_view(stage, sessions, qc_dir, outdir):
-    """A source_recon stage: its settings, and the plots of its steps if any."""
-    custom = _custom_plots(qc_dir, stage["name"], None)
-    rows = [_row(s, {}, log=_log_tail(outdir, stage, s["id"])) for s in sessions]
-    tabs = _tabs(qc_dir, content.SOURCE_RECON_TABS, "", {"Custom": custom})
-    return {"table": "sessions", "columns": [], "rows": rows, "tabs": tabs}
+    """A source_recon stage: the beamformer's rank, dipoles and power."""
+    from osl_ephys.pipeline.layout import qc_folder
+
+    class _S:
+        name, section = stage["name"], stage["section"]
+
+    folder = qc_folder(_S, "src")
+    rows = []
+    for session in sessions:
+        summary = read_json(qc_dir / folder / session["id"] / "summary.json") or {}
+        rows.append(_row(session, _source_values(summary), log=_log_tail(outdir, stage, session["id"])))
+    tabs = _tabs(qc_dir, content.SOURCE_RECON_TABS, folder, {"Custom": _custom_plots(qc_dir, stage["name"], None)})
+    keys = ["rank_used", "rank_estimated", "rank_excess", "n_dipoles"]
+    return {"table": "sessions", "columns": _keep_present(_columns(keys), rows), "rows": rows, "tabs": tabs}
 
 
 def parcellation_view(stage, sessions, qc_dir, outdir):
@@ -415,8 +433,19 @@ def parcellation_view(stage, sessions, qc_dir, outdir):
                     details["file"] = Path(entry["outputs"]["raw"]).name
         rows.append(_row(session, {k: v for k, v in values.items() if v is not None}, details,
                          _log_tail(outdir, stage, session["id"])))
-    tabs = _tabs(qc_dir, content.PARCELLATION_TABS, folder, {"Custom": _custom_plots(qc_dir, stage["name"], None)})
-    return {"table": "sessions", "columns": _keep_present(_columns(["min_dipoles", "empty_parcels"]), rows),
+    extra = {"Custom": _custom_plots(qc_dir, stage["name"], None)}
+    keys = ["min_dipoles", "empty_parcels"]
+    # A stage that beamforms too (beamform_and_parcellate) shows the
+    # beamformer's QC
+    if any(step["name"] == "beamform_and_parcellate" for step in stage["steps"]):
+        source_folder = qc_folder(_S, "src")
+        extra = {"Rank": [f"{source_folder}/{{id}}/rank.webp"],
+                 "Sources": [f"{source_folder}/{{id}}/sources.webp"], **extra}
+        for row in rows:
+            row["values"].update(_source_values(read_json(qc_dir / source_folder / row["id"] / "summary.json") or {}))
+        keys = ["rank_used", "rank_estimated", "rank_excess"] + keys
+    tabs = _tabs(qc_dir, content.PARCELLATION_TABS, folder, extra)
+    return {"table": "sessions", "columns": _keep_present(_columns(keys), rows),
             "rows": rows, "tabs": tabs, "parcellation": _parcellation_settings(stage)}
 
 

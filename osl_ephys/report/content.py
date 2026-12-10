@@ -89,6 +89,11 @@ METRICS = {
     "registration": metric("MNI registration"),
     "mni_overlap": metric("MNI overlap", "low", 0.9, "MNI registration", "overlap with the MNI template", rel=False),
     "mni_mi": metric("MNI MI"),
+    # source_recon
+    "rank_used": metric("Rank used"),
+    "rank_estimated": metric("Rank of the data"),
+    "rank_excess": metric("Rank above the data's", "high", 0, "Rank", "rank used above the data's", rel=False),
+    "n_dipoles": metric("Dipoles"),
     # parcellation
     "min_dipoles": metric("Fewest dipoles in a parcel", "low", 5, "Parcel spectra", "dipoles in the smallest parcel", rel=False),
     "empty_parcels": metric("Empty parcels", "high", 0, "Parcel spectra", "empty parcels", rel=False),
@@ -141,7 +146,11 @@ PARCELLATION_TABS = [
     ("Parcel spectra", "parc", ["{folder}/{id}/psd_topo.webp", "{folder}/{id}/power_maps.webp"]),
     ("Log", "log", []),
 ]
-SOURCE_RECON_TABS = [("Log", "log", [])]
+SOURCE_RECON_TABS = [
+    ("Rank", None, ["{folder}/{id}/rank.webp"]),
+    ("Sources", None, ["{folder}/{id}/sources.webp"]),
+    ("Log", "log", []),
+]
 
 # The tab of a group step's figures (the GLM steps share one)
 GROUP_TABS = {"sign_flip": "Sign flipping", "glm_permutations": "Statistics", "glm_fit": "Design checks",
@@ -190,6 +199,10 @@ PLOTS = {
                  "Each surface following its boundary and lying inside the next."),
     "mni_registration": ("Registration to MNI space", "The subject's MRI with the edges of the MNI152 template (red) after registration.",
                          "The red edges following the anatomy; a poor match puts the parcels in the wrong places."),
+    "rank": ("Rank of the data", "The eigenvalues of the data covariance the beamformer was made from (channel types scaled to a common size), with the rank the beamformer used and the rank estimated for the data.",
+             "The rank used at or below the rank of the data: above it, the beamformer inverts noise. After MaxFilter the data has far fewer dimensions than channels (about 64)."),
+    "sources": ("Dipoles and beamformed power", "Top: the dipole grid (black) inside the inner skull (grey) from three sides. Bottom: the beamformed power of each dipole (log scale).",
+                "Dipoles filling the inner skull without any outside it; power highest inside the brain, not concentrated at its edge or in one spot (which can point to a bad coregistration or an artefact)."),
     "psd_topo": ("Power spectra of the parcels", "The power spectrum of each parcel, coloured by the parcel's position (see the inset brain).",
                  "An alpha peak in the occipital (back) parcels; parcels far above the others can point to leakage or a bad coregistration."),
     "power_maps": ("Power in the frequency bands, per parcel", "The power of each parcel in the standard frequency bands.",

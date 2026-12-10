@@ -125,6 +125,7 @@ def parcellate(dataset, userargs):
 
 
 _BEAMFORM_OPTIONS = (
+    "qc_beamformer",
     "chantypes",
     "rank",
     "pick_ori",
@@ -151,6 +152,8 @@ _MINIMUM_NORM_OPTIONS = (
 def beamform_and_parcellate(dataset, userargs):
     """``beamform`` then ``parcellate``, with the options of both."""
     beam_args = {k: userargs.pop(k) for k in list(userargs) if k in _BEAMFORM_OPTIONS}
+    # The beamformer's own QC (qc_beamformer), apart from the parcellation's (qc)
+    beam_args["qc"] = beam_args.pop("qc_beamformer", True)
     dataset = beamform(dataset, beam_args)
     return parcellate(dataset, {**userargs, "source_method": "lcmv"})
 

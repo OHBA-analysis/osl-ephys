@@ -59,7 +59,20 @@ def beamform(dataset, userargs):
 
     Options: ``chantypes``, ``rank``, ``pick_ori``, ``reduce_rank``,
     ``frequency_range``, ``use_bilateral_pairs``,
-    ``bilateral_tol``, ``bilateral_tol_midline``.
+    ``bilateral_tol``, ``bilateral_tol_midline``, and ``qc`` (save the QC
+    plots, on by default: the rank of the data, and the dipole grid and
+    beamformed power; see :func:`osl_ephys.source_recon.qc.save_qc`).
     """
-    beamforming.lcmv_beamformer(Session.from_dataset(dataset), **userargs)
+    qc = userargs.pop("qc", True)
+    session = Session.from_dataset(dataset)
+    beamforming.lcmv_beamformer(session, **userargs)
+    if qc and dataset.get("qc_dir") is not None and "stage" in dataset:
+        from osl_ephys.pipeline.layout import qc_folder
+        from osl_ephys.source_recon.qc import save_qc
+
+        try:
+            save_qc(session, dataset["qc_dir"], qc_folder(dataset["stage"], "src"),
+                    userargs.get("chantypes"), userargs.get("frequency_range"), userargs.get("rank"))
+        except Exception as e:
+            logger.warning(f"The beamformer QC was not saved: {e}")
     return dataset

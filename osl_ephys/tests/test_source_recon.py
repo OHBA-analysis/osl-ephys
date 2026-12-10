@@ -77,9 +77,17 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
     assert (tmp_path / "qc" / "parc" / "elekta" / "psd_topo.webp").exists()
     assert (tmp_path / "qc" / "coreg" / "elekta" / "coreg.webp").exists()
     assert (tmp_path / "qc" / "group" / "sign_flip" / "sign_flip.webp").exists()
+    # The beamformer's QC: the rank of the data, the dipoles and the power
+    import json
+
+    for name in ("rank.webp", "sources.webp"):
+        assert (tmp_path / "qc" / "src" / "elekta" / name).exists()
+    summary = json.loads((tmp_path / "qc" / "src" / "elekta" / "summary.json").read_text())
+    assert summary["rank_used"] == 60 and summary["rank_estimated"] >= 60
     report = (tmp_path / "qc" / "report.html").read_text()
     assert "Head shape distance, mean (mm)" in report and "Match after flipping" in report
     assert "Fewest dipoles in a parcel" in report
+    assert "Rank of the data" in report and "src/{id}/sources.webp" in report
 
 
 MINIMUM_NORM_CONFIG = """
