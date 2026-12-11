@@ -66,13 +66,14 @@ def review_gui(outdir, id, reject=None, run=1, stop=30):
 
 
 def serve_review(outdir, host="127.0.0.1", port=8000):
-    """Serve the browser review pages of a run (``outdir/ica``), saving the
-    labels until interrupted.
+    """Serve the browser review pages of a run (``outdir/preproc/ica_review``),
+    saving the labels until interrupted.
 
     Parameters
     ----------
     outdir : str or Path
-        The output directory of the run; the pages are under ``outdir/ica``.
+        The output directory of the run; the pages are under
+        ``outdir/preproc/ica_review``.
     host : str, optional
         The interface to bind; ``0.0.0.0`` exposes the pages on the network.
     port : int, optional
@@ -80,7 +81,9 @@ def serve_review(outdir, host="127.0.0.1", port=8000):
     """
     from osl_ephys.preproc.ica.manual.review_server import create_server
 
-    root = Path(outdir) / "ica"
+    from osl_ephys.pipeline.layout import Layout
+
+    root = Layout(outdir).review_dir()
     if not root.is_dir():
         raise FileNotFoundError(
             f"No review pages under {root}; run the manual_ica step first."

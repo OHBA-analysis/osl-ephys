@@ -763,6 +763,8 @@ def manual_ica(dataset, userargs):
     from osl_ephys.preproc.ica.manual import manual_ica as run
 
     _seed_manual_ica(dataset)
+    if userargs.get("outdir") is None and dataset.get("paths"):
+        userargs["outdir"] = dataset["paths"]["review_dir"]
     return run(dataset, userargs)
 
 
@@ -778,11 +780,13 @@ def apply_manual_ica(dataset, userargs):
 
 def _seed_manual_ica(dataset):
     """The manual ICA package names its files by ``subject`` under
-    ``target_pth``: the session id and the run's output directory."""
+    ``target_pth``: the session id and the stage's folder (so the ICA is
+    ``<stage>/<id>/<id>_ica.fif``). Its review pages go to the stage's
+    ``ica_review`` folder."""
     if dataset.get("subject") is None and "session" in dataset:
         dataset["subject"] = dataset["session"]["id"]
-    if dataset.get("target_pth") is None and "paths" in dataset:
-        dataset["target_pth"] = dataset["paths"]["session_dir"].parent
+    if dataset.get("target_pth") is None and dataset.get("paths"):
+        dataset["target_pth"] = dataset["paths"]["stage_dir"]
 
 
 # The SEMP (simultaneous EEG-fMRI) steps, imported when one runs so that

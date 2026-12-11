@@ -16,8 +16,8 @@ def run(tmp_path):
     raw.pick("mag").filter(1, 40, verbose=False).resample(100, verbose=False)
     ica = mne.preprocessing.ICA(n_components=5, random_state=0, max_iter=200)
     ica.fit(raw, verbose=False)
-    preproc = tmp_path / "preproc"
-    preproc.mkdir()
+    preproc = tmp_path / "preproc" / "elekta"
+    preproc.mkdir(parents=True)
     raw.save(preproc / "elekta_preproc-raw.fif", verbose=False)
     ica.save(preproc / "elekta_ica.fif", verbose=False)
     return tmp_path, raw, ica
@@ -30,14 +30,14 @@ def test_the_gui_route_applies_the_saved_exclusions(run):
     assert sessions_with_ica(outdir) == ["elekta"]
     message = apply_review(outdir, "elekta")
     assert message.startswith("ok")
-    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta_preproc-raw.fif")
+    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif")
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
     _check_recorded(outdir, cleaned, [0, 1])
 
 
 def test_the_browser_route_reads_the_label_file(run):
     outdir, raw, ica = run
-    review = outdir / "ica" / "elekta"
+    review = outdir / "preproc" / "ica_review" / "elekta"
     review.mkdir(parents=True)
     labels = ["bad" if i < 2 else "good" for i in range(ica.n_components_)]
     review.joinpath("label.txt").write_text(
@@ -46,7 +46,7 @@ def test_the_browser_route_reads_the_label_file(run):
     review.joinpath("bads.txt").write_text("1.0 2.0\n")
     message = apply_review(outdir, "elekta")
     assert message.startswith("ok")
-    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta_preproc-raw.fif")
+    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif")
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
     assert "BAD_manual" in cleaned.annotations.description
     _check_recorded(outdir, cleaned, [0, 1])
