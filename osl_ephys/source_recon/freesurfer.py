@@ -48,7 +48,9 @@ class FreeSurferFilenames:
         from osl_ephys.pipeline.layout import Layout
 
         subjects_dir = getattr(session, "subjects_dir", None)
-        self.subjects_dir = Path(subjects_dir or Layout(session.outdir).freesurfer_dir())
+        self.subjects_dir = Path(
+            subjects_dir or Layout(session.outdir).freesurfer_dir()
+        )
         self.subject = getattr(session, "subject", session.head_model_id)
         self.subject_dir = self.subjects_dir / self.subject
         self.coreg_dir = Path(session.coreg_dir)

@@ -78,7 +78,9 @@ def test_parcel_raw_channels_are_named_parcels():
 
 
 def _misc_info(names):
-    return mne.create_info(list(names) + ["STI101"], 100.0, ["misc"] * len(names) + ["stim"])
+    return mne.create_info(
+        list(names) + ["STI101"], 100.0, ["misc"] * len(names) + ["stim"]
+    )
 
 
 def test_recorded_parcellation_survives_saving_and_epoching(tmp_path):
@@ -90,7 +92,9 @@ def test_recorded_parcellation_survives_saving_and_epoching(tmp_path):
 
     raw = mne.io.read_raw_fif(tmp_path / "x_parc-raw.fif", preload=True, verbose=False)
     raw.info["description"] += "\n\nOSL-EPHYS BATCH PROCESSING APPLIED ..."
-    epochs = mne.Epochs(raw, np.array([[100, 0, 1]]), tmax=0.1, picks="misc", verbose=False)
+    epochs = mne.Epochs(
+        raw, np.array([[100, 0, 1]]), tmax=0.1, picks="misc", verbose=False
+    )
     record = parc.get_parcellation(epochs.info)
     assert record["parcellation_file"] == PARCELLATION  # only the name
     assert record["source_method"] == "lcmv" and record["freesurfer"] is False
@@ -102,7 +106,10 @@ def test_the_last_recorded_parcellation_counts():
     info = _misc_info(["a", "b"])
     parc.record_parcellation(info, "first.nii.gz")
     parc.record_parcellation(info, "aparc", freesurfer=True)
-    assert parc.get_parcellation(info) == {"parcellation_file": "aparc", "freesurfer": True}
+    assert parc.get_parcellation(info) == {
+        "parcellation_file": "aparc",
+        "freesurfer": True,
+    }
 
 
 def test_unrecorded_parcel_data_is_guessed():
@@ -110,7 +117,9 @@ def test_unrecorded_parcel_data_is_guessed():
     assert record["parcellation_file"] == PARCELLATION and record["guessed"]
     # A count no parcellation has: parcel data, but the parcellation is unknown
     record = parc.get_parcellation(_misc_info([f"x{i}" for i in range(7)]))
-    assert record["parcellation_file"] is None and parc.is_parcellated(_misc_info(["x"]))
+    assert record["parcellation_file"] is None and parc.is_parcellated(
+        _misc_info(["x"])
+    )
 
 
 @pytest.mark.parametrize(

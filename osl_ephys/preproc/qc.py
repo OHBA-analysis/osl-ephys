@@ -236,7 +236,14 @@ def plot_frequency_bands(raw, filename=None):
             return None
         from osl_ephys.utils.picks import data_picks
 
-        groups = {"Parcels": mne.pick_channels(raw.ch_names, data_picks(raw.info), exclude=raw.info["bads"], ordered=True)}
+        groups = {
+            "Parcels": mne.pick_channels(
+                raw.ch_names,
+                data_picks(raw.info),
+                exclude=raw.info["bads"],
+                ordered=True,
+            )
+        }
     else:
         groups = _channel_types(raw)
         groups.pop("CSD", None)
@@ -418,11 +425,21 @@ def _plot_detections(raw, picks, events, kind, what, filename):
     """
     sfreq = raw.info["sfreq"]
     times = raw.times
-    at = (events[:, 0] - raw.first_samp) / sfreq if events is not None and len(events) else np.array([])
+    at = (
+        (events[:, 0] - raw.first_samp) / sfreq
+        if events is not None and len(events)
+        else np.array([])
+    )
     minutes = times[-1] / 60
     rate = f", {len(at) / minutes:.0f} per minute" if minutes > 0 else ""
-    fig, axes = plt.subplots(len(picks), 2, figsize=(16, 2.4 * len(picks)), width_ratios=[3, 1],
-                             squeeze=False, layout="constrained")
+    fig, axes = plt.subplots(
+        len(picks),
+        2,
+        figsize=(16, 2.4 * len(picks)),
+        width_ratios=[3, 1],
+        squeeze=False,
+        layout="constrained",
+    )
     # The close-up: 10 s around the middle detection, or the middle of the recording
     centre = at[len(at) // 2] if len(at) else times[-1] / 2
     lo, hi = max(0, centre - 5), min(times[-1], centre + 5)
@@ -434,17 +451,29 @@ def _plot_detections(raw, picks, events, kind, what, filename):
         step = max(1, int(sfreq / 2))
         n = len(data) // step
         blocks = data[: n * step].reshape(n, step)
-        whole.fill_between(np.arange(n) * step / sfreq, blocks.min(axis=1), blocks.max(axis=1), color="0.35", lw=0)
+        whole.fill_between(
+            np.arange(n) * step / sfreq,
+            blocks.min(axis=1),
+            blocks.max(axis=1),
+            color="0.35",
+            lw=0,
+        )
         top = np.nanmax(blocks)
         whole.plot(at, np.full(len(at), top), "|", color="#c62828", ms=8, mew=1)
         whole.set_xlim(0, times[-1])
-        whole.set_title(f"{raw.ch_names[pick]} ({kind}): {len(at)} {what} detected{rate} (red ticks)",
-                        loc="left", fontsize=10, fontweight="bold")
+        whole.set_title(
+            f"{raw.ch_names[pick]} ({kind}): {len(at)} {what} detected{rate} (red ticks)",
+            loc="left",
+            fontsize=10,
+            fontweight="bold",
+        )
         whole.set_ylabel("µV", fontsize=9)
         whole.set_xlabel("Time (s)", fontsize=9)
         close.plot(times[window], data[window], color="k", lw=0.7)
         shown = at[(at >= lo) & (at <= hi)]
-        close.plot(shown, np.full(len(shown), data[window].max()), "v", color="#c62828", ms=5)
+        close.plot(
+            shown, np.full(len(shown), data[window].max()), "v", color="#c62828", ms=5
+        )
         close.set_title("10 s close-up", fontsize=9)
         close.set_xlabel("Time (s)", fontsize=9)
         for ax in (whole, close):
@@ -558,10 +587,18 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
         reasons = ica_reasons(ica, component)
         best = _score_of(scores, component)
         score = f", r = {best[1]:.2f} with {best[0]}" if best else ""
-        sub.suptitle(f"{name}: {'; '.join(reasons)}{score}", x=0.01, ha="left", fontsize=11, fontweight="bold")
+        sub.suptitle(
+            f"{name}: {'; '.join(reasons)}{score}",
+            x=0.01,
+            ha="left",
+            fontsize=11,
+            fontweight="bold",
+        )
         axes = sub.subplots(1, len(widths), width_ratios=widths)
         for ax, kind in zip(axes, types):
-            ica.plot_components(picks=[component], ch_type=kind, axes=ax, show=False, colorbar=False)
+            ica.plot_components(
+                picks=[component], ch_type=kind, axes=ax, show=False, colorbar=False
+            )
             ax.set_title(kind, fontsize=9)
         # The power spectrum
         ax = axes[len(types)]
@@ -577,7 +614,9 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
         step = max(1, int(sfreq))
         n = len(course) // step
         blocks = course[: n * step].reshape(n, step)
-        ax.fill_between(np.arange(n), blocks.min(axis=1), blocks.max(axis=1), color="0.3", lw=0)
+        ax.fill_between(
+            np.arange(n), blocks.min(axis=1), blocks.max(axis=1), color="0.3", lw=0
+        )
         ax.set_xlim(0, max(n, 1))
         ax.set_xlabel("Time (s)", fontsize=9)
         ax.set_title("Whole recording", fontsize=9)
@@ -590,9 +629,11 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
         lo, hi = max(0, centre - half), min(len(course), centre + half)
         ax.plot(times[lo:hi], course[lo:hi], color="k", lw=0.7)
         ax.set_xlabel("Time (s)", fontsize=9)
-        ax.set_title("10 s around its largest deflection (outside bad segments)", fontsize=9)
+        ax.set_title(
+            "10 s around its largest deflection (outside bad segments)", fontsize=9
+        )
         ax.set_yticks([])
-        for a in axes[len(types):]:
+        for a in axes[len(types) :]:
             a.tick_params(labelsize=8)
             a.spines[["top", "right", "left"]].set_visible(False)
     if filename is not None:
@@ -618,7 +659,9 @@ def plot_ica_scores(ica, scores, filename=None):
     if not scores:
         return None
     excluded = set(int(c) for c in ica.exclude)
-    fig, axes = plt.subplots(len(scores), 1, figsize=(14, 2.2 * len(scores)), squeeze=False)
+    fig, axes = plt.subplots(
+        len(scores), 1, figsize=(14, 2.2 * len(scores)), squeeze=False
+    )
     for ax, (name, s) in zip(axes[:, 0], scores.items()):
         values = np.abs(np.asarray(s["scores"], dtype=float))
         x = np.arange(len(values))
@@ -627,14 +670,24 @@ def plot_ica_scores(ica, scores, filename=None):
         threshold = s.get("threshold")
         if isinstance(threshold, (int, float)):
             ax.axhline(abs(threshold), color="#c62828", ls="--", lw=1)
-            ax.text(-0.5, abs(threshold), "threshold ", va="bottom", ha="left", fontsize=8, color="#c62828")
+            ax.text(
+                -0.5,
+                abs(threshold),
+                "threshold ",
+                va="bottom",
+                ha="left",
+                fontsize=8,
+                color="#c62828",
+            )
             note = ""
         else:
             note = " (threshold set by MNE from the scores)"
         ax.set_ylabel(f"|{s.get('measure', 'score')}|", fontsize=9)
         ax.set_title(name + note, loc="left", fontsize=10)
         ax.set_xticks(x)
-        ax.set_xticklabels([ica._ica_names[c].replace("ICA", "") for c in x], fontsize=7)
+        ax.set_xticklabels(
+            [ica._ica_names[c].replace("ICA", "") for c in x], fontsize=7
+        )
         ax.set_xlim(-0.6, len(values) - 0.4)
         ax.spines[["top", "right"]].set_visible(False)
     axes[-1, 0].set_xlabel("Component (red: rejected)", fontsize=9)
@@ -679,9 +732,22 @@ def plot_data_overview(raw, filename=None):
     from osl_ephys.utils.picks import data_picks
 
     kinds = [t for t in ("mag", "grad", "eeg") if t in raw.get_channel_types()]
-    groups = [(k, mne.pick_types(raw.info, meg=k if k != "eeg" else False, eeg=k == "eeg", exclude=[])) for k in kinds]
+    groups = [
+        (
+            k,
+            mne.pick_types(
+                raw.info, meg=k if k != "eeg" else False, eeg=k == "eeg", exclude=[]
+            ),
+        )
+        for k in kinds
+    ]
     if not groups and data_picks(raw.info):
-        groups = [("parcels", mne.pick_channels(raw.ch_names, data_picks(raw.info), ordered=True))]
+        groups = [
+            (
+                "parcels",
+                mne.pick_channels(raw.ch_names, data_picks(raw.info), ordered=True),
+            )
+        ]
     if not groups:
         return None
     sfreq = raw.info["sfreq"]
@@ -690,8 +756,14 @@ def plot_data_overview(raw, filename=None):
     if n_seconds < 2:
         return None
     heights = [0.25] + [max(1.2, min(4.0, len(picks) / 40)) for _, picks in groups]
-    fig, axes = plt.subplots(len(groups) + 1, 1, figsize=(14, sum(heights) + 1), sharex=True,
-                             height_ratios=heights, layout="constrained")
+    fig, axes = plt.subplots(
+        len(groups) + 1,
+        1,
+        figsize=(14, sum(heights) + 1),
+        sharex=True,
+        height_ratios=heights,
+        layout="constrained",
+    )
     # The bad segments, as a strip on top
     strip = axes[0]
     for a in raw.annotations:
@@ -700,10 +772,16 @@ def plot_data_overview(raw, filename=None):
             strip.axvspan(start, start + a["duration"], color="#c62828", lw=0)
     strip.set_yticks([])
     strip.set_ylabel("Bad", rotation=0, ha="right", va="center", fontsize=9)
-    strip.set_title("Size of the signal per second (standard deviation, log scale); blank: zero; "
-                    "red ticks: bad channels", loc="left", fontsize=10)
+    strip.set_title(
+        "Size of the signal per second (standard deviation, log scale); blank: zero; "
+        "red ticks: bad channels",
+        loc="left",
+        fontsize=10,
+    )
     for ax, (kind, picks) in zip(axes[1:], groups):
-        data = raw.get_data(picks=picks)[:, : n_seconds * step].reshape(len(picks), n_seconds, step)
+        data = raw.get_data(picks=picks)[:, : n_seconds * step].reshape(
+            len(picks), n_seconds, step
+        )
         spread = data.std(axis=2)
         with np.errstate(divide="ignore"):
             image = np.log10(spread)
@@ -712,14 +790,23 @@ def plot_data_overview(raw, filename=None):
         if finite.size == 0:
             continue
         vmin, vmax = np.percentile(finite, [1, 99])
-        shown = ax.imshow(image, aspect="auto", interpolation="nearest", cmap="viridis", vmin=vmin, vmax=vmax,
-                          extent=[0, n_seconds, len(picks), 0])
+        shown = ax.imshow(
+            image,
+            aspect="auto",
+            interpolation="nearest",
+            cmap="viridis",
+            vmin=vmin,
+            vmax=vmax,
+            extent=[0, n_seconds, len(picks), 0],
+        )
         # The bad channels, as red ticks (their names are in the report)
         bads = [i for i, c in enumerate(picks) if raw.ch_names[c] in raw.info["bads"]]
         ax.set_yticks([i + 0.5 for i in bads])
         ax.set_yticklabels([])
         ax.tick_params(axis="y", length=6, width=1.5, color="#c62828")
-        ax.set_ylabel(f"{kind}\n({len(picks)})", rotation=0, ha="right", va="center", fontsize=9)
+        ax.set_ylabel(
+            f"{kind}\n({len(picks)})", rotation=0, ha="right", va="center", fontsize=9
+        )
         fig.colorbar(shown, ax=ax, pad=0.01, aspect=10).ax.tick_params(labelsize=7)
     axes[-1].set_xlabel("Time (s)", fontsize=9)
     if filename is not None:
@@ -797,7 +884,11 @@ def ica_reasons(ica, component):
         else:
             reasons.append(f"{key} (icalabel)")
     # A reason per channel makes the kind-only one redundant
-    reasons = [r for r in reasons if not (r in ("ECG", "EOG") and any(x.startswith(r + " (") for x in reasons))]
+    reasons = [
+        r
+        for r in reasons
+        if not (r in ("ECG", "EOG") and any(x.startswith(r + " (") for x in reasons))
+    ]
     return reasons or ["unknown"]
 
 
@@ -988,7 +1079,9 @@ def _save_qc_plots(
     summary.update(_count_events(raw))
     if event_id:
         # The names of the trigger codes, for the report's events
-        summary["event_names"] = {str(code): str(name) for name, code in event_id.items()}
+        summary["event_names"] = {
+            str(code): str(name) for name, code in event_id.items()
+        }
     icas = (
         [] if ica is None else (list(ica) if isinstance(ica, (list, tuple)) else [ica])
     )
@@ -996,16 +1089,26 @@ def _save_qc_plots(
         summary["ica_n_components"] = [int(i.n_components_) for i in icas]
         summary["ica_n_excluded"] = sum(len(set(i.exclude)) for i in icas)
         summary["ica_rejected"] = [
-            {"component": str(i._ica_names[c]), "reasons": ica_reasons(i, c),
-             **({"score": list(_score_of(getattr(i, "osl_scores", None), int(c)))}
-                if _score_of(getattr(i, "osl_scores", None), int(c)) else {})}
+            {
+                "component": str(i._ica_names[c]),
+                "reasons": ica_reasons(i, c),
+                **(
+                    {"score": list(_score_of(getattr(i, "osl_scores", None), int(c)))}
+                    if _score_of(getattr(i, "osl_scores", None), int(c))
+                    else {}
+                ),
+            }
             for i in icas
             for c in sorted(set(int(x) for x in i.exclude))
         ]
         # A component's kind: that of its strongest score, else of its reasons
-        kinds = [r["score"][0].split(" ")[0] if r.get("score") else ica_kind(r["reasons"])
-                 for r in summary["ica_rejected"]]
-        summary["ica_n_excluded_by_kind"] = {k: kinds.count(k) for k in sorted(set(kinds))}
+        kinds = [
+            r["score"][0].split(" ")[0] if r.get("score") else ica_kind(r["reasons"])
+            for r in summary["ica_rejected"]
+        ]
+        summary["ica_n_excluded_by_kind"] = {
+            k: kinds.count(k) for k in sorted(set(kinds))
+        }
     if epochs is not None:
         summary["n_epochs"] = len(epochs)
         # Epochs MNE dropped, not the events that were never epoched
@@ -1044,10 +1147,14 @@ def _save_qc_plots(
     }
     for n, this_ica in enumerate(icas, start=1):
         name = "ica" if n == 1 else f"ica_{n}"
-        plotters[name] = lambda f, i=this_ica: plot_bad_ica(raw, i, f, _kept_sources(i), getattr(i, "osl_scores", None))
+        plotters[name] = lambda f, i=this_ica: plot_bad_ica(
+            raw, i, f, _kept_sources(i), getattr(i, "osl_scores", None)
+        )
         scores_name = "ica_scores" if n == 1 else f"ica_scores_{n}"
         if getattr(this_ica, "osl_scores", None):
-            plotters[scores_name] = lambda f, i=this_ica: plot_ica_scores(i, i.osl_scores, f)
+            plotters[scores_name] = lambda f, i=this_ica: plot_ica_scores(
+                i, i.osl_scores, f
+            )
     for name, plotter in plotters.items():
         if not wanted(name):
             continue

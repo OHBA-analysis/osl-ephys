@@ -144,7 +144,9 @@ def _save_qc_plots(
         parc_ts = parc_raw.get_data(picks=data_picks(parc_raw.info))
     else:
         parc_raw = mne.io.read_raw_fif(parc_fif)
-        parc_ts = parc_raw.get_data(picks=data_picks(parc_raw.info), reject_by_annotation="omit")
+        parc_ts = parc_raw.get_data(
+            picks=data_picks(parc_raw.info), reject_by_annotation="omit"
+        )
 
     fs = parc_raw.info["sfreq"]
     save_summary(

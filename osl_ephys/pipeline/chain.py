@@ -111,7 +111,9 @@ def run_chain(
     if outdir is None:
         writing = [s.name for s in stages if s.section != "preproc"]
         if writing:
-            raise ValueError(f"Stages {writing} write their output to outdir, which was not given.")
+            raise ValueError(
+                f"Stages {writing} write their output to outdir, which was not given."
+            )
     layout = make_layout(outdir) if outdir is not None else None
     if pipeline is None:
         pipeline = [record.entry(s) for s in config["stages"]]
@@ -135,13 +137,15 @@ def run_chain(
         "event_id": config["meta"]["event_codes"],
         "ica": None,
         "fig": {},
-        "covs": dict(covs)
-        if covs is not None
-        else {
-            k: manifest._as_number(v)
-            for k, v in session.items()
-            if k not in manifest.FILE_COLUMNS
-        },
+        "covs": (
+            dict(covs)
+            if covs is not None
+            else {
+                k: manifest._as_number(v)
+                for k, v in session.items()
+                if k not in manifest.FILE_COLUMNS
+            }
+        ),
         "session": session,
         "paths": {},
         "outputs": {},
@@ -285,7 +289,9 @@ def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, over
             dataset = step.func(dataset, deepcopy(userargs))
         _write_stage_record(layout, session, stage, dataset)
     elif stage.section == "preproc":
-        dataset = _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, overwrite)
+        dataset = _run_preproc(
+            stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, overwrite
+        )
     else:
         _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs)
     return dataset
@@ -297,7 +303,9 @@ def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
     if layout is None:
         return
     paths = dataset.get("paths") or {}
-    sources = [str(p) for p in (paths.get("input_file") or session.get("raw_file"),) if p]
+    sources = [
+        str(p) for p in (paths.get("input_file") or session.get("raw_file"),) if p
+    ]
     layout.describe(session, stage, dataset["outputs"], sources)
     provenance.write_record(
         layout.record_file(session),
@@ -336,7 +344,11 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
     what they made or changed (see :func:`_not_saved`), records that, and
     saves its QC.
     """
-    from osl_ephys.preproc.dataset import append_preproc_info, import_data, write_dataset
+    from osl_ephys.preproc.dataset import (
+        append_preproc_info,
+        import_data,
+        write_dataset,
+    )
 
     session = dataset["session"]
     if layout is not None and not overwrite:
@@ -358,7 +370,9 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         if dataset["raw"] is not None and not inputs.get("raw"):
             pass  # the Raw object the session was given
         elif input_file is None:
-            raise ValueError(f"Session '{session['id']}' has no raw_file and no raw object.")
+            raise ValueError(
+                f"Session '{session['id']}' has no raw_file and no raw object."
+            )
         elif session.get("bids_root") and not inputs.get("raw"):
             # A recording of a BIDS dataset, with its sidecar files
             from osl_ephys.pipeline import bids
@@ -370,7 +384,11 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             dataset[key] = None
         dataset["fig"] = {}
 
-    before = _fingerprint(dataset["raw"]) if layout is not None and stage.save is None else None
+    before = (
+        _fingerprint(dataset["raw"])
+        if layout is not None and stage.save is None
+        else None
+    )
     fitted = False
     for name, userargs in stage.steps:
         userargs = deepcopy(userargs)
@@ -381,12 +399,16 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         dataset = step.func(dataset, userargs)
         fitted = fitted or name == "glm_fit"
 
-    dataset = append_preproc_info(dataset, {"meta": meta, "stages": [stage]}, extra_funcs)
+    dataset = append_preproc_info(
+        dataset, {"meta": meta, "stages": [stage]}, extra_funcs
+    )
 
     if layout is not None:
         unsaved = _not_saved(stage, dataset, before, fitted)
         if unsaved:
-            logger.info(f"Not saved by stage '{stage.name}': {', '.join(sorted(unsaved))}")
+            logger.info(
+                f"Not saved by stage '{stage.name}': {', '.join(sorted(unsaved))}"
+            )
         layout.session_dir(session, stage).mkdir(parents=True, exist_ok=True)
         outnames = write_dataset(
             dataset,
@@ -399,7 +421,12 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         dataset["outnames"] = outnames
         dataset["outputs"] = {k: v for k, v in outnames.items() if isinstance(v, str)}
         _write_stage_record(
-            layout, session, stage, dataset, steps=[{n: kw} for n, kw in stage.steps], meta=meta
+            layout,
+            session,
+            stage,
+            dataset,
+            steps=[{n: kw} for n, kw in stage.steps],
+            meta=meta,
         )
         if qc_dir is not None:
             _preproc_report(dataset, qc_dir, qc_folder(stage, "preproc"))
@@ -525,7 +552,9 @@ def _save_stage_figures(figures, stage, session, layout, qc_dir):
         path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(path)
         if qc_dir is not None:
-            save_figure(fig, Path(qc_dir) / "custom" / id_ / f"{filename}.webp", close=False)
+            save_figure(
+                fig, Path(qc_dir) / "custom" / id_ / f"{filename}.webp", close=False
+            )
         plt.close(fig)
 
 
@@ -542,17 +571,25 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
     session = dataset["session"]
     paths = dataset["paths"]
     if stage.section == "parcellation":
-        used = {context.get("coreg", "coreg"), context.get("source_recon", "source_recon")}
+        used = {
+            context.get("coreg", "coreg"),
+            context.get("source_recon", "source_recon"),
+        }
         earlier = [
             e
-            for e in provenance.read_records(paths["surfaces_dir"] / provenance.RECORD_FILE)
+            for e in provenance.read_records(
+                paths["surfaces_dir"] / provenance.RECORD_FILE
+            )
             + provenance.read_records(paths["record_file"])
-            if e["section"] in ("coreg", "source_recon") and provenance.stage_of(e) in used
+            if e["section"] in ("coreg", "source_recon")
+            and provenance.stage_of(e) in used
         ]
         earlier.sort(key=lambda e: provenance.SECTIONS.index(e["section"]))
         dataset["provenance"] = earlier + [
             provenance.record(
-                stage.section, steps=[{n: kw} for n, kw in stage.steps], stage=stage.name
+                stage.section,
+                steps=[{n: kw} for n, kw in stage.steps],
+                stage=stage.name,
             )
         ]
     # A stage's steps work out their session files afresh
@@ -568,12 +605,16 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
     if recorded["subject"]:
         provenance.write_record(
             paths["surfaces_dir"] / provenance.RECORD_FILE,
-            provenance.record(stage.section, steps=recorded["subject"], stage=stage.name),
+            provenance.record(
+                stage.section, steps=recorded["subject"], stage=stage.name
+            ),
         )
     # (A parcellation stage can beamform too: beamform_and_parcellate)
     if paths:
         dataset["outputs"].update(_written_files(dataset, started))
-    _write_stage_record(layout, session, stage, dataset, steps=recorded["session"] or None)
+    _write_stage_record(
+        layout, session, stage, dataset, steps=recorded["session"] or None
+    )
     made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
     if layout is not None:
         _save_stage_figures(made, stage, session, layout, qc_dir)

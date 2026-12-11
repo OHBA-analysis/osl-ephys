@@ -15,10 +15,16 @@ def _session(layout, id):
     """A session as its record knows it: its id, with its subject and the
     other columns the run recorded (which the BIDS layout names files by)."""
     recorded = next(
-        (e for e in provenance.read_records(layout.record_file({"id": id})) if e["section"] == "session"),
+        (
+            e
+            for e in provenance.read_records(layout.record_file({"id": id}))
+            if e["section"] == "session"
+        ),
         {},
     )
-    return {k: v for k, v in recorded.items() if k not in ("section", "date", "version")} | {"id": id}
+    return {
+        k: v for k, v in recorded.items() if k not in ("section", "date", "version")
+    } | {"id": id}
 
 
 def session_files(outdir, id):
@@ -29,7 +35,10 @@ def session_files(outdir, id):
         provenance.stage_of(e): e.get("outputs") or {}
         for e in provenance.read_records(layout.record_file(session))
     }
-    preproc_file = Path(recorded.get("preproc", {}).get("raw") or layout.preproc_file(session, "preproc"))
+    preproc_file = Path(
+        recorded.get("preproc", {}).get("raw")
+        or layout.preproc_file(session, "preproc")
+    )
     if not preproc_file.exists():
         raise FileNotFoundError(f"No preprocessed data for '{id}': {preproc_file}")
     return preproc_file, Path(outdir) / "qc"
@@ -42,7 +51,9 @@ def ica_files(outdir, id):
     outbase = layout.outbase(session, "preproc")
     files = [Path(outbase.format(run_id=id, ftype="ica", fext="fif"))]
     n = 2
-    while (path := Path(outbase.format(run_id=id, ftype=f"ica-{n}", fext="fif"))).exists():
+    while (
+        path := Path(outbase.format(run_id=id, ftype=f"ica-{n}", fext="fif"))
+    ).exists():
         files.append(path)
         n += 1
     if not files[0].exists():
@@ -71,7 +82,9 @@ def sessions_with_ica(outdir):
     ids = set()
     for record_file in (outdir / "provenance").glob("*.json"):
         for entry in json.loads(record_file.read_text()):
-            if provenance.stage_of(entry) == "preproc" and "ica" in (entry.get("outputs") or {}):
+            if provenance.stage_of(entry) == "preproc" and "ica" in (
+                entry.get("outputs") or {}
+            ):
                 ids.add(record_file.stem)
     layout = make_layout(outdir)
     if layout.kind == "stages":

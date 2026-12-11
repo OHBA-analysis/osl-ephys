@@ -88,7 +88,11 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     # The subjects are the covariate, as text; a session whose recording is
     # missing fails and, with missing: skip, is left out of the group GLM,
     # covariate included
-    failing = {"id": "sub-05_run-01", "subject": "sub-05", "raw_file": str(tmp_path / "none.fif")}
+    failing = {
+        "id": "sub-05_run-01",
+        "subject": "sub-05",
+        "raw_file": str(tmp_path / "none.fif"),
+    }
     outdir = tmp_path / "stats"
     results = run_batch(CONFIG, parcel_sessions + [failing], outdir, qc_dir=False)
     status = {id_: s for id_, s, _, _ in results}
@@ -97,7 +101,9 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
 
     with open(outdir / "group" / "design_config.pkl", "rb") as f:
         design = pickle.load(f)
-    assert [r["name"] for r in design.regressors] == [f"Subject_sub-0{i}" for i in range(1, 5)]
+    assert [r["name"] for r in design.regressors] == [
+        f"Subject_sub-0{i}" for i in range(1, 5)
+    ]
     # Each session loads on its own subject's regressor, and only on that
     with open(outdir / "group" / "group_glm.pkl", "rb") as f:
         matrix = pickle.load(f).design.design_matrix
@@ -113,7 +119,10 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
     # The recorded parcellation travels from the parcel files into the group GLM
     with open(outdir / "group" / "group_glm.pkl", "rb") as f:
         record = parcellation.get_parcellation(pickle.load(f).info)
-    assert record["parcellation_file"] == "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
+    assert (
+        record["parcellation_file"]
+        == "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz"
+    )
     assert record.get("guessed", False) != parcel_sessions[0]["recorded"]
 
 
@@ -131,9 +140,17 @@ def test_the_design_plot_groups_the_regressors_of_one_covariate():
     from osl_ephys.glm.design_plot import _groups, plot_design
 
     names = ["Mean", "Subject_a", "Subject_b", "Subject_c", "Age"]
-    assert _groups(names, {"Subject": names[1:4]}) == [("Mean", 0, 1), ("Subject (3)", 1, 3), ("Age", 4, 1)]
-    design = SimpleNamespace(design_matrix=np.eye(5), regressor_names=names,
-                             contrasts=np.ones((1, 5)), contrast_names=["All"])
+    assert _groups(names, {"Subject": names[1:4]}) == [
+        ("Mean", 0, 1),
+        ("Subject (3)", 1, 3),
+        ("Age", 4, 1),
+    ]
+    design = SimpleNamespace(
+        design_matrix=np.eye(5),
+        regressor_names=names,
+        contrasts=np.ones((1, 5)),
+        contrast_names=["All"],
+    )
     fig = plot_design(design, {"Subject": names[1:4]})
     labels = [t.get_text() for t in fig.axes[0].get_xticklabels()]
     assert labels == ["Mean", "Subject (3)", "Age"]

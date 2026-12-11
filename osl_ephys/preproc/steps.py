@@ -54,10 +54,14 @@ def _baseline_data_channels(epochs):
     kind, names, _ = data_channels(epochs.info)
     if epochs.baseline is None or not names:
         return
-    logger.info(f"Applying the baseline {epochs.baseline} to the {len(names)} {kind[:-1]} channels")
+    logger.info(
+        f"Applying the baseline {epochs.baseline} to the {len(names)} {kind[:-1]} channels"
+    )
     epochs.load_data()
     epochs.apply_function(
-        lambda x: mne.baseline.rescale(x, epochs.times, epochs.baseline, mode="mean", copy=False),
+        lambda x: mne.baseline.rescale(
+            x, epochs.times, epochs.baseline, mode="mean", copy=False
+        ),
         picks=names,
     )
 
@@ -379,19 +383,36 @@ def ica_autoreject(dataset, userargs):
         ica.exclude.extend(inds)
         logger.info(f"{len(inds)} EOG components")
         # A score per EOG channel, for the QC
-        channels = [dataset["raw"].ch_names[i] for i in mne.pick_types(dataset["raw"].info, eog=True)]
+        channels = [
+            dataset["raw"].ch_names[i]
+            for i in mne.pick_types(dataset["raw"].info, eog=True)
+        ]
         per_channel = eog_scores if isinstance(eog_scores, list) else [eog_scores]
         for channel, values in zip(channels or ["EOG"], per_channel):
-            scores.update(functions._scores(f"EOG ({channel})", values, eog_threshold, eog_measure))
+            scores.update(
+                functions._scores(
+                    f"EOG ({channel})", values, eog_threshold, eog_measure
+                )
+            )
     if ecg_method not in (None, "None"):
         inds, ecg_scores = ica.find_bads_ecg(
             dataset["raw"], threshold=ecg_threshold, method=ecg_method
         )
         ica.exclude.extend(inds)
         logger.info(f"{len(inds)} ECG components")
-        channels = [dataset["raw"].ch_names[i] for i in mne.pick_types(dataset["raw"].info, ecg=True)]
+        channels = [
+            dataset["raw"].ch_names[i]
+            for i in mne.pick_types(dataset["raw"].info, ecg=True)
+        ]
         name = f"ECG ({channels[0]})" if channels else "ECG"
-        scores.update(functions._scores(name, ecg_scores, ecg_threshold, "ctps" if ecg_method == "ctps" else "correlation"))
+        scores.update(
+            functions._scores(
+                name,
+                ecg_scores,
+                ecg_threshold,
+                "ctps" if ecg_method == "ctps" else "correlation",
+            )
+        )
     # A component found by both the EOG and the ECG is excluded once
     ica.exclude = sorted(set(int(c) for c in ica.exclude))
     functions.keep_ica_qc(ica, dataset["raw"], scores)
@@ -584,7 +605,9 @@ def glm_add_regressor(dataset, userargs):
             for code, label in _categories(dataset, key):
                 names.append(f"{name}_{label}")
                 # datainfo: the covariate the codes are matched against
-                design.add_regressor(name=names[-1], rtype=rtype, codes=code, datainfo=key)
+                design.add_regressor(
+                    name=names[-1], rtype=rtype, codes=code, datainfo=key
+                )
             # The regressors of the covariate, for a 'unique' contrast
             if getattr(design, "osl_unique_regressors", None) is None:
                 design.osl_unique_regressors = {}
@@ -704,8 +727,13 @@ def glm_fit(dataset, userargs):
         if plot == "summary":
             from osl_ephys.glm.design_plot import plot_design
 
-            groups = {key.capitalize(): names for key, names in
-                      (getattr(dataset["design_config"], "osl_unique_regressors", None) or {}).items()}
+            groups = {
+                key.capitalize(): names
+                for key, names in (
+                    getattr(dataset["design_config"], "osl_unique_regressors", None)
+                    or {}
+                ).items()
+            }
             figure = plot_design(design, groups)
         else:
             figure = getattr(design, f"plot_{plot}")(show=False)

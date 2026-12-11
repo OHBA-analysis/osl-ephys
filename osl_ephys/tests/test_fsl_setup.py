@@ -21,7 +21,9 @@ def _fake_fsl(directory, new_layout=True):
     return directory
 
 
-def test_setup_fsl_expands_home_and_adds_the_commands_once(clean_env, tmp_path, monkeypatch):
+def test_setup_fsl_expands_home_and_adds_the_commands_once(
+    clean_env, tmp_path, monkeypatch
+):
     monkeypatch.setenv("HOME", str(tmp_path))
     _fake_fsl(tmp_path / "fsl")
     fsl.setup_fsl("~/fsl")
@@ -37,9 +39,13 @@ def test_setup_fsl_uses_bin_for_older_installations(clean_env, tmp_path):
     assert os.environ["PATH"].split(os.pathsep)[0] == str(tmp_path / "fsl" / "bin")
 
 
-def test_check_fsl_finds_an_installation_in_the_usual_places(clean_env, tmp_path, monkeypatch):
+def test_check_fsl_finds_an_installation_in_the_usual_places(
+    clean_env, tmp_path, monkeypatch
+):
     _fake_fsl(tmp_path / "opt_fsl")
-    monkeypatch.setattr(fsl, "FSL_LOCATIONS", (str(tmp_path / "nowhere"), str(tmp_path / "opt_fsl")))
+    monkeypatch.setattr(
+        fsl, "FSL_LOCATIONS", (str(tmp_path / "nowhere"), str(tmp_path / "opt_fsl"))
+    )
     fsl.check_fsl()
     assert os.environ["FSLDIR"] == str(tmp_path / "opt_fsl")
 

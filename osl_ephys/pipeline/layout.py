@@ -70,8 +70,15 @@ def parcellation_options(stage) -> tuple[dict, str]:
     for name, step_options in stage.steps:
         if name in _PARCELLATE:
             options = step_options
-            method = _PARCELLATE[name] or str(step_options.get("source_method", "lcmv")).lower()
-            estimator = "lcmv" if method == "lcmv" else str(step_options.get("inverse_method", "MNE")).lower()
+            method = (
+                _PARCELLATE[name]
+                or str(step_options.get("source_method", "lcmv")).lower()
+            )
+            estimator = (
+                "lcmv"
+                if method == "lcmv"
+                else str(step_options.get("inverse_method", "MNE")).lower()
+            )
     return options, estimator
 
 
@@ -194,7 +201,9 @@ class Layout:
         return {
             "layout": self.kind,
             "preproc_dir": str(self.preproc_dir) if self.preproc_dir else None,
-            "surfaces_dir": str(self.surfaces_root_dir) if self.surfaces_root_dir else None,
+            "surfaces_dir": (
+                str(self.surfaces_root_dir) if self.surfaces_root_dir else None
+            ),
         }
 
     # The run
@@ -269,14 +278,21 @@ class Layout:
         go from one session to the next. The labels the review saves are
         kept with the session's ICA (:meth:`ica_label_files`)."""
         name = _name(stage)
-        return self.outdir / "qc" / ("ica_review" if name == "preproc" else f"ica_review_{name}")
+        return (
+            self.outdir
+            / "qc"
+            / ("ica_review" if name == "preproc" else f"ica_review_{name}")
+        )
 
     def ica_label_files(self, session, stage="preproc") -> tuple[Path, Path]:
         """The ICA review's decisions for a session, next to its ICA: the
         labels of the components (``<id>_ica-labels.txt``) and the bad
         segments marked during the review (``<id>_bad-segments.txt``)."""
         folder = self.session_dir(session, stage)
-        return folder / f"{session['id']}_ica-labels.txt", folder / f"{session['id']}_bad-segments.txt"
+        return (
+            folder / f"{session['id']}_ica-labels.txt",
+            folder / f"{session['id']}_bad-segments.txt",
+        )
 
     def group_dir(self, stage, unit=None, by=None, values=None) -> Path:
         """The results of a group stage, or of one unit of it
@@ -335,7 +351,10 @@ class Layout:
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")
         orth = options.get("orthogonalisation") not in (None, "none", "None")
         entities.append(f"desc-{_camel(method, 'orth' if orth else None)}")
-        return self.session_dir(session, stage) / f"{session['id']}_{'_'.join(entities)}_parc-raw.fif"
+        return (
+            self.session_dir(session, stage)
+            / f"{session['id']}_{'_'.join(entities)}_parc-raw.fif"
+        )
 
     def flipped_file(self, parc_file, stage=None, session=None) -> Path:
         """Where the sign-flipped version of a data file goes: next to the
@@ -347,18 +366,30 @@ class Layout:
         given in the sessions), the file goes to the group stage's folder
         for the session instead: ``<stage>/<id>/``."""
         parc_file = Path(parc_file)
-        repeated = stage.name if stage is not None and stage.name not in ("group", "parcellation") else None
+        repeated = (
+            stage.name
+            if stage is not None and stage.name not in ("group", "parcellation")
+            else None
+        )
         added = _camel("sflip", repeated)
         name, n = re.subn(
-            r"_desc-([A-Za-z0-9]+)_", lambda m: f"_desc-{_camel(m.group(1), added)}_", parc_file.name, count=1
+            r"_desc-([A-Za-z0-9]+)_",
+            lambda m: f"_desc-{_camel(m.group(1), added)}_",
+            parc_file.name,
+            count=1,
         )
         if not n:
             # No desc yet: before the suffix (``parc-raw.fif``, ``preproc-raw.fif``)
-            name, n = re.subn(r"_([A-Za-z0-9-]+\.fif)$", rf"_desc-{added}_\1", parc_file.name)
+            name, n = re.subn(
+                r"_([A-Za-z0-9-]+\.fif)$", rf"_desc-{added}_\1", parc_file.name
+            )
         if not n:
             name = re.sub(r"\.fif$", "", parc_file.name) + f"_desc-{added}_raw.fif"
         directory = parc_file.parent
-        if session is not None and self.outdir.resolve() not in directory.resolve().parents:
+        if (
+            session is not None
+            and self.outdir.resolve() not in directory.resolve().parents
+        ):
             directory = self.session_dir(session, stage or "group")
         return directory / name
 
@@ -429,7 +460,9 @@ class Layout:
         if stage.section == "preproc":
             paths["preproc_file"] = self.preproc_file(session, stage)
             paths["review_dir"] = self.review_dir(stage)
-            paths["ica_label_file"], paths["bad_segments_file"] = self.ica_label_files(session, stage)
+            paths["ica_label_file"], paths["bad_segments_file"] = self.ica_label_files(
+                session, stage
+            )
         else:
             paths["preproc_file"] = paths["input_file"]
         if stage.section == "parcellation":

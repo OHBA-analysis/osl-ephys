@@ -159,7 +159,6 @@ def extract_surfaces(
 
     check_fsl()
 
-
     # Note the jargon used varies for xforms and coord spaces:
     # - MEG (device): dev_head_t --> HEAD (polhemus)
     # - HEAD (polhemus): head_mri_t (polhemus2native) --> MRI (native)

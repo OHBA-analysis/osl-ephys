@@ -123,8 +123,12 @@ def apply_one(
         ica_path = ica_path or raw_root / subject / f"{subject}{ICA_SUFFIX}"
         out_path = out_path or raw_root / subject / f"{subject}{OUT_SUFFIX}"
     raw_path, ica_path, out_path = Path(raw_path), Path(ica_path), Path(out_path)
-    label_path = Path(label_path) if label_path is not None else ica_root / subject / "label.txt"
-    bads_path = Path(bads_path) if bads_path is not None else ica_root / subject / "bads.txt"
+    label_path = (
+        Path(label_path) if label_path is not None else ica_root / subject / "label.txt"
+    )
+    bads_path = (
+        Path(bads_path) if bads_path is not None else ica_root / subject / "bads.txt"
+    )
 
     missing = [p for p in (raw_path, ica_path, label_path) if not p.exists()]
     if missing:
@@ -188,7 +192,9 @@ def record_review(info, exclude, n_bad_segments=0):
     options = {"exclude": sorted(int(c) for c in exclude)}
     if n_bad_segments:
         options["bad_segments"] = int(n_bad_segments)
-    provenance.add_block(info, provenance.record("preproc", steps=[{"apply_manual_ica": options}]))
+    provenance.add_block(
+        info, provenance.record("preproc", steps=[{"apply_manual_ica": options}])
+    )
 
 
 def main():

@@ -129,7 +129,10 @@ def test_each_stage_writes_to_its_own_folder_with_a_folder_per_session(tmp_path)
     # The ICA review: the pages with the QC, the decisions next to the ICA
     assert paths["review_dir"] == tmp_path / "qc" / "ica_review"
     assert paths["ica_label_file"] == tmp_path / "preproc" / "s1" / "s1_ica-labels.txt"
-    assert paths["bad_segments_file"] == tmp_path / "preproc" / "s1" / "s1_bad-segments.txt"
+    assert (
+        paths["bad_segments_file"]
+        == tmp_path / "preproc" / "s1" / "s1_bad-segments.txt"
+    )
     assert paths["freesurfer_dir"] == tmp_path / "coreg" / "surfaces"
     assert paths["record_file"] == tmp_path / "provenance" / "s1.json"
     assert paths["surfaces_dir"] == tmp_path / "coreg" / "surfaces" / "sub-01"
@@ -149,16 +152,36 @@ def test_repeated_stages_write_to_their_own_folders(tmp_path):
     from osl_ephys.pipeline import record
     from osl_ephys.pipeline.layout import Layout
 
-    config = cfg.load_config([
-        {"preproc": ["resample"]},
-        {"coreg": ["extract_surfaces", "coregister"]},
-        {"source_recon": ["beamform"]},
-        {"parcellation": [{"parcellate": {"parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz", "orthogonalisation": "symmetric"}}]},
-        {"coreg": ["coregister"]},
-        {"source_recon": {"name": "fine", "steps": ["beamform"]}},
-        {"parcellation": [{"parcellate": {"parcellation_file": "aparc.annot", "source_method": "minimum_norm"}}]},
-        {"preproc": {"name": "stats", "steps": ["resample"]}},
-    ])
+    config = cfg.load_config(
+        [
+            {"preproc": ["resample"]},
+            {"coreg": ["extract_surfaces", "coregister"]},
+            {"source_recon": ["beamform"]},
+            {
+                "parcellation": [
+                    {
+                        "parcellate": {
+                            "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
+                            "orthogonalisation": "symmetric",
+                        }
+                    }
+                ]
+            },
+            {"coreg": ["coregister"]},
+            {"source_recon": {"name": "fine", "steps": ["beamform"]}},
+            {
+                "parcellation": [
+                    {
+                        "parcellate": {
+                            "parcellation_file": "aparc.annot",
+                            "source_method": "minimum_norm",
+                        }
+                    }
+                ]
+            },
+            {"preproc": {"name": "stats", "steps": ["resample"]}},
+        ]
+    )
     layout = Layout(tmp_path)
     session = {"id": "s1", "head_model_id": "sub-01", "subject": "sub-01"}
     stages = {s.name: s for s in config["stages"]}
@@ -168,7 +191,13 @@ def test_repeated_stages_write_to_their_own_folders(tmp_path):
         return layout.stage_paths(session, stages[name], contexts[name])
 
     first = paths("parcellation")
-    assert first["parc_file"] == tmp_path / "parcellation" / "s1" / "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
+    assert (
+        first["parc_file"]
+        == tmp_path
+        / "parcellation"
+        / "s1"
+        / "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
+    )
     assert first["src_dir"] == tmp_path / "source_recon" / "s1"
     # The second coregistration makes no surfaces: it uses the first's
     assert paths("coreg2")["coreg_dir"] == tmp_path / "coreg2" / "sub-01"
@@ -176,15 +205,25 @@ def test_repeated_stages_write_to_their_own_folders(tmp_path):
     # The second parcellation uses the forward model and filters of the
     # stages before it, and writes the same file name to its own folder
     second = paths("parcellation2")
-    assert second["parc_file"] == tmp_path / "parcellation2" / "s1" / "s1_atlas-aparc_desc-mne_parc-raw.fif"
+    assert (
+        second["parc_file"]
+        == tmp_path / "parcellation2" / "s1" / "s1_atlas-aparc_desc-mne_parc-raw.fif"
+    )
     assert second["coreg_dir"] == tmp_path / "coreg2" / "sub-01"
     assert second["forward_dir"] == tmp_path / "fine" / "sub-01"
     assert second["src_dir"] == tmp_path / "fine" / "s1"
-    assert paths("stats")["preproc_file"] == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
+    assert (
+        paths("stats")["preproc_file"] == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
+    )
     # The sign-flipped data goes next to the original
     flipped = layout.flipped_file(first["parc_file"])
-    assert flipped == first["parc_file"].with_name("s1_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif")
-    assert layout.flipped_file(tmp_path / "x" / "s1_parc-raw.fif").name == "s1_desc-sflip_parc-raw.fif"
+    assert flipped == first["parc_file"].with_name(
+        "s1_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+    )
+    assert (
+        layout.flipped_file(tmp_path / "x" / "s1_parc-raw.fif").name
+        == "s1_desc-sflip_parc-raw.fif"
+    )
     # ... or, for data outside the output directory, to the group stage's
     # folder for the session
     group = next(s for s in cfg.load_config({"group": ["sign_flip"]})["stages"])
@@ -215,7 +254,10 @@ def test_the_list_form_gives_ordered_named_stages():
     config = cfg.load_config(LIST_CONFIG)
     stages = cfg.stages(config)
     assert [(s.section, s.name) for s in stages] == [
-        ("preproc", "preproc"), ("group", "group"), ("preproc", "stats"), ("group", "group2")
+        ("preproc", "preproc"),
+        ("group", "group"),
+        ("preproc", "stats"),
+        ("group", "group2"),
     ]
     assert stages[2].save == ["glm"] and stages[2].level == "session"
     assert stages[3].by == ["subject"] and stages[3].missing == "skip"
@@ -227,7 +269,9 @@ def test_the_list_form_gives_ordered_named_stages():
 
 def test_the_dict_form_is_the_list_in_the_standard_order():
     as_dict = cfg.load_config({"group": [{"sign_flip": {}}], "preproc": ["resample"]})
-    as_list = cfg.load_config([{"preproc": ["resample"]}, {"group": [{"sign_flip": {}}]}])
+    as_list = cfg.load_config(
+        [{"preproc": ["resample"]}, {"group": [{"sign_flip": {}}]}]
+    )
     assert as_dict["stages"] == as_list["stages"]
     # A loaded config is taken as it is
     assert cfg.load_config(as_list) is as_list
@@ -236,13 +280,44 @@ def test_the_dict_form_is_the_list_in_the_standard_order():
 @pytest.mark.parametrize(
     "config, error, match",
     [
-        ([{"preproc": {"name": "my_stats", "steps": ["resample"]}}], ValueError, "letters and digits"),
-        ([{"preproc": {"name": "a", "steps": ["resample"]}}, {"group": {"name": "a", "steps": ["sign_flip"]}}], ValueError, "unique"),
-        ([{"preproc": {"name": "qc", "steps": ["resample"]}}], ValueError, "folders of the output"),
-        ([{"preproc": {"input": "group", "steps": ["resample"]}}], ValueError, "not a stage before it"),
-        ([{"preproc": {"by": "subject", "steps": ["resample"]}}], ValueError, "options of group stages"),
-        ([{"group": {"missing": "maybe", "steps": ["sign_flip"]}}], ValueError, "missing must be"),
-        ([{"group": {"when": "now", "steps": ["sign_flip"]}}], KeyError, "Unknown option"),
+        (
+            [{"preproc": {"name": "my_stats", "steps": ["resample"]}}],
+            ValueError,
+            "letters and digits",
+        ),
+        (
+            [
+                {"preproc": {"name": "a", "steps": ["resample"]}},
+                {"group": {"name": "a", "steps": ["sign_flip"]}},
+            ],
+            ValueError,
+            "unique",
+        ),
+        (
+            [{"preproc": {"name": "qc", "steps": ["resample"]}}],
+            ValueError,
+            "folders of the output",
+        ),
+        (
+            [{"preproc": {"input": "group", "steps": ["resample"]}}],
+            ValueError,
+            "not a stage before it",
+        ),
+        (
+            [{"preproc": {"by": "subject", "steps": ["resample"]}}],
+            ValueError,
+            "options of group stages",
+        ),
+        (
+            [{"group": {"missing": "maybe", "steps": ["sign_flip"]}}],
+            ValueError,
+            "missing must be",
+        ),
+        (
+            [{"group": {"when": "now", "steps": ["sign_flip"]}}],
+            KeyError,
+            "Unknown option",
+        ),
         ([{"preprocessing": ["resample"]}], KeyError, "Unknown config section"),
     ],
 )
@@ -252,11 +327,13 @@ def test_bad_stages_are_refused(config, error, match):
 
 
 def test_an_explicit_name_keeps_the_default_free_for_another():
-    config = cfg.load_config([
-        {"preproc": {"name": "preproc2", "steps": ["resample"]}},
-        {"preproc": ["resample"]},
-        {"preproc": ["resample"]},
-    ])
+    config = cfg.load_config(
+        [
+            {"preproc": {"name": "preproc2", "steps": ["resample"]}},
+            {"preproc": ["resample"]},
+            {"preproc": ["resample"]},
+        ]
+    )
     assert [s.name for s in cfg.stages(config)] == ["preproc2", "preproc", "preproc3"]
 
 
@@ -270,7 +347,9 @@ def test_by_columns_must_be_in_the_sessions():
 def test_the_preprocessed_data_and_surfaces_can_be_elsewhere(tmp_path):
     from osl_ephys.pipeline.layout import Layout
 
-    layout = Layout(tmp_path, preproc_dir="/elsewhere/preproc", surfaces_dir="/elsewhere/surfaces")
+    layout = Layout(
+        tmp_path, preproc_dir="/elsewhere/preproc", surfaces_dir="/elsewhere/surfaces"
+    )
     session = {"id": "s1", "subject": "sub-01"}
     preproc = _stage({"preproc": ["resample"]}, "preproc")
     paths = layout.stage_paths(session, preproc)
@@ -279,4 +358,7 @@ def test_the_preprocessed_data_and_surfaces_can_be_elsewhere(tmp_path):
     assert paths["freesurfer_dir"] == Path("/elsewhere/surfaces")
     # Only the stage named preproc moves
     stats = _stage([{"preproc": {"name": "stats", "steps": ["resample"]}}], "stats")
-    assert layout.preproc_file(session, stats) == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
+    assert (
+        layout.preproc_file(session, stats)
+        == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
+    )

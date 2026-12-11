@@ -109,7 +109,14 @@ def write_label_txt(path, subject, n_components, bad_ics):
     """Write a ``label.txt`` with ``bad_ics`` labelled bad and the other
     components good, in the format the review page saves."""
     bad = sorted(int(i) for i in bad_ics)
-    lines = ["# ICA component labels", f"# subject: {subject}", f"# total ICs: {n_components}", ""]
-    lines += [f"IC{i:03d}: {'bad' if i in bad else 'good'}" for i in range(n_components)]
+    lines = [
+        "# ICA component labels",
+        f"# subject: {subject}",
+        f"# total ICs: {n_components}",
+        "",
+    ]
+    lines += [
+        f"IC{i:03d}: {'bad' if i in bad else 'good'}" for i in range(n_components)
+    ]
     lines += ["", f"bad_ics: [{', '.join(str(i) for i in bad)}]"]
     Path(path).write_text("\n".join(lines))

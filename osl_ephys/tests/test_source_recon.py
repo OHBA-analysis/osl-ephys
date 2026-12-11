@@ -53,13 +53,20 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
         assert (source / "filters-lcmv.h5").exists()
         # Each stage records the files it wrote for the session
         outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in records}
-        assert outputs["coreg"] == {"transform": str(coreg / "head_scaledmri-trans.fif")}
+        assert outputs["coreg"] == {
+            "transform": str(coreg / "head_scaledmri-trans.fif")
+        }
         assert outputs["source_recon"]["forward_model"] == str(source / "model-fwd.fif")
-        assert outputs["source_recon"]["source_grid"] == str(source / "model-mni-grid.nii.gz")
+        assert outputs["source_recon"]["source_grid"] == str(
+            source / "model-mni-grid.nii.gz"
+        )
         assert outputs["parcellation"]["filters"] == str(source / "filters-lcmv.h5")
         assert outputs["parcellation"]["raw"].endswith("_desc-lcmvOrth_parc-raw.fif")
         parc_dir = tmp_path / "parcellation" / id_
-        parc = mne.io.read_raw_fif(parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif", verbose=False)
+        parc = mne.io.read_raw_fif(
+            parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif",
+            verbose=False,
+        )
         assert len(mne.pick_types(parc.info, misc=True)) == 52
         assert get_parcellation(parc.info) == {
             "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
@@ -68,7 +75,9 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             "source_method": "lcmv",
             "orthogonalisation": "symmetric",
         }
-        flipped_file = parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+        flipped_file = (
+            parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+        )
         assert flipped_file.exists()
         # The records of the sign-flipped file put the config back together
         flipped = mne.io.read_info(flipped_file, verbose=False)
@@ -83,10 +92,14 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
 
     for name in ("rank.webp", "sources.webp"):
         assert (tmp_path / "qc" / "src" / "elekta" / name).exists()
-    summary = json.loads((tmp_path / "qc" / "src" / "elekta" / "summary.json").read_text())
+    summary = json.loads(
+        (tmp_path / "qc" / "src" / "elekta" / "summary.json").read_text()
+    )
     assert summary["rank_used"] == 60 and summary["rank_estimated"] >= 60
     report = (tmp_path / "qc" / "report.html").read_text()
-    assert "Head shape distance, mean (mm)" in report and "Match after flipping" in report
+    assert (
+        "Head shape distance, mean (mm)" in report and "Match after flipping" in report
+    )
     assert "Fewest dipoles in a parcel" in report
     assert "Rank of the data" in report and "src/{id}/sources.webp" in report
 
@@ -135,10 +148,13 @@ def test_volumetric_minimum_norm_on_mni152_surfaces(
     # The estimator is in the name: desc-mneOrth, desc-dspmOrth, ...
     parc_dir = tmp_path / "parcellation" / "elekta"
     parc = mne.io.read_raw_fif(
-        parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}Orth_parc-raw.fif", verbose=False
+        parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}Orth_parc-raw.fif",
+        verbose=False,
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 52
-    assert (parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}OrthSflip_parc-raw.fif").exists()
+    assert (
+        parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}OrthSflip_parc-raw.fif"
+    ).exists()
 
 
 def keep_this(dataset, userargs):

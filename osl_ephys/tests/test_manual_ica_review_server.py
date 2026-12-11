@@ -77,7 +77,10 @@ def test_labels_can_be_kept_elsewhere_than_the_pages(tmp_path):
     kept.mkdir(parents=True)
 
     def label_file(subject, name):
-        return kept / f"{subject}_{'ica-labels' if name == 'label.txt' else 'bad-segments'}.txt"
+        return (
+            kept
+            / f"{subject}_{'ica-labels' if name == 'label.txt' else 'bad-segments'}.txt"
+        )
 
     server = create_server("127.0.0.1", 0, tmp_path / "qc" / "ica_review", label_file)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -86,11 +89,15 @@ def test_labels_can_be_kept_elsewhere_than_the_pages(tmp_path):
         with pytest.raises(HTTPError) as error:
             urlopen(_url(server, "/s1/label.txt"), timeout=2)
         assert error.value.code == 404
-        request = Request(_url(server, "/s1/save_label"), data=b"IC000: bad\n", method="POST")
+        request = Request(
+            _url(server, "/s1/save_label"), data=b"IC000: bad\n", method="POST"
+        )
         assert urlopen(request, timeout=2).read() == b"saved"
         assert (kept / "s1_ica-labels.txt").read_text() == "IC000: bad\n"
         assert not (pages / "label.txt").exists()
-        assert urlopen(_url(server, "/s1/label.txt"), timeout=2).read() == b"IC000: bad\n"
+        assert (
+            urlopen(_url(server, "/s1/label.txt"), timeout=2).read() == b"IC000: bad\n"
+        )
     finally:
         server.shutdown()
         server.server_close()

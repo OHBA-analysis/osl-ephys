@@ -41,11 +41,16 @@ def _with_estimator(parc_file, estimator):
     if pattern.search(parc_file.name):
         return parc_file
     found = sorted(
-        f for f in parc_file.parent.glob("*.fif")
-        if pattern.search(f.name) and "Sflip" not in f.name and f.name.split("_desc-")[0] == parc_file.name.split("_desc-")[0]
+        f
+        for f in parc_file.parent.glob("*.fif")
+        if pattern.search(f.name)
+        and "Sflip" not in f.name
+        and f.name.split("_desc-")[0] == parc_file.name.split("_desc-")[0]
     )
     if not found:
-        raise ValueError(f"No parcel time courses made with '{estimator}' next to {parc_file}.")
+        raise ValueError(
+            f"No parcel time courses made with '{estimator}' next to {parc_file}."
+        )
     return found[0]
 
 
@@ -67,7 +72,9 @@ def _parcel_data(raw, picks):
 def _cov(parc_file, n_embeddings, standardize):
     """The time-delay embedded covariance of a parcellated file."""
     raw, picks = _read_parcels(parc_file)
-    return sign_flipping.compute_covariance(_parcel_data(raw, picks), n_embeddings, standardize)
+    return sign_flipping.compute_covariance(
+        _parcel_data(raw, picks), n_embeddings, standardize
+    )
 
 
 def _sign_flip_options(userargs):
@@ -104,7 +111,16 @@ def _write(raw, out, entry, before, after):
     raw.save(str(out), overwrite=True, verbose=False)
 
 
-def _flip_file(parc_file, template_cov, out, n_embeddings, standardize, method, method_kwargs, entry):
+def _flip_file(
+    parc_file,
+    template_cov,
+    out,
+    n_embeddings,
+    standardize,
+    method,
+    method_kwargs,
+    entry,
+):
     """Flip the parcel signs of one file to match the template covariance.
 
     ``entry`` is the record of the step (see
@@ -113,9 +129,15 @@ def _flip_file(parc_file, template_cov, out, n_embeddings, standardize, method, 
     after flipping.
     """
     raw, picks = _read_parcels(parc_file)
-    cov = sign_flipping.compute_covariance(_parcel_data(raw, picks), n_embeddings, standardize)
-    before = sign_flipping.covariance_matrix_correlation(cov, template_cov, diag_offset=n_embeddings)
-    flips, after = sign_flipping.find_flips(cov, template_cov, n_embeddings, method, **method_kwargs)
+    cov = sign_flipping.compute_covariance(
+        _parcel_data(raw, picks), n_embeddings, standardize
+    )
+    before = sign_flipping.covariance_matrix_correlation(
+        cov, template_cov, diag_offset=n_embeddings
+    )
+    flips, after = sign_flipping.find_flips(
+        cov, template_cov, n_embeddings, method, **method_kwargs
+    )
     logger.info(f"Template correlation {before:.3f} -> {after:.3f} ({method})")
     raw._data[picks] *= np.asarray(flips)[:, None]
     _write(raw, out, entry, before, after)
@@ -125,7 +147,9 @@ def _flip_file(parc_file, template_cov, out, n_embeddings, standardize, method, 
 def _copy_template(parc_file, out, template_cov, n_embeddings, entry):
     """Save the template session unflipped (it is not aligned to itself)."""
     raw, _ = _read_parcels(parc_file)
-    corr = sign_flipping.covariance_matrix_correlation(template_cov, template_cov, diag_offset=n_embeddings)
+    corr = sign_flipping.covariance_matrix_correlation(
+        template_cov, template_cov, diag_offset=n_embeddings
+    )
     _write(raw, out, entry, corr, corr)
     return float(corr), float(corr)
 
@@ -157,14 +181,18 @@ def fix_sign_ambiguity(dataset, userargs):
     id_ = dataset["session"]["id"]
     own = Path(dataset.get("outputs", {}).get("raw") or dataset["paths"]["input_file"])
     own = _with_estimator(own, estimator)
-    template_file = own.parent.parent / template / own.name.replace(f"{id_}_", f"{template}_", 1)
+    template_file = (
+        own.parent.parent / template / own.name.replace(f"{id_}_", f"{template}_", 1)
+    )
     cov = _cov(template_file, n_embeddings, standardize)
     out = _flipped_file(dataset, own, dataset["session"])
     entry["sign_flip"] = {"template": template, "method": method}
     if id_ == template:
         _copy_template(own, out, cov, n_embeddings, entry)
     else:
-        _flip_file(own, cov, out, n_embeddings, standardize, method, method_kwargs, entry)
+        _flip_file(
+            own, cov, out, n_embeddings, standardize, method, method_kwargs, entry
+        )
     dataset.setdefault("outputs", {})["raw"] = str(out)
     return dataset
 
@@ -200,12 +228,16 @@ def sign_flip(dataset, userargs):
             f"{len(parc_files)} found."
         )
     if template is not None and template not in parc_files:
-        raise ValueError(f"The template session '{template}' has no parcel time courses.")
+        raise ValueError(
+            f"The template session '{template}' has no parcel time courses."
+        )
     covs = {id_: _cov(f, n_embeddings, standardize) for id_, f in parc_files.items()}
     if template is None:
         ids = list(covs)
         index = sign_flipping.find_template(
-            np.stack([covs[id_] for id_ in ids]), diag_offset=n_embeddings, use_tqdm=False
+            np.stack([covs[id_] for id_ in ids]),
+            diag_offset=n_embeddings,
+            use_tqdm=False,
         )
         template = ids[index]
         logger.info(f"Template session: {template}")
@@ -216,13 +248,23 @@ def sign_flip(dataset, userargs):
     for id_, f in parc_files.items():
         out = _flipped_file(dataset, f, sessions[id_])
         entry = provenance.record(
-            "group", steps=steps, stage=stage, sign_flip={"template": template, "method": method}
+            "group",
+            steps=steps,
+            stage=stage,
+            sign_flip={"template": template, "method": method},
         )
         if id_ == template:
             before, after = _copy_template(f, out, covs[template], n_embeddings, entry)
         else:
             before, after = _flip_file(
-                f, covs[template], out, n_embeddings, standardize, method, method_kwargs, entry
+                f,
+                covs[template],
+                out,
+                n_embeddings,
+                standardize,
+                method,
+                method_kwargs,
+                entry,
             )
         results[id_] = {"before": before, "after": after}
         dataset.setdefault("outputs", {}).setdefault(id_, {})["raw"] = str(out)

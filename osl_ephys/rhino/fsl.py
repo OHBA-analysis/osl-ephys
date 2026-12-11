@@ -55,7 +55,9 @@ def check_fsl():
         directory = os.path.expanduser(location)
         if os.path.isfile(os.path.join(directory, "etc", "fslversion")):
             setup_fsl(directory)
-            logger.info(f"Using the FSL installation in {directory} (FSLDIR is not set)")
+            logger.info(
+                f"Using the FSL installation in {directory} (FSLDIR is not set)"
+            )
             return
     raise RuntimeError(
         "This step needs FSL, but FSLDIR is not set and FSL is not in "

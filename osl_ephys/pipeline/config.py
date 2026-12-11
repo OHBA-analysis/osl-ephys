@@ -207,7 +207,9 @@ def _read(config):
         except (UnicodeDecodeError, FileNotFoundError, OSError):
             config = yaml.load(config, Loader=yaml.FullLoader)
     if not isinstance(config, (dict, list)):
-        raise TypeError(f"A config is a list of stages or a dict of sections, got {config!r}.")
+        raise TypeError(
+            f"A config is a list of stages or a dict of sections, got {config!r}."
+        )
     return config
 
 
@@ -248,7 +250,9 @@ def _parse_list(items):
             meta.update(value or {})
             continue
         if key not in SECTION_ORDER:
-            raise KeyError(f"Unknown config section '{key}'; sections are {SECTION_ORDER}.")
+            raise KeyError(
+                f"Unknown config section '{key}'; sections are {SECTION_ORDER}."
+            )
         options = dict(value) if isinstance(value, dict) else {"steps": value}
         unknown = set(options) - set(_STAGE_OPTIONS)
         if unknown:
@@ -272,7 +276,9 @@ def _parse_list(items):
                 "runs on each session."
             )
         if stage.missing not in _MISSING:
-            raise ValueError(f"missing must be one of {_MISSING}, got {stage.missing!r}.")
+            raise ValueError(
+                f"missing must be one of {_MISSING}, got {stage.missing!r}."
+            )
         stages.append(stage)
     meta.setdefault("event_codes", None)
     meta.setdefault("versions", None)
@@ -313,7 +319,9 @@ def _name_stages(stages):
         raise ValueError(f"Stage names must be unique; repeated: {duplicates}.")
     reserved = [name for name in taken if name in _RESERVED]
     if reserved:
-        raise ValueError(f"Stage name(s) {reserved} are folders of the output directory.")
+        raise ValueError(
+            f"Stage name(s) {reserved} are folders of the output directory."
+        )
     for i, stage in enumerate(stages):
         if stage.input is not None and stage.input not in [s.name for s in stages[:i]]:
             raise ValueError(
@@ -348,7 +356,9 @@ def stages(config: dict, section: str | None = None) -> list[Stage]:
 def to_config(config: dict) -> list:
     """A loaded config in the list form, e.g. to write it out or record it."""
     meta = {k: v for k, v in config["meta"].items() if v not in (None, "None")}
-    return ([{"meta": meta}] if meta else []) + [s.to_config() for s in config["stages"]]
+    return ([{"meta": meta}] if meta else []) + [
+        s.to_config() for s in config["stages"]
+    ]
 
 
 def validate(
@@ -374,7 +384,9 @@ def validate(
     """
     for stage in config["stages"]:
         for name, kwargs in stage.steps:
-            target = kwargs.get("target", "raw") if stage.section == "preproc" else "raw"
+            target = (
+                kwargs.get("target", "raw") if stage.section == "preproc" else "raw"
+            )
             registry.find_function(name, stage.section, extra_funcs, target=target)
         if columns is not None and stage.by:
             absent = [c for c in stage.by if c not in columns]

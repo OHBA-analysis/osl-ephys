@@ -89,6 +89,7 @@ def serve_review(outdir, host="127.0.0.1", port=8000):
         raise FileNotFoundError(
             f"No review pages under {root}; run the manual_ica step first."
         )
+
     def label_file(id, name):
         labels, bads = label_files(outdir, id)
         return labels if name == "label.txt" else bads

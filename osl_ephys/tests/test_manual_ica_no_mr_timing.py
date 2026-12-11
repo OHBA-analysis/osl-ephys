@@ -125,18 +125,32 @@ def _eeg_raw():
     return raw
 
 
-def test_manual_ica_reviews_an_existing_ica_with_prefilled_labels(tmp_path, monkeypatch):
+def test_manual_ica_reviews_an_existing_ica_with_prefilled_labels(
+    tmp_path, monkeypatch
+):
     ica_module = importlib.import_module("osl_ephys.preproc.ica.manual.ica")
-    for name in ("_plot_ic_summary", "_render_ic_topo", "_render_ic_zoom", "_render_zoom_clean"):
+    for name in (
+        "_plot_ic_summary",
+        "_render_ic_topo",
+        "_render_ic_zoom",
+        "_render_zoom_clean",
+    ):
         monkeypatch.setattr(ica_module, name, lambda *args, **kwargs: None)
     raw = _eeg_raw()
     ica = mne.preprocessing.ICA(n_components=3, random_state=0)
     ica.fit(raw, verbose=False)
     ica.exclude = [2]
     # A second fit would give a different decomposition: fail if one is attempted
-    monkeypatch.setattr(mne.preprocessing.ICA, "fit", lambda *a, **k: pytest.fail("refitted"))
+    monkeypatch.setattr(
+        mne.preprocessing.ICA, "fit", lambda *a, **k: pytest.fail("refitted")
+    )
 
-    userargs = {"outdir": tmp_path, "fit": False, "prefill_labels": True, "zoom_window": 30}
+    userargs = {
+        "outdir": tmp_path,
+        "fit": False,
+        "prefill_labels": True,
+        "zoom_window": 30,
+    }
     result = ica_module.manual_ica({"raw": raw, "ica": ica, "subject": "s"}, userargs)
 
     assert result["ica"] is ica

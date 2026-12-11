@@ -136,12 +136,19 @@ def run_batch(
 
     # The stages named as the output directory has them, and added to its record
     recorded = recorded_layout(outdir)
-    if layout is not None and recorded is not None and layout != recorded and record.load(outdir / "pipeline.json"):
+    if (
+        layout is not None
+        and recorded is not None
+        and layout != recorded
+        and record.load(outdir / "pipeline.json")
+    ):
         raise ValueError(
             f"{outdir} has the '{recorded}' layout; it cannot be written with the "
             f"'{layout}' layout. Use another output directory."
         )
-    layout = make_layout(outdir, layout, preproc_dir=preproc_dir, surfaces_dir=surfaces_dir)
+    layout = make_layout(
+        outdir, layout, preproc_dir=preproc_dir, surfaces_dir=surfaces_dir
+    )
     stages, pipeline = record.resolve(
         cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
@@ -182,7 +189,14 @@ def run_batch(
         todo = [s for s in sessions if s["id"] not in failed]
         if block[0].level == "group":
             failed |= _run_group(
-                block[0], sessions, failed, layout, pipeline, extra_funcs, overwrite, qc_dir
+                block[0],
+                sessions,
+                failed,
+                layout,
+                pipeline,
+                extra_funcs,
+                overwrite,
+                qc_dir,
             )
             continue
         # Steps that run once per subject go first, on the first session of
@@ -193,14 +207,18 @@ def run_batch(
         if subject_stages:
             firsts = [group[0] for group in manifest.by_subject(todo).values()]
             runner.run(
-                partial(_process, config={"meta": meta, "stages": subject_stages}, **common),
+                partial(
+                    _process, config={"meta": meta, "stages": subject_stages}, **common
+                ),
                 firsts,
                 n_workers,
                 block_logs / "subjects",
             )
         if session_stages:
             results = runner.run(
-                partial(_process, config={"meta": meta, "stages": session_stages}, **common),
+                partial(
+                    _process, config={"meta": meta, "stages": session_stages}, **common
+                ),
                 todo,
                 n_workers,
                 block_logs,
@@ -371,7 +389,9 @@ class MissingInputs(ValueError):
     group stage without ``by`` and with ``missing: error`` (the default)."""
 
 
-def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite, qc_dir):
+def _run_group(
+    stage, sessions, failed, layout, pipeline, extra_funcs, overwrite, qc_dir
+):
     """Run a group stage: once on all sessions, or with ``by`` once per unit
     (e.g. per subject).
 
@@ -404,7 +424,9 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
     unit_failed = set()
     for unit, members in units.items():
         label = f"'{stage.name}'" + (f" ({unit})" if unit else "")
-        inputs = {s["id"]: chain.session_inputs(layout, s, pipeline, stage) for s in members}
+        inputs = {
+            s["id"]: chain.session_inputs(layout, s, pipeline, stage) for s in members
+        }
         missing = [
             s["id"]
             for s in members
@@ -435,11 +457,18 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
         group_dir = Path(outbase).parent
         unit_qc = None
         if qc_dir is not None:
-            unit_qc = Path(qc_dir) / stage.name / unit if unit else Path(qc_dir) / stage.name
+            unit_qc = (
+                Path(qc_dir) / stage.name / unit if unit else Path(qc_dir) / stage.name
+            )
         dataset = {
-            "raw": [str(inputs[s["id"]]["raw"]) for s in ok if "raw" in inputs[s["id"]]],
-            "glm": [str(inputs[s["id"]]["glm"]) for s in ok if "glm" in inputs[s["id"]]] or None,
-            "inputs": {s["id"]: {k: str(v) for k, v in inputs[s["id"]].items()} for s in ok},
+            "raw": [
+                str(inputs[s["id"]]["raw"]) for s in ok if "raw" in inputs[s["id"]]
+            ],
+            "glm": [str(inputs[s["id"]]["glm"]) for s in ok if "glm" in inputs[s["id"]]]
+            or None,
+            "inputs": {
+                s["id"]: {k: str(v) for k, v in inputs[s["id"]].items()} for s in ok
+            },
             "outputs": {},
             "left_out": missing,
             "covs": manifest.covariates(ok),
@@ -473,8 +502,15 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
             continue
         _save_group_figures(dataset["fig"], made_by, outbase, unit_qc)
         # Only what the steps produced is written
-        produced = [k for k in dataset if k not in given and k not in ("fig", "template")]
-        sources = [str(inputs[s["id"]][k]) for s in ok for k in ("raw", "glm") if k in inputs[s["id"]]]
+        produced = [
+            k for k in dataset if k not in given and k not in ("fig", "template")
+        ]
+        sources = [
+            str(inputs[s["id"]][k])
+            for s in ok
+            for k in ("raw", "glm")
+            if k in inputs[s["id"]]
+        ]
         if produced:
             group_dir.mkdir(parents=True, exist_ok=True)
             written = write_dataset(
@@ -485,7 +521,9 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
                 overwrite=overwrite,
                 skip=[k for k in dataset if k not in produced],
             )
-            layout.describe_group(stage, [v for v in written.values() if isinstance(v, str)], sources)
+            layout.describe_group(
+                stage, [v for v in written.values() if isinstance(v, str)], sources
+            )
         for session in ok:
             outputs = dataset["outputs"].get(session["id"], {})
             provenance.write_record(

@@ -123,7 +123,9 @@ def parcellate(dataset, userargs):
                 "n_empty_parcels": int((counts == 0).sum()),
                 "dipoles_per_parcel": counts.tolist(),
             },
-            folder=qc_folder(dataset["stage"], "parc") if "stage" in dataset else "parc",
+            folder=(
+                qc_folder(dataset["stage"], "parc") if "stage" in dataset else "parc"
+            ),
         )
     return dataset
 

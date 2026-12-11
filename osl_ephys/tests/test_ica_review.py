@@ -30,7 +30,9 @@ def test_the_gui_route_applies_the_saved_exclusions(run):
     assert sessions_with_ica(outdir) == ["elekta"]
     message = apply_review(outdir, "elekta")
     assert message.startswith("ok")
-    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif")
+    cleaned = mne.io.read_raw_fif(
+        outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif"
+    )
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
     _check_recorded(outdir, cleaned, [0, 1])
 
@@ -46,7 +48,9 @@ def test_the_browser_route_reads_the_label_file(run):
     review.joinpath("elekta_bad-segments.txt").write_text("1.0 2.0\n")
     message = apply_review(outdir, "elekta")
     assert message.startswith("ok")
-    cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif")
+    cleaned = mne.io.read_raw_fif(
+        outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif"
+    )
     assert not np.allclose(cleaned.get_data(), raw.get_data(), rtol=1e-3, atol=0)
     assert "BAD_manual" in cleaned.annotations.description
     _check_recorded(outdir, cleaned, [0, 1])
@@ -62,7 +66,9 @@ def _check_recorded(outdir, cleaned, exclude):
     assert sorted(saved.exclude) == exclude and saved.labels_["manual"] == exclude
     (entry,) = provenance.read_blocks(cleaned.info, "preproc")[-1:]
     assert entry["config"]["preproc"][0]["apply_manual_ica"]["exclude"] == exclude
-    summary = json.loads((outdir / "qc" / "preproc" / "elekta" / "summary.json").read_text())
+    summary = json.loads(
+        (outdir / "qc" / "preproc" / "elekta" / "summary.json").read_text()
+    )
     assert summary["ica_n_excluded"] == len(exclude)
     # What the preprocessing saved and this does not work out is kept
     assert summary["n_epochs"] == 7
@@ -92,7 +98,9 @@ preproc:
   - resample: {sfreq: 100}
   - manual_ica: {picks: mag, n_components: 3, zoom_window: 30, prefill_labels: true}
 """
-    results = run_batch(config, [files.test_data.elekta], outdir, n_workers=1, qc_dir=False)
+    results = run_batch(
+        config, [files.test_data.elekta], outdir, n_workers=1, qc_dir=False
+    )
     assert results[0][1] == "ok", results
     id_ = results[0][0]
     assert (outdir / "qc" / "ica_review" / id_ / "single_ic.html").exists()

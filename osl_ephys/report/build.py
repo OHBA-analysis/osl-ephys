@@ -21,7 +21,9 @@ LOG_LINES = 40
 # ---- The stages and their lanes -------------------------------------------------
 
 
-def recorded_stages(qc_dir: Path, outdir: Path | None = None, sessions=None) -> list[dict]:
+def recorded_stages(
+    qc_dir: Path, outdir: Path | None = None, sessions=None
+) -> list[dict]:
     """The stages whose QC is in the QC directory, in the order they ran.
 
     Runs record their stages in ``qc_dir/pipeline.json`` (see
@@ -46,7 +48,13 @@ def recorded_stages(qc_dir: Path, outdir: Path | None = None, sessions=None) -> 
     ]:
         if any((qc_dir / f).is_dir() for f in folders):
             level = "group" if section == "group" else "session"
-            stage = {"name": section, "section": section, "level": level, "by": None, "steps": []}
+            stage = {
+                "name": section,
+                "section": section,
+                "level": level,
+                "by": None,
+                "steps": [],
+            }
             stage.update(recorded.get(section, {}))
             found.append(stage)
     return found
@@ -66,7 +74,9 @@ def _recorded_in_data(outdir, sessions) -> dict:
     # The data files the session's stages wrote, the last first
     written = [
         path
-        for entry in reversed(provenance.read_records(make_layout(outdir).record_file(sessions[0])))
+        for entry in reversed(
+            provenance.read_records(make_layout(outdir).record_file(sessions[0]))
+        )
         for kind, path in (entry.get("outputs") or {}).items()
         if kind == "raw" and str(path).endswith(".fif")
     ]
@@ -84,8 +94,11 @@ def _recorded_in_data(outdir, sessions) -> dict:
             continue
         steps = value.get("steps", []) if isinstance(value, dict) else value or []
         names = [next(iter(s)) if isinstance(s, dict) else s for s in steps]
-        found[section] = {"config": {section: steps}, "steps": names,
-                          "code": {k: v for k, v in code.items() if k in names}}
+        found[section] = {
+            "config": {section: steps},
+            "steps": names,
+            "code": {k: v for k, v in code.items() if k in names},
+        }
     return found
 
 
@@ -109,8 +122,15 @@ def _steps(stage: dict) -> list[dict]:
         except LookupError:
             per, custom = "session", True
         code = (stage.get("code") or {}).get(name)
-        out.append({"name": name, "options": options, "custom": custom or code is not None,
-                    "per": per, "code": code})
+        out.append(
+            {
+                "name": name,
+                "options": options,
+                "custom": custom or code is not None,
+                "per": per,
+                "code": code,
+            }
+        )
     return out
 
 
@@ -126,7 +146,10 @@ def _lane(stage: dict) -> str:
 def lanes(keys) -> list[dict]:
     """The lanes in the order of the pipeline's levels, with their colours."""
     order = ["session", "subject", "visit"]
-    keys = sorted(set(keys), key=lambda k: (order.index(k) if k in order else len(order), k == "all"))
+    keys = sorted(
+        set(keys),
+        key=lambda k: (order.index(k) if k in order else len(order), k == "all"),
+    )
     out, others = [], iter(content.OTHER_COLOURS * 4)
     for key in keys:
         colour = content.LANE_COLOURS.get(key) or next(others)
@@ -138,7 +161,15 @@ def lanes(keys) -> list[dict]:
             label, sub = "Per subject", "shared by its sessions"
         else:
             label, sub = f"Per {key.replace('_', ' and ')}", "its sessions together"
-        out.append({"key": key, "label": label, "sub": sub, "colour": colour, "light": _light(colour)})
+        out.append(
+            {
+                "key": key,
+                "label": label,
+                "sub": sub,
+                "colour": colour,
+                "light": _light(colour),
+            }
+        )
     return out
 
 
@@ -163,7 +194,14 @@ def complete_sessions(sessions: list[dict], outdir: Path | None) -> list[dict]:
             from osl_ephys.pipeline.chain import RECORDED_COLUMNS
 
             recorded = next(
-                (e for e in provenance.read_records(make_layout(outdir).record_file(session)) if e["section"] == "session"), {}
+                (
+                    e
+                    for e in provenance.read_records(
+                        make_layout(outdir).record_file(session)
+                    )
+                    if e["section"] == "session"
+                ),
+                {},
             )
             for key in RECORDED_COLUMNS:
                 if key in recorded and key not in session:
@@ -185,18 +223,28 @@ def copy_plots(sessions: list[dict], qc_dir: Path, outdir: Path) -> None:
     for subject in sorted({s["subject"] for s in sessions}):
         surfaces_dir = layout.surfaces_dir({"id": subject, "subject": subject})
         for name in ("surfaces", "mni_registration"):
-            copies.append((surfaces_dir / f"{name}.png", qc_dir / "surfaces" / subject / f"{name}.webp"))
+            copies.append(
+                (
+                    surfaces_dir / f"{name}.png",
+                    qc_dir / "surfaces" / subject / f"{name}.webp",
+                )
+            )
     for head_model in sorted({s["head_model_id"] for s in sessions}):
         # The folder of a head model, found through one of its sessions
         member = next(s for s in sessions if s["head_model_id"] == head_model)
         coreg_dir = layout.coreg_dir(member)
-        copies.append((coreg_dir / "coreg.png", qc_dir / "coreg" / head_model / "coreg.webp"))
+        copies.append(
+            (coreg_dir / "coreg.png", qc_dir / "coreg" / head_model / "coreg.webp")
+        )
 
     def copy(files):
         source, destination = files
         if not source.exists():
             return
-        if destination.exists() and destination.stat().st_mtime >= source.stat().st_mtime:
+        if (
+            destination.exists()
+            and destination.stat().st_mtime >= source.stat().st_mtime
+        ):
             return
         destination.parent.mkdir(parents=True, exist_ok=True)
         # Moved into place when complete, so an interrupted copy is redone
@@ -236,13 +284,17 @@ def _discovered(qc_dir: Path, folder: str, pattern: str) -> list[str]:
     return [f"{folder}/{{id}}/{name}" for name in names]
 
 
-def _tabs(qc_dir: Path, templates, folder: str, extra: dict | None = None) -> list[dict]:
+def _tabs(
+    qc_dir: Path, templates, folder: str, extra: dict | None = None
+) -> list[dict]:
     """A stage's tabs with the plots any session saved: those of the
     templates, and extra plots by tab. A tab without plots is left out,
     unless it has a panel."""
     tabs = []
     for name, card, plots in templates:
-        plots = [p.replace("{folder}", folder) for p in plots] + (extra or {}).get(name, [])
+        plots = [p.replace("{folder}", folder) for p in plots] + (extra or {}).get(
+            name, []
+        )
         plots = [p for p in plots if _any_saved(qc_dir, p)]
         if plots or card:
             tabs.append({"name": name, "card": card, "plots": plots})
@@ -250,8 +302,10 @@ def _tabs(qc_dir: Path, templates, folder: str, extra: dict | None = None) -> li
         if name not in [t["name"] for t in tabs]:
             plots = [p for p in plots if _any_saved(qc_dir, p)]
             if plots:
-                tabs.insert(len(tabs) - 1 if tabs and tabs[-1]["name"] == "Log" else len(tabs),
-                            {"name": name, "card": None, "plots": plots})
+                tabs.insert(
+                    len(tabs) - 1 if tabs and tabs[-1]["name"] == "Log" else len(tabs),
+                    {"name": name, "card": None, "plots": plots},
+                )
     return tabs
 
 
@@ -261,7 +315,9 @@ def _custom_plots(qc_dir: Path, stage_name: str, folder: str | None) -> list[str
     qc_dir/custom/<id>/<stage>_<name>.webp."""
     plots = _discovered(qc_dir, folder, "custom_*.webp") if folder else []
     if (qc_dir / "custom").is_dir():
-        names = sorted({p.name for p in (qc_dir / "custom").glob(f"*/{stage_name}_*.webp")})
+        names = sorted(
+            {p.name for p in (qc_dir / "custom").glob(f"*/{stage_name}_*.webp")}
+        )
         plots += [f"custom/{{id}}/{name}" for name in names]
     return plots
 
@@ -303,7 +359,11 @@ def _log_tail(outdir: Path | None, stage: dict, id_: str) -> dict | None:
 
 
 def _number(value):
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return (
+        value
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else None
+    )
 
 
 def _preproc_values(summary: dict) -> dict:
@@ -324,22 +384,52 @@ def _preproc_values(summary: dict) -> dict:
         "ica_total": s.get("ica_n_excluded"),
         "ica_ecg": kinds.get("ECG", 0) if "ica_n_excluded_by_kind" in s else None,
         "ica_eog": kinds.get("EOG", 0) if "ica_n_excluded_by_kind" in s else None,
-        "heart_rate": round(s["n_ecg_events"] / minutes, 1) if minutes and s.get("n_ecg_events") is not None else None,
-        "blink_rate": round(s["n_eog_events"] / minutes, 1) if minutes and s.get("n_eog_events") is not None else None,
+        "heart_rate": (
+            round(s["n_ecg_events"] / minutes, 1)
+            if minutes and s.get("n_ecg_events") is not None
+            else None
+        ),
+        "blink_rate": (
+            round(s["n_eog_events"] / minutes, 1)
+            if minutes and s.get("n_eog_events") is not None
+            else None
+        ),
         "head_movement": s.get("head_movement_mm"),
         "n_epochs": n_epochs,
         "min_condition": min(epochs.values()) if epochs else None,
-        "dropped_pct": round(100 * dropped / (n_epochs + dropped), 1) if n_epochs is not None and dropped is not None and n_epochs + dropped else None,
+        "dropped_pct": (
+            round(100 * dropped / (n_epochs + dropped), 1)
+            if n_epochs is not None and dropped is not None and n_epochs + dropped
+            else None
+        ),
     }
     return {k: v for k, v in values.items() if v is not None}
 
 
 def _preproc_details(summary: dict) -> dict:
     """The facts of a session's Summary and Artefacts panels."""
-    keys = ("sfreq", "total_duration_s", "channel_types", "n_hpi_coils", "digitisation", "events", "event_names",
-            "bad_percent", "bad_percent_mag", "bad_percent_grad", "bad_percent_eeg", "bad_channels",
-            "ica_n_components", "ica_rejected", "ica_n_excluded", "n_ecg_events", "n_eog_events",
-            "epochs_per_condition", "n_epochs_dropped", "meas_month")
+    keys = (
+        "sfreq",
+        "total_duration_s",
+        "channel_types",
+        "n_hpi_coils",
+        "digitisation",
+        "events",
+        "event_names",
+        "bad_percent",
+        "bad_percent_mag",
+        "bad_percent_grad",
+        "bad_percent_eeg",
+        "bad_channels",
+        "ica_n_components",
+        "ica_rejected",
+        "ica_n_excluded",
+        "n_ecg_events",
+        "n_eog_events",
+        "epochs_per_condition",
+        "n_epochs_dropped",
+        "meas_month",
+    )
     return {k: summary[k] for k in keys if k in summary}
 
 
@@ -350,7 +440,9 @@ def _columns(keys: list[str]) -> list[dict]:
 
 def _keep_present(columns: list[dict], rows: list[dict]) -> list[dict]:
     """The columns any row has a value for."""
-    return [c for c in columns if any(r["values"].get(c["key"]) is not None for r in rows)]
+    return [
+        c for c in columns if any(r["values"].get(c["key"]) is not None for r in rows)
+    ]
 
 
 def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
@@ -375,24 +467,56 @@ def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
         if first:
             # The manifest's own columns (e.g. notes taken at the scanner)
             for key, value in session.items():
-                if key not in content.MANIFEST_COLUMNS and isinstance(value, (str, int, float, bool)):
+                if key not in content.MANIFEST_COLUMNS and isinstance(
+                    value, (str, int, float, bool)
+                ):
                     values[key] = value
         if metrics is not None and session["id"] in metrics.index:
-            values.update({k: _number(v) if _number(v) is not None else v for k, v in metrics.loc[session["id"]].items()})
-        rows.append(_row(session, values, _preproc_details(summary), _log_tail(outdir, stage, session["id"])))
+            values.update(
+                {
+                    k: _number(v) if _number(v) is not None else v
+                    for k, v in metrics.loc[session["id"]].items()
+                }
+            )
+        rows.append(
+            _row(
+                session,
+                values,
+                _preproc_details(summary),
+                _log_tail(outdir, stage, session["id"]),
+            )
+        )
     # The manifest's and the caller's own columns, after the stage's
-    extra = list(OrderedDict.fromkeys(k for r in rows for k in r["values"] if k not in keys and k not in content.METRICS))
+    extra = list(
+        OrderedDict.fromkeys(
+            k
+            for r in rows
+            for k in r["values"]
+            if k not in keys and k not in content.METRICS
+        )
+    )
     columns = _keep_present(_columns(keys) + _columns(extra), rows)
-    tabs = _tabs(qc_dir, content.PREPROC_TABS, folder, {
-        "Artefacts": _discovered(qc_dir, folder, "ica_[0-9]*.webp"),
-        **_split_design(_custom_plots(qc_dir, stage["name"], folder)),
-    })
+    tabs = _tabs(
+        qc_dir,
+        content.PREPROC_TABS,
+        folder,
+        {
+            "Artefacts": _discovered(qc_dir, folder, "ica_[0-9]*.webp"),
+            **_split_design(_custom_plots(qc_dir, stage["name"], folder)),
+        },
+    )
     return {"table": "sessions", "columns": columns, "rows": rows, "tabs": tabs}
 
 
 def _row(session, values, details=None, log=None):
-    return {"id": session["id"], "subject": session["subject"], "head_model": session["head_model_id"],
-            "values": values, "details": details or {}, "log": log}
+    return {
+        "id": session["id"],
+        "subject": session["subject"],
+        "head_model": session["head_model_id"],
+        "values": values,
+        "details": details or {},
+        "log": log,
+    }
 
 
 def coreg_view(stage, sessions, qc_dir, outdir):
@@ -401,14 +525,33 @@ def coreg_view(stage, sessions, qc_dir, outdir):
     for session in sessions:
         coreg = {}
         if outdir is not None:
-            coreg = read_json(make_layout(outdir).coreg_dir(session, stage["name"]) / "coreg.json")
-        values = {"coreg_rms": (coreg or {}).get("rms"), "coreg_max": (coreg or {}).get("max")}
-        rows.append(_row(session, {k: v for k, v in values.items() if v is not None},
-                         log=_log_tail(outdir, stage, session["id"])))
-    tabs = _tabs(qc_dir, content.COREG_TABS, "coreg",
-                 {"Custom": _custom_plots(qc_dir, stage["name"], None)})
-    return {"table": "sessions", "columns": _keep_present(_columns(["coreg_rms", "coreg_max"]), rows),
-            "rows": rows, "tabs": tabs, "head_model_tabs": ["Coregistration"]}
+            coreg = read_json(
+                make_layout(outdir).coreg_dir(session, stage["name"]) / "coreg.json"
+            )
+        values = {
+            "coreg_rms": (coreg or {}).get("rms"),
+            "coreg_max": (coreg or {}).get("max"),
+        }
+        rows.append(
+            _row(
+                session,
+                {k: v for k, v in values.items() if v is not None},
+                log=_log_tail(outdir, stage, session["id"]),
+            )
+        )
+    tabs = _tabs(
+        qc_dir,
+        content.COREG_TABS,
+        "coreg",
+        {"Custom": _custom_plots(qc_dir, stage["name"], None)},
+    )
+    return {
+        "table": "sessions",
+        "columns": _keep_present(_columns(["coreg_rms", "coreg_max"]), rows),
+        "rows": rows,
+        "tabs": tabs,
+        "head_model_tabs": ["Coregistration"],
+    }
 
 
 def surfaces_view(stage, sessions, qc_dir, outdir):
@@ -416,23 +559,50 @@ def surfaces_view(stage, sessions, qc_dir, outdir):
     MRI and their registration to MNI space."""
     rows = []
     for subject, members in _group(sessions, ["subject"]).items():
-        surfaces_dir = make_layout(outdir).surfaces_dir({"id": subject, "subject": subject}) if outdir else None
-        reg = (read_json(surfaces_dir / "mni_registration.json") if surfaces_dir else None) or {}
+        surfaces_dir = (
+            make_layout(outdir).surfaces_dir({"id": subject, "subject": subject})
+            if outdir
+            else None
+        )
+        reg = (
+            read_json(surfaces_dir / "mni_registration.json") if surfaces_dir else None
+        ) or {}
         used = reg.get("used")
-        values = {"sessions": len(members), "registration": used,
-                  "mni_overlap": (reg.get(used) or {}).get("dice"),
-                  "mni_mi": (reg.get(used) or {}).get("mutual_information")}
-        rows.append({"id": subject, "subject": subject, "head_model": subject,
-                     "values": {k: v for k, v in values.items() if v is not None}, "details": {}, "log": None})
+        values = {
+            "sessions": len(members),
+            "registration": used,
+            "mni_overlap": (reg.get(used) or {}).get("dice"),
+            "mni_mi": (reg.get(used) or {}).get("mutual_information"),
+        }
+        rows.append(
+            {
+                "id": subject,
+                "subject": subject,
+                "head_model": subject,
+                "values": {k: v for k, v in values.items() if v is not None},
+                "details": {},
+                "log": None,
+            }
+        )
     tabs = _tabs(qc_dir, content.SURFACES_TABS, "surfaces")
-    return {"table": "subjects", "columns": _keep_present(_columns(["sessions", "registration", "mni_overlap", "mni_mi"]), rows),
-            "rows": rows, "tabs": tabs}
+    return {
+        "table": "subjects",
+        "columns": _keep_present(
+            _columns(["sessions", "registration", "mni_overlap", "mni_mi"]), rows
+        ),
+        "rows": rows,
+        "tabs": tabs,
+    }
 
 
 def _source_values(summary: dict) -> dict:
     """The beamformer's numbers, from its QC summary."""
     used, estimated = summary.get("rank_used"), summary.get("rank_estimated")
-    values = {"rank_used": used, "rank_estimated": estimated, "n_dipoles": summary.get("n_dipoles")}
+    values = {
+        "rank_used": used,
+        "rank_estimated": estimated,
+        "n_dipoles": summary.get("n_dipoles"),
+    }
     if used is not None and estimated is not None:
         values["rank_excess"] = max(0, used - estimated)
     return {k: v for k, v in values.items() if v is not None}
@@ -449,10 +619,26 @@ def source_recon_view(stage, sessions, qc_dir, outdir):
     rows = []
     for session in sessions:
         summary = read_json(qc_dir / folder / session["id"] / "summary.json") or {}
-        rows.append(_row(session, _source_values(summary), log=_log_tail(outdir, stage, session["id"])))
-    tabs = _tabs(qc_dir, content.SOURCE_RECON_TABS, folder, {"Custom": _custom_plots(qc_dir, stage["name"], None)})
+        rows.append(
+            _row(
+                session,
+                _source_values(summary),
+                log=_log_tail(outdir, stage, session["id"]),
+            )
+        )
+    tabs = _tabs(
+        qc_dir,
+        content.SOURCE_RECON_TABS,
+        folder,
+        {"Custom": _custom_plots(qc_dir, stage["name"], None)},
+    )
     keys = ["rank_used", "rank_estimated", "rank_excess", "n_dipoles"]
-    return {"table": "sessions", "columns": _keep_present(_columns(keys), rows), "rows": rows, "tabs": tabs}
+    return {
+        "table": "sessions",
+        "columns": _keep_present(_columns(keys), rows),
+        "rows": rows,
+        "tabs": tabs,
+    }
 
 
 def parcellation_view(stage, sessions, qc_dir, outdir):
@@ -467,28 +653,53 @@ def parcellation_view(stage, sessions, qc_dir, outdir):
     rows = []
     for session in sessions:
         summary = read_json(qc_dir / folder / session["id"] / "summary.json") or {}
-        values = {"min_dipoles": summary.get("min_dipoles_per_parcel"), "empty_parcels": summary.get("n_empty_parcels")}
+        values = {
+            "min_dipoles": summary.get("min_dipoles_per_parcel"),
+            "empty_parcels": summary.get("n_empty_parcels"),
+        }
         details = {}
         if outdir is not None:
-            for entry in provenance.read_records(make_layout(outdir).record_file(session)):
-                if provenance.stage_of(entry) == stage["name"] and (entry.get("outputs") or {}).get("raw"):
+            for entry in provenance.read_records(
+                make_layout(outdir).record_file(session)
+            ):
+                if provenance.stage_of(entry) == stage["name"] and (
+                    entry.get("outputs") or {}
+                ).get("raw"):
                     details["file"] = Path(entry["outputs"]["raw"]).name
-        rows.append(_row(session, {k: v for k, v in values.items() if v is not None}, details,
-                         _log_tail(outdir, stage, session["id"])))
+        rows.append(
+            _row(
+                session,
+                {k: v for k, v in values.items() if v is not None},
+                details,
+                _log_tail(outdir, stage, session["id"]),
+            )
+        )
     extra = {"Custom": _custom_plots(qc_dir, stage["name"], None)}
     keys = ["min_dipoles", "empty_parcels"]
     # A stage that beamforms too (beamform_and_parcellate) shows the
     # beamformer's QC
     if any(step["name"] == "beamform_and_parcellate" for step in stage["steps"]):
         source_folder = qc_folder(_S, "src")
-        extra = {"Rank": [f"{source_folder}/{{id}}/rank.webp"],
-                 "Sources": [f"{source_folder}/{{id}}/sources.webp"], **extra}
+        extra = {
+            "Rank": [f"{source_folder}/{{id}}/rank.webp"],
+            "Sources": [f"{source_folder}/{{id}}/sources.webp"],
+            **extra,
+        }
         for row in rows:
-            row["values"].update(_source_values(read_json(qc_dir / source_folder / row["id"] / "summary.json") or {}))
+            row["values"].update(
+                _source_values(
+                    read_json(qc_dir / source_folder / row["id"] / "summary.json") or {}
+                )
+            )
         keys = ["rank_used", "rank_estimated", "rank_excess"] + keys
     tabs = _tabs(qc_dir, content.PARCELLATION_TABS, folder, extra)
-    return {"table": "sessions", "columns": _keep_present(_columns(keys), rows),
-            "rows": rows, "tabs": tabs, "parcellation": _parcellation_settings(stage)}
+    return {
+        "table": "sessions",
+        "columns": _keep_present(_columns(keys), rows),
+        "rows": rows,
+        "tabs": tabs,
+        "parcellation": _parcellation_settings(stage),
+    }
 
 
 def _parcellation_settings(stage) -> dict:
@@ -496,12 +707,24 @@ def _parcellation_settings(stage) -> dict:
     for step in stage["steps"]:
         options = step["options"]
         if "parcellation_file" in options:
-            method = {"beamform_and_parcellate": "LCMV beamformer",
-                      "minimum_norm_and_parcellate": "minimum norm"}.get(step["name"])
-            method = method or ("minimum norm" if str(options.get("source_method", "lcmv")).lower() in ("mne", "minimum_norm") else "LCMV beamformer")
+            method = {
+                "beamform_and_parcellate": "LCMV beamformer",
+                "minimum_norm_and_parcellate": "minimum norm",
+            }.get(step["name"])
+            method = method or (
+                "minimum norm"
+                if str(options.get("source_method", "lcmv")).lower()
+                in ("mne", "minimum_norm")
+                else "LCMV beamformer"
+            )
             orth = options.get("orthogonalisation")
-            return {"atlas": options["parcellation_file"], "method": method,
-                    "orthogonalisation": orth if orth not in (None, "none", "None") else "none"}
+            return {
+                "atlas": options["parcellation_file"],
+                "method": method,
+                "orthogonalisation": (
+                    orth if orth not in (None, "none", "None") else "none"
+                ),
+            }
     return {}
 
 
@@ -554,11 +777,28 @@ def group_view(stage, sessions, qc_dir, outdir):
         rows = []
         for session in sessions:
             flip = summary.get(session["id"]) or {}
-            values = {"flip_before": flip.get("before"), "flip_after": flip.get("after")}
-            rows.append(_row(session, {k: v for k, v in values.items() if v is not None}))
-        return {"table": "sessions", "columns": _keep_present(_columns(["flip_before", "flip_after"]), rows),
-                "rows": rows, "tabs": [{"name": n, "card": "flip" if n == "Sign flipping" else None, "plots": p} for n, p in tabs.items()],
-                "template": summary.get("template"), "left_out": summary.get("missing", [])}
+            values = {
+                "flip_before": flip.get("before"),
+                "flip_after": flip.get("after"),
+            }
+            rows.append(
+                _row(session, {k: v for k, v in values.items() if v is not None})
+            )
+        return {
+            "table": "sessions",
+            "columns": _keep_present(_columns(["flip_before", "flip_after"]), rows),
+            "rows": rows,
+            "tabs": [
+                {
+                    "name": n,
+                    "card": "flip" if n == "Sign flipping" else None,
+                    "plots": p,
+                }
+                for n, p in tabs.items()
+            ],
+            "template": summary.get("template"),
+            "left_out": summary.get("missing", []),
+        }
     checks = tabs.pop("Design checks", [])
     results = [p for plots in tabs.values() for p in plots]
     return {"table": None, "results": results, "checks": checks}
@@ -569,27 +809,49 @@ def unit_view(stage, sessions, qc_dir, outdir):
     each unit's plots."""
     by = stage["by"]
     stage_dir = qc_dir / stage["name"]
-    saved = sorted(d.name for d in stage_dir.iterdir() if d.is_dir()) if stage_dir.is_dir() else []
+    saved = (
+        sorted(d.name for d in stage_dir.iterdir() if d.is_dir())
+        if stage_dir.is_dir()
+        else []
+    )
     units = _group(sessions, by)
     rows = []
     for unit, members in units.items():
         values = {"sessions": len(members)}
         summary = read_json(stage_dir / unit / "sign_flip" / "summary.json") or {}
-        flips = [v["after"] for k, v in summary.items() if isinstance(v, dict) and "after" in v]
+        flips = [
+            v["after"]
+            for k, v in summary.items()
+            if isinstance(v, dict) and "after" in v
+        ]
         if flips:
             values["flip_after"] = round(min(flips), 3)
-        rows.append({"id": unit, "subject": unit, "head_model": unit, "values": values,
-                     "details": {"ran": unit in saved}, "log": None})
+        rows.append(
+            {
+                "id": unit,
+                "subject": unit,
+                "head_model": unit,
+                "values": values,
+                "details": {"ran": unit in saved},
+                "log": None,
+            }
+        )
     tabs = _group_plots(qc_dir, stage, saved)
-    return {"table": "units", "unit_label": " and ".join(by).capitalize(),
-            "columns": _keep_present(_columns(["sessions", "flip_after"]), rows),
-            "rows": rows, "tabs": [{"name": n, "card": None, "plots": p} for n, p in tabs.items()]}
+    return {
+        "table": "units",
+        "unit_label": " and ".join(by).capitalize(),
+        "columns": _keep_present(_columns(["sessions", "flip_after"]), rows),
+        "rows": rows,
+        "tabs": [{"name": n, "card": None, "plots": p} for n, p in tabs.items()],
+    }
 
 
 # ---- Putting it together ------------------------------------------------------------------
 
 
-def views(qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None) -> tuple[list, list, list]:
+def views(
+    qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None
+) -> tuple[list, list, list]:
     """The stages as the report shows them, their lanes, and the arrows
     between them (in the order the stages ran)."""
     stages = recorded_stages(qc_dir, outdir, sessions)
@@ -600,20 +862,44 @@ def views(qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None)
         # The steps of a coreg stage that run once per subject (the surfaces
         # of its MRI) have a box of their own, in the subject's lane
         subject_steps = [s for s in stage["steps"] if s["per"] == "subject"]
-        if section == "coreg" and (subject_steps or (not stage["steps"] and (qc_dir / "surfaces").is_dir())):
-            surfaces = {"id": f"{stage['name']}-surfaces", "name": f"{stage['name']}: surfaces",
-                        "section": section, "col": column, "lane": "subject", "steps": subject_steps,
-                        "what": content.STAGE_TEXT["surfaces"], **surfaces_view(stage, sessions, qc_dir, outdir)}
+        if section == "coreg" and (
+            subject_steps or (not stage["steps"] and (qc_dir / "surfaces").is_dir())
+        ):
+            surfaces = {
+                "id": f"{stage['name']}-surfaces",
+                "name": f"{stage['name']}: surfaces",
+                "section": section,
+                "col": column,
+                "lane": "subject",
+                "steps": subject_steps,
+                "what": content.STAGE_TEXT["surfaces"],
+                **surfaces_view(stage, sessions, qc_dir, outdir),
+            }
             out.append(surfaces)
             flow.append((surfaces["id"], stage["name"]))
             stage["steps"] = [s for s in stage["steps"] if s["per"] != "subject"]
         if previous is not None:
             flow.append((previous, stage["name"]))
         previous = stage["name"]
-        view = {"id": stage["name"], "name": stage["name"], "section": section, "col": column,
-                "steps": stage["steps"], "lane": _lane(stage)}
+        view = {
+            "id": stage["name"],
+            "name": stage["name"],
+            "section": section,
+            "col": column,
+            "steps": stage["steps"],
+            "lane": _lane(stage),
+        }
         if section in ("preproc", "maxfilter"):
-            view.update(preproc_view(stage, sessions, qc_dir, outdir, first_preproc, metrics if first_preproc else None))
+            view.update(
+                preproc_view(
+                    stage,
+                    sessions,
+                    qc_dir,
+                    outdir,
+                    first_preproc,
+                    metrics if first_preproc else None,
+                )
+            )
             first_preproc = first_preproc and section != "preproc"
         elif section == "coreg":
             view.update(coreg_view(stage, sessions, qc_dir, outdir))
@@ -626,7 +912,11 @@ def views(qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None)
         else:
             view.update(group_view(stage, sessions, qc_dir, outdir))
         by = " and ".join(stage.get("by") or [])
-        view["what"] = content.STAGE_TEXT["unit"].format(by=by) if by else content.STAGE_TEXT.get(section, "")
+        view["what"] = (
+            content.STAGE_TEXT["unit"].format(by=by)
+            if by
+            else content.STAGE_TEXT.get(section, "")
+        )
         out.append(view)
     # Plot captions, by path
     for view in out:
@@ -641,5 +931,7 @@ def views(qc_dir: Path, sessions: list[dict], outdir: Path | None, metrics=None)
 def _plot(path: str) -> dict:
     """A plot with its title, what it shows and what to look for."""
     key = _plot_key(path)
-    title, shows, look = content.PLOTS.get(key, (Path(path).stem.replace("_", " "), "", ""))
+    title, shows, look = content.PLOTS.get(
+        key, (Path(path).stem.replace("_", " "), "", "")
+    )
     return {"path": path, "title": title, "shows": shows, "look": look}

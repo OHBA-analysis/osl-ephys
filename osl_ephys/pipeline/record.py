@@ -176,7 +176,8 @@ def resolve(stages, recorded, overwrite=False, extra_funcs=None):
         resolved.append(stage)
     # Inputs refer to stages by the names they now have
     resolved = [
-        replace(s, input=renamed.get(s.input, s.input)) if s.input else s for s in resolved
+        replace(s, input=renamed.get(s.input, s.input)) if s.input else s
+        for s in resolved
     ]
     if renamed:
         logger.info(
@@ -201,7 +202,10 @@ def _makes_surfaces(entry) -> bool:
 
     registry.load_steps()
     steps = registry._REGISTRY.get("coreg", {})
-    return any(name in steps and steps[name].per == "subject" for name in entry.get("steps", []))
+    return any(
+        name in steps and steps[name].per == "subject"
+        for name in entry.get("steps", [])
+    )
 
 
 def contexts(recorded) -> dict:

@@ -74,7 +74,11 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
             logger.warning(f"{id}: {message}")
             return message
         ica = mne.preprocessing.read_ica(ica_file, verbose=False)
-        ica.osl_sources = before.pick([ica._ica_names[int(c)] for c in sorted(set(ica.exclude))]) if ica.exclude else None
+        ica.osl_sources = (
+            before.pick([ica._ica_names[int(c)] for c in sorted(set(ica.exclude))])
+            if ica.exclude
+            else None
+        )
         raw = mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
     else:
         ica = mne.preprocessing.read_ica(ica_file, verbose=False)

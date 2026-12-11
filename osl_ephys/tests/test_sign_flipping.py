@@ -151,7 +151,11 @@ def test_sign_flip_applies_the_flips(data):
 def test_the_parcellated_files_are_found_by_estimator(tmp_path):
     lcmv = tmp_path / "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
     eloreta = tmp_path / "s1_atlas-Glasser52_desc-eloretaOrth_parc-raw.fif"
-    for path in (lcmv, eloreta, tmp_path / "s1_atlas-Glasser52_desc-eloretaOrthSflip_parc-raw.fif"):
+    for path in (
+        lcmv,
+        eloreta,
+        tmp_path / "s1_atlas-Glasser52_desc-eloretaOrthSflip_parc-raw.fif",
+    ):
         path.touch()
     # The session's data, or the file next to it made with another estimator
     assert _with_estimator(lcmv, None) == lcmv
@@ -185,7 +189,12 @@ def parc_dir(tmp_path, data):
 
 def _parc(outdir, id_, flipped=False):
     """A session's parcel time courses where the parcellation writes them."""
-    return outdir / "parcellation" / id_ / f"{id_}_desc-lcmv{'Sflip' if flipped else ''}_parc-raw.fif"
+    return (
+        outdir
+        / "parcellation"
+        / id_
+        / f"{id_}_desc-lcmv{'Sflip' if flipped else ''}_parc-raw.fif"
+    )
 
 
 def _group_dataset(outdir, ids, qc_dir=None):
@@ -220,7 +229,9 @@ def test_the_group_step_flips_every_session(parc_dir):
 
 def test_the_group_step_picks_a_template(parc_dir):
     outdir, _ = parc_dir
-    dataset = steps.sign_flip(_group_dataset(outdir, "abc"), {"n_embeddings": N_EMBEDDINGS})
+    dataset = steps.sign_flip(
+        _group_dataset(outdir, "abc"), {"n_embeddings": N_EMBEDDINGS}
+    )
     assert dataset["template"] in "abc"
 
 

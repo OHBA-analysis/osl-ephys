@@ -102,7 +102,9 @@ def register(
     return entry
 
 
-def step(section: str, name: str | None = None, per: str = "session", reads: tuple = ()):
+def step(
+    section: str, name: str | None = None, per: str = "session", reads: tuple = ()
+):
     """Decorator form of :func:`register`."""
 
     def decorate(func):

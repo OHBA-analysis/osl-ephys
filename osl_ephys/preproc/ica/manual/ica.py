@@ -158,11 +158,15 @@ def manual_ica(dataset, userargs):
                 "[manual_ica] fit: false reviews the ICA in dataset['ica'], "
                 "but there is no fitted ICA (run ica_raw or read_dataset first)."
             )
-        log_or_print(f"[manual_ica] Reviewing the existing ICA ({ica.n_components_} components)")
+        log_or_print(
+            f"[manual_ica] Reviewing the existing ICA ({ica.n_components_} components)"
+        )
 
     if userargs["prefill_labels"]:
         # In a pipeline run the labels are kept with the session's ICA
-        label_file = Path((dataset.get("paths") or {}).get("ica_label_file") or ica_fdr / "label.txt")
+        label_file = Path(
+            (dataset.get("paths") or {}).get("ica_label_file") or ica_fdr / "label.txt"
+        )
         if label_file.exists():
             log_or_print(f"[manual_ica] Keeping the labels of {label_file}")
         else:

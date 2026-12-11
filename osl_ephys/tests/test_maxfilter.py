@@ -55,7 +55,10 @@ def test_output_names_follow_bids():
 def test_the_step_in_a_dry_run(tmp_path, capsys):
     session = {"id": "elekta", "raw_file": str(files.test_data.elekta)}
     stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
-    dataset = {"session": session, "paths": Layout(tmp_path).stage_paths(session, stage)}
+    dataset = {
+        "session": session,
+        "paths": Layout(tmp_path).stage_paths(session, stage),
+    }
     dataset = maxfilter_step(
         dataset, {"mode": "multistage", "tsss": True, "dryrun": True}
     )

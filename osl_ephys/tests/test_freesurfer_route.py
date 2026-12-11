@@ -62,7 +62,11 @@ def test_freesurfer_route_on_fsaverage(tmp_path):
     ):
         assert (tmp_path / folder / "elekta" / name).exists(), name
     parc = mne.io.read_raw_fif(
-        tmp_path / "parcellation" / "elekta" / "elekta_atlas-aparc_desc-mne_parc-raw.fif", verbose=False
+        tmp_path
+        / "parcellation"
+        / "elekta"
+        / "elekta_atlas-aparc_desc-mne_parc-raw.fif",
+        verbose=False,
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 68
     assert "bankssts-lh" in parc.ch_names
@@ -77,11 +81,21 @@ def test_freesurfer_route_in_the_bids_layout(tmp_path):
     (tmp_path / "sourcedata" / "freesurfer").mkdir(parents=True)
     (tmp_path / "sourcedata" / "freesurfer" / "fsaverage").symlink_to(FSAVERAGE)
     sessions = [
-        {"id": "elekta", "subject": "fsaverage", "task": "rest", "raw_file": files.test_data.elekta}
+        {
+            "id": "elekta",
+            "subject": "fsaverage",
+            "task": "rest",
+            "raw_file": files.test_data.elekta,
+        }
     ]
     results = run_batch(
-        CONFIG, sessions, tmp_path, n_workers=1, qc_dir=False,
-        surface_extraction_method="freesurfer", layout="bids",
+        CONFIG,
+        sessions,
+        tmp_path,
+        n_workers=1,
+        qc_dir=False,
+        surface_extraction_method="freesurfer",
+        layout="bids",
     )
     assert results[0][1] == "ok", results
     data = tmp_path / "sub-fsaverage" / "meg"

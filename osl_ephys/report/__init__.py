@@ -30,7 +30,9 @@ from osl_ephys.report.figures import headless, read_json, save_figure, save_summ
 __all__ = ["generate_report", "headless", "save_figure", "save_summary"]
 
 
-def generate_report(qc_dir, sessions, outdir=None, metrics=None, output_file="report.html") -> Path:
+def generate_report(
+    qc_dir, sessions, outdir=None, metrics=None, output_file="report.html"
+) -> Path:
     """Generate the QC report.
 
     Parameters
@@ -70,9 +72,17 @@ def generate_report(qc_dir, sessions, outdir=None, metrics=None, output_file="re
         "lanes": lanes,
         "flow": flow,
         "threshold": content.RELATIVE_THRESHOLD,
-        "key": [[key, label, content.LANE_COLOURS[key]] for key, label in [
-            ("session", "session"), ("subject", "subject"), ("visit", "visit"),
-            ("task", "task / condition"), ("group", "group column (e.g. patients, controls)"), ("all", "all sessions")]],
+        "key": [
+            [key, label, content.LANE_COLOURS[key]]
+            for key, label in [
+                ("session", "session"),
+                ("subject", "subject"),
+                ("visit", "visit"),
+                ("task", "task / condition"),
+                ("group", "group column (e.g. patients, controls)"),
+                ("all", "all sessions"),
+            ]
+        ],
         "meta": f"{len(sessions)} sessions of {len(subjects)} subjects",
     }
     report = page.render(data, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

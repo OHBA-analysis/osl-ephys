@@ -28,7 +28,13 @@ import logging
 import re
 from pathlib import Path
 
-from osl_ephys.pipeline.layout import Layout, _camel, _name, atlas_label, parcellation_options
+from osl_ephys.pipeline.layout import (
+    Layout,
+    _camel,
+    _name,
+    atlas_label,
+    parcellation_options,
+)
 
 logger = logging.getLogger("osl_ephys")
 
@@ -119,7 +125,9 @@ def load_bids(
     mne_bids = _mne_bids()
     root = Path(root)
     if not is_bids(root):
-        raise ValueError(f"{root} is not a BIDS dataset: it has no dataset_description.json.")
+        raise ValueError(
+            f"{root} is not a BIDS dataset: it has no dataset_description.json."
+        )
     paths = mne_bids.find_matching_paths(
         root,
         subjects=_labels(subjects, "sub"),
@@ -141,13 +149,19 @@ def load_bids(
             continue
         path = path.copy().update(split=None)
         session = {
-            "id": path.copy().update(suffix=None, extension=None, datatype=None).basename,
+            "id": path.copy()
+            .update(suffix=None, extension=None, datatype=None)
+            .basename,
             "subject": f"sub-{path.subject}",
             "raw_file": str(_first_split(path)),
             "bids_root": str(root),
         }
-        for column, value in (("visit", path.session), ("task", path.task),
-                              ("acquisition", path.acquisition), ("run", path.run)):
+        for column, value in (
+            ("visit", path.session),
+            ("task", path.task),
+            ("acquisition", path.acquisition),
+            ("run", path.run),
+        ):
             if value is not None:
                 session[column] = value
         smri = _t1w(mne_bids, root, path.subject, path.session)
@@ -172,15 +186,21 @@ def _t1w(mne_bids, root, subject, visit):
     """The subject's T1-weighted MRI: of the same visit if it has one, else
     of any visit (the first, if there are several)."""
     found = mne_bids.find_matching_paths(
-        root, subjects=subject, datatypes="anat", suffixes="T1w",
-        extensions=[".nii.gz", ".nii"], ignore_json=True,
+        root,
+        subjects=subject,
+        datatypes="anat",
+        suffixes="T1w",
+        extensions=[".nii.gz", ".nii"],
+        ignore_json=True,
     )
     if not found:
         return None
     same = [p for p in found if p.session == visit]
     chosen = sorted(same or found, key=lambda p: str(p.fpath))
     if len(chosen) > 1:
-        logger.info(f"sub-{subject} has {len(chosen)} T1w images; using {chosen[0].fpath.name}")
+        logger.info(
+            f"sub-{subject} has {len(chosen)} T1w images; using {chosen[0].fpath.name}"
+        )
     return chosen[0].fpath
 
 
@@ -194,7 +214,9 @@ def _participants(root) -> dict:
         rows = list(csv.DictReader(f, delimiter="\t"))
     return {
         row["participant_id"].removeprefix("sub-"): {
-            k: v for k, v in row.items() if k != "participant_id" and v not in ("", "n/a")
+            k: v
+            for k, v in row.items()
+            if k != "participant_id" and v not in ("", "n/a")
         }
         for row in rows
     }
@@ -232,7 +254,9 @@ def event_codes(sessions) -> dict:
                 if trial_type in (None, "n/a") or value in (None, "n/a"):
                     continue
                 if codes.setdefault(trial_type, int(float(value))) != int(float(value)):
-                    raise ValueError(f"Event '{trial_type}' has different values in the events.tsv files.")
+                    raise ValueError(
+                        f"Event '{trial_type}' has different values in the events.tsv files."
+                    )
     return codes
 
 
@@ -243,7 +267,13 @@ def event_codes(sessions) -> dict:
 
 
 # The BIDS entities of the session columns, in the order of BIDS names
-ENTITIES = (("subject", "sub"), ("visit", "ses"), ("task", "task"), ("acquisition", "acq"), ("run", "run"))
+ENTITIES = (
+    ("subject", "sub"),
+    ("visit", "ses"),
+    ("task", "task"),
+    ("acquisition", "acq"),
+    ("run", "run"),
+)
 
 # What is in the output directory but not part of the BIDS dataset
 IGNORED = ("pipeline.json", "logs/", "qc/", "provenance/", "group/")
@@ -261,9 +291,19 @@ _DESCRIPTIONS = {
 
 # BIDS channel types of MNE's
 _CHANNEL_TYPES = {
-    "mag": "MEGMAG", "grad": "MEGGRADPLANAR", "ref_meg": "MEGREFMAG", "eeg": "EEG",
-    "eog": "EOG", "ecg": "ECG", "emg": "EMG", "stim": "TRIG", "misc": "MISC",
-    "resp": "RESP", "chpi": "HLU", "syst": "SYSCLOCK", "bio": "MISC",
+    "mag": "MEGMAG",
+    "grad": "MEGGRADPLANAR",
+    "ref_meg": "MEGREFMAG",
+    "eeg": "EEG",
+    "eog": "EOG",
+    "ecg": "ECG",
+    "emg": "EMG",
+    "stim": "TRIG",
+    "misc": "MISC",
+    "resp": "RESP",
+    "chpi": "HLU",
+    "syst": "SYSCLOCK",
+    "bio": "MISC",
 }
 # Units of MNE's FIFF unit codes
 _UNITS = {112: "T", 201: "T/m", 107: "V"}
@@ -333,8 +373,16 @@ class BIDSLayout(Layout):
 
     def entities(self, session) -> list[tuple[str, str]]:
         """The session's BIDS entities: ``[("sub", "01"), ("ses", "meg"), ...]``."""
-        values = {**session, "subject": _subject(session)} if "id" in session else dict(session)
-        return [(key, _label(values[column])) for column, key in ENTITIES if values.get(column) not in (None, "")]
+        values = (
+            {**session, "subject": _subject(session)}
+            if "id" in session
+            else dict(session)
+        )
+        return [
+            (key, _label(values[column]))
+            for column, key in ENTITIES
+            if values.get(column) not in (None, "")
+        ]
 
     def stem(self, session) -> str:
         """The start of every file name of a session, e.g.
@@ -359,7 +407,11 @@ class BIDSLayout(Layout):
             return self.data_dir(session)
         if head_model == session.get("subject"):
             return self.subject_dir(session) / self.datatype
-        return self.subject_dir(session) / self.datatype / f"headmodel-{_label(head_model)}"
+        return (
+            self.subject_dir(session)
+            / self.datatype
+            / f"headmodel-{_label(head_model)}"
+        )
 
     # The folders
 
@@ -385,7 +437,11 @@ class BIDSLayout(Layout):
         name = _name(coreg)
         if name == "coreg" and self.surfaces_root_dir is not None:
             return self.surfaces_root_dir
-        return self.outdir / "sourcedata" / ("freesurfer" if name == "coreg" else f"freesurfer-{name}")
+        return (
+            self.outdir
+            / "sourcedata"
+            / ("freesurfer" if name == "coreg" else f"freesurfer-{name}")
+        )
 
     def coreg_dir(self, session, coreg="coreg") -> Path:
         return self._head_model_dir(session) / _name(coreg)
@@ -410,12 +466,18 @@ class BIDSLayout(Layout):
         name = _name(stage)
         if name == "preproc" and session.get("preproc_file"):
             return Path(session["preproc_file"])
-        return self.session_dir(session, name) / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
+        return (
+            self.session_dir(session, name)
+            / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
+        )
 
     def outbase(self, session, stage) -> str:
         """``<stem>_desc-<stage>_{ftype}.{fext}``: ``_ica.fif``,
         ``_epo.fif``, ``_glm.pkl``, ``_events.npy``, figures, ..."""
-        return str(self.session_dir(session, stage) / f"{self.stem(session)}_desc-{_label(_name(stage))}_{{ftype}}.{{fext}}")
+        return str(
+            self.session_dir(session, stage)
+            / f"{self.stem(session)}_desc-{_label(_name(stage))}_{{ftype}}.{{fext}}"
+        )
 
     def figure_file(self, session, stage, name) -> Path:
         return Path(self.outbase(session, stage).format(ftype=name, fext="png"))
@@ -430,7 +492,10 @@ class BIDSLayout(Layout):
         # name in desc
         repeated = stage.name if stage.name != "parcellation" else None
         entities.append(f"desc-{_camel(method, 'orth' if orth else None, repeated)}")
-        return self.data_dir(session) / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype}.fif"
+        return (
+            self.data_dir(session)
+            / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype}.fif"
+        )
 
     # Group stages
 
@@ -444,12 +509,19 @@ class BIDSLayout(Layout):
         name = _label(_name(stage))
         if by and "subject" in by:
             unit_session = dict(zip(by, values))
-            entities = "_".join(f"{key}-{label}" for key, label in self.entities(unit_session))
-            return str(self.data_dir(unit_session) / f"{entities}_desc-{name}_{{ftype}}.{{fext}}")
+            entities = "_".join(
+                f"{key}-{label}" for key, label in self.entities(unit_session)
+            )
+            return str(
+                self.data_dir(unit_session)
+                / f"{entities}_desc-{name}_{{ftype}}.{{fext}}"
+            )
         folder = self.outdir / "group" / _name(stage)
         if unit:
             keys = dict(ENTITIES)
-            folder = folder / "_".join(f"{keys.get(c, c)}-{_label(v)}" for c, v in zip(by, values))
+            folder = folder / "_".join(
+                f"{keys.get(c, c)}-{_label(v)}" for c, v in zip(by, values)
+            )
         return str(folder / "{ftype}.{fext}")
 
     def group_dir(self, stage, unit=None, by=None, values=None) -> Path:
@@ -487,11 +559,13 @@ class BIDSLayout(Layout):
             "Name": "osl-ephys derivatives",
             "BIDSVersion": "1.10.0",
             "DatasetType": "derivative",
-            "GeneratedBy": [{
-                "Name": "osl-ephys",
-                "Version": osl_ephys.__version__,
-                "CodeURL": "https://github.com/OHBA-analysis/osl-ephys",
-            }],
+            "GeneratedBy": [
+                {
+                    "Name": "osl-ephys",
+                    "Version": osl_ephys.__version__,
+                    "CodeURL": "https://github.com/OHBA-analysis/osl-ephys",
+                }
+            ],
         }
         if sources:
             uris = [Path(s).resolve().as_uri() for s in sources]
@@ -515,7 +589,10 @@ class BIDSLayout(Layout):
         """A file as a BIDS URI: ``bids::<path>`` in this dataset,
         ``bids:raw:<path>`` in the source dataset, else its path."""
         path = Path(path).resolve()
-        for prefix, root in (("bids::", self.outdir), ("bids:raw:", session.get("bids_root"))):
+        for prefix, root in (
+            ("bids::", self.outdir),
+            ("bids:raw:", session.get("bids_root")),
+        ):
             if root is not None and Path(root).resolve() in path.parents:
                 return prefix + str(path.relative_to(Path(root).resolve()))
         return str(path)
@@ -533,7 +610,11 @@ class BIDSLayout(Layout):
         uris = [self._uri(s, session) for s in sources]
         for kind, path in outputs.items():
             path = Path(path)
-            if not path.exists() or not self._inside(path) or path.parent.resolve() != self.data_dir(session).resolve():
+            if (
+                not path.exists()
+                or not self._inside(path)
+                or path.parent.resolve() != self.data_dir(session).resolve()
+            ):
                 continue
             if path.suffix in (".png", ".npy", ".yml", ".txt"):
                 continue
@@ -548,7 +629,9 @@ class BIDSLayout(Layout):
 
         raw = mne.io.read_raw_fif(path, preload=False, verbose=False)
         source_json = None
-        if session.get("bids_root") and str(session.get("raw_file", "")).endswith(".fif"):
+        if session.get("bids_root") and str(session.get("raw_file", "")).endswith(
+            ".fif"
+        ):
             source_json = Path(str(session["raw_file"]).removesuffix(".fif") + ".json")
         what = "Parcel time courses" if "atlas-" in path.name else "Continuous data"
         events = event_id = None
@@ -560,8 +643,13 @@ class BIDSLayout(Layout):
             if outputs.get("event_id") and Path(outputs["event_id"]).exists():
                 event_id = yaml.safe_load(Path(outputs["event_id"]).read_text())
         write_data_sidecars(
-            path, raw, events, event_id, source_json,
-            f"{what}, from the osl-ephys stage '{_name(stage)}'", sources,
+            path,
+            raw,
+            events,
+            event_id,
+            source_json,
+            f"{what}, from the osl-ephys stage '{_name(stage)}'",
+            sources,
         )
 
     def describe_group(self, stage, files, sources=()) -> None:
@@ -570,10 +658,16 @@ class BIDSLayout(Layout):
             path = Path(path)
             if path.suffix in (".png", ".npy", ".yml") or not path.exists():
                 continue
-            write_json_sidecar(path, f"Result of the osl-ephys group stage '{_name(stage)}'", list(sources))
+            write_json_sidecar(
+                path,
+                f"Result of the osl-ephys group stage '{_name(stage)}'",
+                list(sources),
+            )
 
 
-def write_data_sidecars(path, raw, events=None, event_id=None, source_json=None, description="", sources=()):
+def write_data_sidecars(
+    path, raw, events=None, event_id=None, source_json=None, description="", sources=()
+):
     """The sidecar files of a data file ``<name>_<datatype>.fif``:
 
     - ``<name>_<datatype>.json``: the source recording's sidecar (if any),
@@ -586,24 +680,48 @@ def write_data_sidecars(path, raw, events=None, event_id=None, source_json=None,
     path = Path(path)
     base, suffix = path.name.removesuffix(".fif").rsplit("_", 1)
     info = raw.info
-    sidecar = json.loads(Path(source_json).read_text()) if source_json and Path(source_json).exists() else {}
-    sidecar.update({
-        "SamplingFrequency": info["sfreq"],
-        "SoftwareFilters": {"Highpass": {"CutoffFrequency": info["highpass"]},
-                            "Lowpass": {"CutoffFrequency": info["lowpass"]}},
-        "Description": description,
-        "Sources": list(sources),
-    })
+    sidecar = (
+        json.loads(Path(source_json).read_text())
+        if source_json and Path(source_json).exists()
+        else {}
+    )
+    sidecar.update(
+        {
+            "SamplingFrequency": info["sfreq"],
+            "SoftwareFilters": {
+                "Highpass": {"CutoffFrequency": info["highpass"]},
+                "Lowpass": {"CutoffFrequency": info["lowpass"]},
+            },
+            "Description": description,
+            "Sources": list(sources),
+        }
+    )
     (path.parent / f"{base}_{suffix}.json").write_text(json.dumps(sidecar, indent=2))
     with open(path.parent / f"{base}_channels.tsv", "w", newline="") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n")
-        writer.writerow(["name", "type", "units", "sampling_frequency", "low_cutoff", "high_cutoff", "status"])
+        writer.writerow(
+            [
+                "name",
+                "type",
+                "units",
+                "sampling_frequency",
+                "low_cutoff",
+                "high_cutoff",
+                "status",
+            ]
+        )
         for ch, kind in zip(info["chs"], raw.get_channel_types()):
-            writer.writerow([
-                ch["ch_name"], _CHANNEL_TYPES.get(kind, "MISC"), _UNITS.get(int(ch["unit"]), "n/a"),
-                info["sfreq"], info["highpass"], info["lowpass"],
-                "bad" if ch["ch_name"] in info["bads"] else "good",
-            ])
+            writer.writerow(
+                [
+                    ch["ch_name"],
+                    _CHANNEL_TYPES.get(kind, "MISC"),
+                    _UNITS.get(int(ch["unit"]), "n/a"),
+                    info["sfreq"],
+                    info["highpass"],
+                    info["lowpass"],
+                    "bad" if ch["ch_name"] in info["bads"] else "good",
+                ]
+            )
     if events is not None and len(events):
         names = {int(v): k for k, v in (event_id or {}).items()}
         with open(path.parent / f"{base}_events.tsv", "w", newline="") as f:
@@ -611,7 +729,15 @@ def write_data_sidecars(path, raw, events=None, event_id=None, source_json=None,
             writer.writerow(["onset", "duration", "sample", "trial_type", "value"])
             for sample, _, value in events:
                 onset = (int(sample) - raw.first_samp) / info["sfreq"]
-                writer.writerow([f"{onset:.6f}", 0, int(sample), names.get(int(value), "n/a"), int(value)])
+                writer.writerow(
+                    [
+                        f"{onset:.6f}",
+                        0,
+                        int(sample),
+                        names.get(int(value), "n/a"),
+                        int(value),
+                    ]
+                )
 
 
 def write_json_sidecar(path, description, sources=()):

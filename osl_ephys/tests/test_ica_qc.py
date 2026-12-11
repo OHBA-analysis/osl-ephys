@@ -20,7 +20,10 @@ def cleaned():
     raw.filter(1, 40, verbose=False).resample(150, verbose=False)
     dataset = {"raw": raw, "ica": None}
     steps.ica_raw(dataset, {"picks": "meg", "n_components": 20, "random_state": 0})
-    steps.ica_autoreject(dataset, {"ecgmethod": "correlation", "eogmethod": "correlation", "eogthreshold": 0.35})
+    steps.ica_autoreject(
+        dataset,
+        {"ecgmethod": "correlation", "eogmethod": "correlation", "eogthreshold": 0.35},
+    )
     return dataset
 
 
@@ -38,9 +41,13 @@ def test_the_rejected_components_are_kept_from_before_they_were_removed(cleaned)
 
 def test_the_qc_says_why_with_the_score(cleaned, tmp_path):
     raw, ica = cleaned["raw"], cleaned["ica"]
-    summary = save_qc_plots(tmp_path, "elekta", raw, ica=ica, plots=["ica", "ica_scores"])
-    (first, *_) = summary["ica_rejected"]
-    assert first["reasons"][0].startswith(("EOG (correlates with", "ECG (correlates with"))
+    summary = save_qc_plots(
+        tmp_path, "elekta", raw, ica=ica, plots=["ica", "ica_scores"]
+    )
+    first, *_ = summary["ica_rejected"]
+    assert first["reasons"][0].startswith(
+        ("EOG (correlates with", "ECG (correlates with")
+    )
     name, value = first["score"]
     assert name.startswith(("EOG (", "ECG (")) and 0 < abs(value) <= 1
     # Counted under the kind it correlates with most
@@ -48,17 +55,20 @@ def test_the_qc_says_why_with_the_score(cleaned, tmp_path):
     assert summary["ica_n_excluded_by_kind"].get(name.split(" ")[0])
     for plot in ("ica", "ica_scores"):
         assert (tmp_path / "preproc" / "elekta" / f"{plot}.webp").exists()
-    assert json.loads((tmp_path / "preproc" / "elekta" / "summary.json").read_text())["ica_n_excluded"] == len(ica.exclude)
+    assert json.loads((tmp_path / "preproc" / "elekta" / "summary.json").read_text())[
+        "ica_n_excluded"
+    ] == len(ica.exclude)
 
 
 def test_reasons_of_every_kind_of_label():
     class FakeICA:
         _ica_names = [f"ICA{i:03d}" for i in range(4)]
         labels_ = {
-            "eog/0/EEG061": [0], "eog": [0],  # MNE's EOG detection
-            "ecg": [1],                       # ECG without a channel
-            "manual": [2, 0],                 # by hand
-            "ICA003": "eye blink",            # icalabel, by component
+            "eog/0/EEG061": [0],
+            "eog": [0],  # MNE's EOG detection
+            "ecg": [1],  # ECG without a channel
+            "manual": [2, 0],  # by hand
+            "ICA003": "eye blink",  # icalabel, by component
         }
 
     ica = FakeICA()

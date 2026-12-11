@@ -52,7 +52,9 @@ STAGE_TEXT = {
 RELATIVE_THRESHOLD = 3.5
 
 
-def metric(label, dir=None, abs=None, tab=None, what=None, unit="", rel=True, min_diff=0):
+def metric(
+    label, dir=None, abs=None, tab=None, what=None, unit="", rel=True, min_diff=0
+):
     return {
         "label": label,
         "dir": dir,
@@ -68,38 +70,110 @@ def metric(label, dir=None, abs=None, tab=None, what=None, unit="", rel=True, mi
 METRICS = {
     # preproc
     "duration": metric("Duration (s)"),
-    "bad_percent": metric("Bad segments (%)", "high", 20, "Bad segments & channels", "bad segments", "%"),
+    "bad_percent": metric(
+        "Bad segments (%)", "high", 20, "Bad segments & channels", "bad segments", "%"
+    ),
     "bad_mag": metric("Bad mag (%)"),
     "bad_grad": metric("Bad grad (%)"),
     "bad_eeg": metric("Bad EEG (%)"),
-    "n_bad_channels": metric("Bad channels", "high", None, "Bad segments & channels", "bad channels", min_diff=5),
-    "ica_total": metric("ICA rejected", "high", None, "Artefacts", "rejected components", min_diff=3),
+    "n_bad_channels": metric(
+        "Bad channels",
+        "high",
+        None,
+        "Bad segments & channels",
+        "bad channels",
+        min_diff=5,
+    ),
+    "ica_total": metric(
+        "ICA rejected", "high", None, "Artefacts", "rejected components", min_diff=3
+    ),
     "ica_ecg": metric("ICA heart"),
-    "ica_eog": metric("ICA eye", "high", None, "Artefacts", "eye components", min_diff=3),
-    "heart_rate": metric("Heart rate (bpm)", "both", [40, 120], "Artefacts", "heart rate from the ECG", " bpm", rel=False),
-    "blink_rate": metric("Blinks / min", "low", 2, "Artefacts", "blinks detected", "/min", rel=False),
-    "head_movement": metric("Head movement (mm)", "high", 5, "Artefacts", "head movement", " mm", min_diff=2),
+    "ica_eog": metric(
+        "ICA eye", "high", None, "Artefacts", "eye components", min_diff=3
+    ),
+    "heart_rate": metric(
+        "Heart rate (bpm)",
+        "both",
+        [40, 120],
+        "Artefacts",
+        "heart rate from the ECG",
+        " bpm",
+        rel=False,
+    ),
+    "blink_rate": metric(
+        "Blinks / min", "low", 2, "Artefacts", "blinks detected", "/min", rel=False
+    ),
+    "head_movement": metric(
+        "Head movement (mm)", "high", 5, "Artefacts", "head movement", " mm", min_diff=2
+    ),
     "n_epochs": metric("Epochs"),
-    "min_condition": metric("Fewest in a condition", "low", 20, "Epochs", "epochs in the smallest condition", rel=False),
-    "dropped_pct": metric("Dropped (%)", "high", 30, "Epochs", "epochs dropped", "%", rel=False),
+    "min_condition": metric(
+        "Fewest in a condition",
+        "low",
+        20,
+        "Epochs",
+        "epochs in the smallest condition",
+        rel=False,
+    ),
+    "dropped_pct": metric(
+        "Dropped (%)", "high", 30, "Epochs", "epochs dropped", "%", rel=False
+    ),
     # coreg and surfaces
-    "coreg_rms": metric("Head shape distance, mean (mm)", "high", 5, "Coregistration", "head shape distance", " mm", min_diff=1),
+    "coreg_rms": metric(
+        "Head shape distance, mean (mm)",
+        "high",
+        5,
+        "Coregistration",
+        "head shape distance",
+        " mm",
+        min_diff=1,
+    ),
     "coreg_max": metric("Head shape distance, max (mm)"),
     "sessions": metric("Sessions"),
     "registration": metric("MNI registration"),
-    "mni_overlap": metric("MNI overlap", "low", 0.9, "MNI registration", "overlap with the MNI template", rel=False),
+    "mni_overlap": metric(
+        "MNI overlap",
+        "low",
+        0.9,
+        "MNI registration",
+        "overlap with the MNI template",
+        rel=False,
+    ),
     "mni_mi": metric("MNI MI"),
     # source_recon
     "rank_used": metric("Rank used"),
     "rank_estimated": metric("Rank of the data"),
-    "rank_excess": metric("Rank above the data's", "high", 0, "Rank", "rank used above the data's", rel=False),
+    "rank_excess": metric(
+        "Rank above the data's",
+        "high",
+        0,
+        "Rank",
+        "rank used above the data's",
+        rel=False,
+    ),
     "n_dipoles": metric("Dipoles"),
     # parcellation
-    "min_dipoles": metric("Fewest dipoles in a parcel", "low", 5, "Parcel spectra", "dipoles in the smallest parcel", rel=False),
-    "empty_parcels": metric("Empty parcels", "high", 0, "Parcel spectra", "empty parcels", rel=False),
+    "min_dipoles": metric(
+        "Fewest dipoles in a parcel",
+        "low",
+        5,
+        "Parcel spectra",
+        "dipoles in the smallest parcel",
+        rel=False,
+    ),
+    "empty_parcels": metric(
+        "Empty parcels", "high", 0, "Parcel spectra", "empty parcels", rel=False
+    ),
     # sign flipping
     "flip_before": metric("Match before flipping"),
-    "flip_after": metric("Match after flipping", "low", None, "Sign flipping", "match with the template after flipping", min_diff=0.05),
+    "flip_after": metric(
+        "Match after flipping",
+        "low",
+        None,
+        "Sign flipping",
+        "match with the template after flipping",
+        min_diff=0.05,
+    ),
 }
 
 # The numbers of a preproc stage that its steps make. A stage shows the numbers
@@ -123,12 +197,37 @@ FIRST_PREPROC_METRICS = ["duration", "head_movement"]
 # (except those with a card).
 PREPROC_TABS = [
     ("Summary", "preproc", ["{folder}/{id}/events.webp"]),
-    ("Bad segments & channels", None, ["{folder}/{id}/data_overview.webp", "{folder}/{id}/sum_square.webp",
-                                       "{folder}/{id}/sum_square_exclude_bads.webp",
-                                       "{folder}/{id}/channel_stds.webp", "{folder}/{id}/sensors.webp"]),
-    ("Spectra", None, ["{folder}/{id}/psd.webp", "{folder}/{id}/psd_full.webp", "{folder}/{id}/frequency_bands.webp"]),
-    ("Artefacts", "ica", ["{folder}/{id}/ica_scores.webp", "{folder}/{id}/ica.webp", "{folder}/{id}/eog.webp",
-                          "{folder}/{id}/ecg.webp", "{folder}/{id}/head_movement.webp"]),
+    (
+        "Bad segments & channels",
+        None,
+        [
+            "{folder}/{id}/data_overview.webp",
+            "{folder}/{id}/sum_square.webp",
+            "{folder}/{id}/sum_square_exclude_bads.webp",
+            "{folder}/{id}/channel_stds.webp",
+            "{folder}/{id}/sensors.webp",
+        ],
+    ),
+    (
+        "Spectra",
+        None,
+        [
+            "{folder}/{id}/psd.webp",
+            "{folder}/{id}/psd_full.webp",
+            "{folder}/{id}/frequency_bands.webp",
+        ],
+    ),
+    (
+        "Artefacts",
+        "ica",
+        [
+            "{folder}/{id}/ica_scores.webp",
+            "{folder}/{id}/ica.webp",
+            "{folder}/{id}/eog.webp",
+            "{folder}/{id}/ecg.webp",
+            "{folder}/{id}/head_movement.webp",
+        ],
+    ),
     ("Epochs", None, ["{folder}/{id}/evoked.webp"]),
     ("Head shape", None, ["{folder}/{id}/digitisation.webp"]),
     ("Log", "log", []),
@@ -143,7 +242,11 @@ SURFACES_TABS = [
     ("MNI registration", None, ["surfaces/{subject}/mni_registration.webp"]),
 ]
 PARCELLATION_TABS = [
-    ("Parcel spectra", "parc", ["{folder}/{id}/psd_topo.webp", "{folder}/{id}/power_maps.webp"]),
+    (
+        "Parcel spectra",
+        "parc",
+        ["{folder}/{id}/psd_topo.webp", "{folder}/{id}/power_maps.webp"],
+    ),
     ("Log", "log", []),
 ]
 SOURCE_RECON_TABS = [
@@ -153,76 +256,172 @@ SOURCE_RECON_TABS = [
 ]
 
 # The tab of a group step's figures (the GLM steps share one)
-GROUP_TABS = {"sign_flip": "Sign flipping", "glm_permutations": "Statistics", "glm_fit": "Design checks",
-              "glm_": "Statistics"}
+GROUP_TABS = {
+    "sign_flip": "Sign flipping",
+    "glm_permutations": "Statistics",
+    "glm_fit": "Design checks",
+    "glm_": "Statistics",
+}
 
 # ---- What each plot shows, and what to look for -----------------------------------
 
 # By the name of the plot's file (without the extension), or, for a group
 # step's figure, by the end of its name
 PLOTS = {
-    "events": ("Events over time", "When each trigger code occurred.",
-               "Gaps in the triggers, or codes that should not be there."),
-    "data_overview": ("Data over time", "Every channel (rows) over the recording, coloured by the size of its signal per second (log scale), per sensor type. The strip on top marks the bad segments; red ticks mark the bad channels.",
-                      "Blank stretches (data nulled, e.g. by MaxFilter), channels that stand out over the whole recording (missed bad channels), and stripes across all channels (artefacts, e.g. blinks in the EEG) outside the bad segments."),
-    "sum_square": ("Signal power over time", "The summed squared signal of each channel type over the recording. Shaded red: the segments marked bad.",
-                   "Large peaks outside the shaded segments (artefacts that were missed), or long shaded stretches (much data lost)."),
-    "sum_square_exclude_bads": ("Signal power over time, without the bad channels", "As above, leaving out the channels marked bad.",
-                                "Peaks that remain once the bad channels are left out come from the brain, or from artefacts that affect all channels."),
-    "channel_stds": ("Spread of the channels' signal", "A histogram of the standard deviation of each channel, per channel type. Red dashed lines: the channels marked bad.",
-                     "Channels far from the rest that are not marked (missed bad channels), or marked channels in the middle of the distribution."),
-    "sensors": ("Bad channels on the sensor layout", "Where the channels marked bad are.",
-                "Bad channels clustered in one place can mean a problem with the sensors or a nearby source of noise."),
-    "psd": ("Power spectra", "The power spectrum of each channel, per channel type, after processing.",
-            "A general 1/f shape (power falling with frequency), an alpha peak around 10 Hz and possibly a beta bump around 20 Hz. No line noise left (50 or 60 Hz and harmonics). A channel far above or below the others is suspect."),
-    "psd_full": ("Power spectra, full range", "As above, up to the Nyquist frequency.",
-                 "Noise at high frequencies, and whether the low-pass filter worked."),
-    "frequency_bands": ("Power in the frequency bands", "The power in the standard frequency bands across the head, per channel type.",
-                        "Alpha strongest at the back of the head; a single channel standing out in every band is suspect."),
-    "ica_scores": ("Correlation of every component with the ECG and EOG", "For each ICA component, its correlation with the ECG and EOG channels, with the rejection threshold.",
-                   "Components just below the threshold that look like artefacts, and rejected components only just above it."),
-    "ica": ("Rejected ICA components", "Each component that was removed: its topography, power spectrum and time course. The reasons are listed above.",
-            "Eye components: frontal topography, slow large deflections (blinks). Heart components: regular spikes about once a second. A component that looks like brain activity (e.g. an alpha peak) should not have been removed."),
-    "eog": ("EOG channels and detected blinks", "Each EOG channel over the recording (in µV) with the detected blinks (red ticks), and a 10 s close-up.",
-            "A tick on every blink: blinks without a tick (e.g. small ones) mean the detection, and the rejection of eye components that relies on it, misses them. A flat or very noisy EOG makes both unreliable."),
-    "ecg": ("ECG channel and detected heartbeats", "The ECG channel over the recording (in µV) with the detected heartbeats (red ticks), and a 10 s close-up.",
-            "A tick on every heartbeat, about 50-100 per minute; gaps in the ticks are beats the detection missed. A poor ECG makes the heart-component detection unreliable."),
-    "head_movement": ("Head movement", "The position of the head in the scanner over the recording.",
-                      "Movements of more than a few millimetres, and sudden jumps."),
-    "evoked": ("Evoked responses", "The average over the epochs of each condition.",
-               "A clear response after the stimulus, and a flat baseline before it."),
-    "digitisation": ("Head shape and fiducials", "The digitised head shape points, fiducials (nasion, left and right ear) and HPI coils.",
-                     "Points away from the head surface (they mislead the coregistration); missing fiducials."),
-    "coreg": ("Coregistration", "The sensors, the digitised head shape and the scalp from the MRI, after coregistration.",
-              "The head shape points on the scalp, and the sensors around the head, not inside it."),
-    "surfaces": ("Surfaces from the structural MRI", "The brain (yellow), inner skull (cyan) and scalp (magenta) extracted from the subject's MRI.",
-                 "Each surface following its boundary and lying inside the next."),
-    "mni_registration": ("Registration to MNI space", "The subject's MRI with the edges of the MNI152 template (red) after registration.",
-                         "The red edges following the anatomy; a poor match puts the parcels in the wrong places."),
-    "rank": ("Rank of the data", "The eigenvalues of the data covariance the beamformer was made from (channel types scaled to a common size), with the rank the beamformer used and the rank estimated for the data.",
-             "The rank used at or below the rank of the data: above it, the beamformer inverts noise. After MaxFilter the data has far fewer dimensions than channels (about 64)."),
-    "sources": ("Dipoles and beamformed power", "Top: the dipole grid (black) inside the inner skull (grey) from three sides. Bottom: the beamformed power of each dipole (log scale).",
-                "Dipoles filling the inner skull without any outside it; power highest inside the brain, not concentrated at its edge or in one spot (which can point to a bad coregistration or an artefact)."),
-    "psd_topo": ("Power spectra of the parcels", "The power spectrum of each parcel, coloured by the parcel's position (see the inset brain).",
-                 "An alpha peak in the occipital (back) parcels; parcels far above the others can point to leakage or a bad coregistration."),
-    "power_maps": ("Power in the frequency bands, per parcel", "The power of each parcel in the standard frequency bands.",
-                   "Alpha strongest at the back; one parcel standing out in every band is suspect."),
-    "sign_flip": ("Sign flipping", "How well each session's embedded covariance matches the template session's, before and after flipping.",
-                  "After above before for every session; a session that stays low does not match the others well."),
-    "glmdesign_summary": ("Design", "Top: the design matrix, one column per regressor (a group of regressors, e.g. one per subject, as one label) and one row per observation. Bottom: the contrasts and their weights on the regressors.",
-                          "Each observation loading on the regressors it should (e.g. each session on its own subject only), and contrasts weighting the regressors as intended."),
-    "glmdesign_efficiency": ("Correlation between the regressors", "How much the regressors correlate. High correlations make their estimates uncertain.",
-                             "Off-diagonal values near zero."),
-    "glmdesign_leverage": ("Leverage of each observation", "How much each observation can pull the fit on its own.",
-                           "No observation far above the others."),
-    "glm_perm": ("Significant effects", "The group-level t-statistics, with the significant time points and channels or parcels of the permutation test.",
-                 "Where and when the effect is significant; anything significant before the stimulus deserves a look."),
+    "events": (
+        "Events over time",
+        "When each trigger code occurred.",
+        "Gaps in the triggers, or codes that should not be there.",
+    ),
+    "data_overview": (
+        "Data over time",
+        "Every channel (rows) over the recording, coloured by the size of its signal per second (log scale), per sensor type. The strip on top marks the bad segments; red ticks mark the bad channels.",
+        "Blank stretches (data nulled, e.g. by MaxFilter), channels that stand out over the whole recording (missed bad channels), and stripes across all channels (artefacts, e.g. blinks in the EEG) outside the bad segments.",
+    ),
+    "sum_square": (
+        "Signal power over time",
+        "The summed squared signal of each channel type over the recording. Shaded red: the segments marked bad.",
+        "Large peaks outside the shaded segments (artefacts that were missed), or long shaded stretches (much data lost).",
+    ),
+    "sum_square_exclude_bads": (
+        "Signal power over time, without the bad channels",
+        "As above, leaving out the channels marked bad.",
+        "Peaks that remain once the bad channels are left out come from the brain, or from artefacts that affect all channels.",
+    ),
+    "channel_stds": (
+        "Spread of the channels' signal",
+        "A histogram of the standard deviation of each channel, per channel type. Red dashed lines: the channels marked bad.",
+        "Channels far from the rest that are not marked (missed bad channels), or marked channels in the middle of the distribution.",
+    ),
+    "sensors": (
+        "Bad channels on the sensor layout",
+        "Where the channels marked bad are.",
+        "Bad channels clustered in one place can mean a problem with the sensors or a nearby source of noise.",
+    ),
+    "psd": (
+        "Power spectra",
+        "The power spectrum of each channel, per channel type, after processing.",
+        "A general 1/f shape (power falling with frequency), an alpha peak around 10 Hz and possibly a beta bump around 20 Hz. No line noise left (50 or 60 Hz and harmonics). A channel far above or below the others is suspect.",
+    ),
+    "psd_full": (
+        "Power spectra, full range",
+        "As above, up to the Nyquist frequency.",
+        "Noise at high frequencies, and whether the low-pass filter worked.",
+    ),
+    "frequency_bands": (
+        "Power in the frequency bands",
+        "The power in the standard frequency bands across the head, per channel type.",
+        "Alpha strongest at the back of the head; a single channel standing out in every band is suspect.",
+    ),
+    "ica_scores": (
+        "Correlation of every component with the ECG and EOG",
+        "For each ICA component, its correlation with the ECG and EOG channels, with the rejection threshold.",
+        "Components just below the threshold that look like artefacts, and rejected components only just above it.",
+    ),
+    "ica": (
+        "Rejected ICA components",
+        "Each component that was removed: its topography, power spectrum and time course. The reasons are listed above.",
+        "Eye components: frontal topography, slow large deflections (blinks). Heart components: regular spikes about once a second. A component that looks like brain activity (e.g. an alpha peak) should not have been removed.",
+    ),
+    "eog": (
+        "EOG channels and detected blinks",
+        "Each EOG channel over the recording (in µV) with the detected blinks (red ticks), and a 10 s close-up.",
+        "A tick on every blink: blinks without a tick (e.g. small ones) mean the detection, and the rejection of eye components that relies on it, misses them. A flat or very noisy EOG makes both unreliable.",
+    ),
+    "ecg": (
+        "ECG channel and detected heartbeats",
+        "The ECG channel over the recording (in µV) with the detected heartbeats (red ticks), and a 10 s close-up.",
+        "A tick on every heartbeat, about 50-100 per minute; gaps in the ticks are beats the detection missed. A poor ECG makes the heart-component detection unreliable.",
+    ),
+    "head_movement": (
+        "Head movement",
+        "The position of the head in the scanner over the recording.",
+        "Movements of more than a few millimetres, and sudden jumps.",
+    ),
+    "evoked": (
+        "Evoked responses",
+        "The average over the epochs of each condition.",
+        "A clear response after the stimulus, and a flat baseline before it.",
+    ),
+    "digitisation": (
+        "Head shape and fiducials",
+        "The digitised head shape points, fiducials (nasion, left and right ear) and HPI coils.",
+        "Points away from the head surface (they mislead the coregistration); missing fiducials.",
+    ),
+    "coreg": (
+        "Coregistration",
+        "The sensors, the digitised head shape and the scalp from the MRI, after coregistration.",
+        "The head shape points on the scalp, and the sensors around the head, not inside it.",
+    ),
+    "surfaces": (
+        "Surfaces from the structural MRI",
+        "The brain (yellow), inner skull (cyan) and scalp (magenta) extracted from the subject's MRI.",
+        "Each surface following its boundary and lying inside the next.",
+    ),
+    "mni_registration": (
+        "Registration to MNI space",
+        "The subject's MRI with the edges of the MNI152 template (red) after registration.",
+        "The red edges following the anatomy; a poor match puts the parcels in the wrong places.",
+    ),
+    "rank": (
+        "Rank of the data",
+        "The eigenvalues of the data covariance the beamformer was made from (channel types scaled to a common size), with the rank the beamformer used and the rank estimated for the data.",
+        "The rank used at or below the rank of the data: above it, the beamformer inverts noise. After MaxFilter the data has far fewer dimensions than channels (about 64).",
+    ),
+    "sources": (
+        "Dipoles and beamformed power",
+        "Top: the dipole grid (black) inside the inner skull (grey) from three sides. Bottom: the beamformed power of each dipole (log scale).",
+        "Dipoles filling the inner skull without any outside it; power highest inside the brain, not concentrated at its edge or in one spot (which can point to a bad coregistration or an artefact).",
+    ),
+    "psd_topo": (
+        "Power spectra of the parcels",
+        "The power spectrum of each parcel, coloured by the parcel's position (see the inset brain).",
+        "An alpha peak in the occipital (back) parcels; parcels far above the others can point to leakage or a bad coregistration.",
+    ),
+    "power_maps": (
+        "Power in the frequency bands, per parcel",
+        "The power of each parcel in the standard frequency bands.",
+        "Alpha strongest at the back; one parcel standing out in every band is suspect.",
+    ),
+    "sign_flip": (
+        "Sign flipping",
+        "How well each session's embedded covariance matches the template session's, before and after flipping.",
+        "After above before for every session; a session that stays low does not match the others well.",
+    ),
+    "glmdesign_summary": (
+        "Design",
+        "Top: the design matrix, one column per regressor (a group of regressors, e.g. one per subject, as one label) and one row per observation. Bottom: the contrasts and their weights on the regressors.",
+        "Each observation loading on the regressors it should (e.g. each session on its own subject only), and contrasts weighting the regressors as intended.",
+    ),
+    "glmdesign_efficiency": (
+        "Correlation between the regressors",
+        "How much the regressors correlate. High correlations make their estimates uncertain.",
+        "Off-diagonal values near zero.",
+    ),
+    "glmdesign_leverage": (
+        "Leverage of each observation",
+        "How much each observation can pull the fit on its own.",
+        "No observation far above the others.",
+    ),
+    "glm_perm": (
+        "Significant effects",
+        "The group-level t-statistics, with the significant time points and channels or parcels of the permutation test.",
+        "Where and when the effect is significant; anything significant before the stimulus deserves a look.",
+    ),
 }
 
 # The manifest columns the pipeline reads; any other column of a session is
 # shown in the table of the first preproc stage as it is (e.g. notes taken
 # at the scanner)
 MANIFEST_COLUMNS = {
-    "id", "subject", "head_model_id", "raw_file", "smri_file", "preproc_file",
-    "epoch_file", "pos_file", "elc_file", "localizer_file",
+    "id",
+    "subject",
+    "head_model_id",
+    "raw_file",
+    "smri_file",
+    "preproc_file",
+    "epoch_file",
+    "pos_file",
+    "elc_file",
+    "localizer_file",
 }

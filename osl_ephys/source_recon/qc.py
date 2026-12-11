@@ -23,8 +23,13 @@ def _data(session, chantypes, frequency_range):
     raw = mne.io.read_raw_fif(session.preproc_file, preload=True, verbose=False)
     raw.pick(chantypes, exclude="bads")
     if frequency_range is not None:
-        raw.filter(frequency_range[0], frequency_range[1], method="iir",
-                   iir_params={"order": 5, "ftype": "butter"}, verbose=False)
+        raw.filter(
+            frequency_range[0],
+            frequency_range[1],
+            method="iir",
+            iir_params={"order": 5, "ftype": "butter"},
+            verbose=False,
+        )
     return raw
 
 
@@ -48,7 +53,13 @@ def plot_rank(eigenvalues, used, estimated, filename=None):
     ax.semilogy(np.arange(1, len(eigenvalues) + 1), eigenvalues, color="k", lw=1)
     if used is not None:
         ax.axvline(used, color="#c62828", ls="--", lw=1.2, label=f"rank used: {used}")
-    ax.axvline(estimated, color="#4e79a7", ls=":", lw=1.5, label=f"rank of the data (estimated): {estimated}")
+    ax.axvline(
+        estimated,
+        color="#4e79a7",
+        ls=":",
+        lw=1.5,
+        label=f"rank of the data (estimated): {estimated}",
+    )
     ax.set_xlabel("Eigenvalue (largest first)", fontsize=9)
     ax.set_ylabel("Relative to the largest", fontsize=9)
     ax.set_title("Eigenvalues of the data covariance", loc="left", fontsize=10)
@@ -74,22 +85,43 @@ def plot_sources(grid, skull, power=None, filename=None):
     filename : str, optional
         Where to save the plot.
     """
-    views = [("From the side", 1, 2, "back - front (mm)", "bottom - top (mm)"),
-             ("From the front", 0, 2, "left - right (mm)", "bottom - top (mm)"),
-             ("From above", 0, 1, "left - right (mm)", "back - front (mm)")]
+    views = [
+        ("From the side", 1, 2, "back - front (mm)", "bottom - top (mm)"),
+        ("From the front", 0, 2, "left - right (mm)", "bottom - top (mm)"),
+        ("From above", 0, 1, "left - right (mm)", "back - front (mm)"),
+    ]
     rows = 2 if power is not None else 1
-    fig, axes = plt.subplots(rows, 3, figsize=(14, 4.4 * rows), squeeze=False, layout="constrained")
+    fig, axes = plt.subplots(
+        rows, 3, figsize=(14, 4.4 * rows), squeeze=False, layout="constrained"
+    )
     for col, (title, a, b, xlabel, ylabel) in enumerate(views):
         ax = axes[0, col]
         ax.scatter(skull[:, a], skull[:, b], s=1, color="#bbbbbb", rasterized=True)
         ax.scatter(grid[:, a], grid[:, b], s=2, color="k", rasterized=True)
-        ax.set_title(f"{title}: dipoles (black) in the inner skull (grey)" if col == 0 else title, fontsize=9, loc="left")
+        ax.set_title(
+            (
+                f"{title}: dipoles (black) in the inner skull (grey)"
+                if col == 0
+                else title
+            ),
+            fontsize=9,
+            loc="left",
+        )
         if power is not None:
             ax = axes[1, col]
             ax.scatter(skull[:, a], skull[:, b], s=1, color="#dddddd", rasterized=True)
             order = np.argsort(power)
-            shown = ax.scatter(grid[order, a], grid[order, b], c=np.log10(power[order]), s=6, cmap="viridis", rasterized=True)
-            ax.set_title("Beamformed power (log)" if col == 0 else "", fontsize=9, loc="left")
+            shown = ax.scatter(
+                grid[order, a],
+                grid[order, b],
+                c=np.log10(power[order]),
+                s=6,
+                cmap="viridis",
+                rasterized=True,
+            )
+            ax.set_title(
+                "Beamformed power (log)" if col == 0 else "", fontsize=9, loc="left"
+            )
             if col == 2:
                 fig.colorbar(shown, ax=axes[1, :], shrink=0.8, label="log10 power")
         for ax in axes[:, col]:
@@ -133,7 +165,13 @@ def save_qc(session, qc_dir, folder, chantypes, frequency_range=None, rank=None)
         filters = mne.beamformer.read_beamformer(session.filters_file)
         used = filters.get("rank")
         used = int(used) if isinstance(used, (int, np.integer)) else None
-        summary.update({"rank_used": used, "rank_estimated": estimated, "n_dipoles": int(filters["n_sources"])})
+        summary.update(
+            {
+                "rank_used": used,
+                "rank_estimated": estimated,
+                "n_dipoles": int(filters["n_sources"]),
+            }
+        )
         plot_rank(eigenvalues, used, estimated, out / "rank.webp")
 
         fwd = mne.read_forward_solution(session.fwd_model_file, verbose=False)

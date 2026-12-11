@@ -23,7 +23,14 @@ import mne
 
 # Data with any of these channel types is sensor data
 SENSOR_TYPES = dict(
-    meg=True, ref_meg=True, eeg=True, seeg=True, ecog=True, dbs=True, fnirs=True, csd=True
+    meg=True,
+    ref_meg=True,
+    eeg=True,
+    seeg=True,
+    ecog=True,
+    dbs=True,
+    fnirs=True,
+    csd=True,
 )
 
 _PARCEL_NAME = re.compile(r"parcel_\d+")
@@ -96,7 +103,10 @@ def _channel_records(info):
         entry
         for entry in provenance.read_blocks(info)
         if entry["section"] == "dynamics"
-        or (entry["section"] == "parcellation" and ("atlas" in entry or "parcellation_file" in entry))
+        or (
+            entry["section"] == "parcellation"
+            and ("atlas" in entry or "parcellation_file" in entry)
+        )
     ]
 
 
@@ -110,7 +120,9 @@ def _recorded_names(entry, misc):
     details = entry.get("atlas", entry)
     n_parcels = details.get("n_parcels")
     if n_parcels is None:
-        if entry["section"] != "parcellation" or all(_STATE_NAME.fullmatch(ch) for ch in misc):
+        if entry["section"] != "parcellation" or all(
+            _STATE_NAME.fullmatch(ch) for ch in misc
+        ):
             return []
         return misc
     parcels = [ch for ch in misc if _PARCEL_NAME.fullmatch(ch)]

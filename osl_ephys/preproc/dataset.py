@@ -111,7 +111,9 @@ def append_preproc_info(dataset, config, extra_funcs=None):
     config = load_config(config)
     found = stages(config, "preproc")
     if len(found) != 1:
-        raise ValueError(f"Give the config of one preproc stage; this one has {len(found)}.")
+        raise ValueError(
+            f"Give the config of one preproc stage; this one has {len(found)}."
+        )
     entry = provenance.record(
         "preproc",
         steps=[{name: options} for name, options in found[0].steps],
@@ -123,9 +125,7 @@ def append_preproc_info(dataset, config, extra_funcs=None):
             info = dataset[key].info
             provenance.add_block(info, entry)
             for func in extra_funcs or []:
-                provenance.add_text_block(
-                    info, "extra_funcs", inspect.getsource(func)
-                )
+                provenance.add_text_block(info, "extra_funcs", inspect.getsource(func))
     return dataset
 
 

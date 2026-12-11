@@ -580,9 +580,15 @@ def keep_ica_qc(ica, raw, scores=None):
 
 def _scores(name, values, threshold, measure):
     """Scores of the components, as keep_ica_qc keeps them."""
-    return {name: {"scores": [float(v) for v in np.ravel(values)],
-                   "threshold": float(threshold) if isinstance(threshold, (int, float)) else None,
-                   "measure": measure}}
+    return {
+        name: {
+            "scores": [float(v) for v in np.ravel(values)],
+            "threshold": (
+                float(threshold) if isinstance(threshold, (int, float)) else None
+            ),
+            "measure": measure,
+        }
+    }
 
 
 def ica_label(
@@ -773,7 +779,14 @@ def ica_ecg_eog_correlation(
         logger.info(f"  ICA{i:03d}: {labels[i]} ({probs[i]:.2f}) excluded")
     scores = {}
     if ecg_method is not None:
-        scores.update(_scores("ECG", ecg_scores, ecg_threshold, "ctps" if ecg_method == "ctps" else "correlation"))
+        scores.update(
+            _scores(
+                "ECG",
+                ecg_scores,
+                ecg_threshold,
+                "ctps" if ecg_method == "ctps" else "correlation",
+            )
+        )
     if len(mne.pick_types(raw_fit.info, eog=True)):
         scores.update(_scores("EOG", eog_scores, eog_threshold, eog_measure))
     if exclude:

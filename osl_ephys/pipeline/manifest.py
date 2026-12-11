@@ -213,7 +213,9 @@ def add_covariates(
     keys = table[table_on].astype(str)
     duplicated = sorted(set(keys[keys.duplicated()]))
     if duplicated:
-        raise ValueError(f"Keys in the table's '{table_on}' column more than once: {duplicated}.")
+        raise ValueError(
+            f"Keys in the table's '{table_on}' column more than once: {duplicated}."
+        )
     rows = {key: row for key, row in zip(keys, table[columns].to_dict("records"))}
 
     def key_of(session):
@@ -290,6 +292,8 @@ def group_by(sessions: list[dict], columns=None) -> OrderedDict:
     for row in sessions:
         absent = [c for c in columns if row.get(c) in (None, "")]
         if absent:
-            raise ValueError(f"Session '{row['id']}' has no {absent}, which a stage groups by.")
+            raise ValueError(
+                f"Session '{row['id']}' has no {absent}, which a stage groups by."
+            )
         units.setdefault(unit_label([row[c] for c in columns]), []).append(row)
     return units

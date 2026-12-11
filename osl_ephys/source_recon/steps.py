@@ -73,8 +73,14 @@ def beamform(dataset, userargs):
         from osl_ephys.source_recon.qc import save_qc
 
         try:
-            save_qc(session, dataset["qc_dir"], qc_folder(dataset["stage"], "src"),
-                    userargs.get("chantypes"), userargs.get("frequency_range"), userargs.get("rank"))
+            save_qc(
+                session,
+                dataset["qc_dir"],
+                qc_folder(dataset["stage"], "src"),
+                userargs.get("chantypes"),
+                userargs.get("frequency_range"),
+                userargs.get("rank"),
+            )
         except Exception as e:
             logger.warning(f"The beamformer QC was not saved: {e}")
     return dataset

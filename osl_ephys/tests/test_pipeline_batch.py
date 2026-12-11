@@ -47,7 +47,9 @@ def test_run_batch_writes_outputs_and_isolates_failures(sessions, tmp_path):
         assert (tmp_path / "logs" / "preproc" / f"{id_}.log").exists()
     # Only results are written, not the runner's own entries of the dataset
     written = {f.name for f in (tmp_path / "preproc").glob("*/*")}
-    assert not any(f.endswith(("_session.pkl", "_paths.pkl", "_covs.pkl")) for f in written), written
+    assert not any(
+        f.endswith(("_session.pkl", "_paths.pkl", "_covs.pkl")) for f in written
+    ), written
     assert (tmp_path / "logs" / "preproc" / "missing.log.err").exists()
     with open(tmp_path / "logs" / "preproc" / "summary.csv") as f:
         rows = {r["id"]: r for r in csv.DictReader(f)}
@@ -56,9 +58,13 @@ def test_run_batch_writes_outputs_and_isolates_failures(sessions, tmp_path):
     # A second run skips the sessions whose output exists
     results = run_batch(CONFIG, sessions[:2], tmp_path, n_workers=1, qc_dir=False)
     assert all(s == "ok" for _, s, _, _ in results)
-    assert "Skipping preprocessing" in (tmp_path / "logs" / "preproc" / "elekta.log").read_text()
+    assert (
+        "Skipping preprocessing"
+        in (tmp_path / "logs" / "preproc" / "elekta.log").read_text()
+    )
     # The record says where the stage's logs are, for the report
     import json
+
     (entry,) = json.loads((tmp_path / "pipeline.json").read_text())["stages"]
     assert entry["logs"] == "logs/preproc"
 
@@ -90,7 +96,9 @@ def test_run_batch_with_only_group_steps(tmp_path):
     for id_ in ids:
         # Next to the original
         flipped = tmp_path / "parcellation" / id_ / f"{id_}_desc-sflip_parc-raw.fif"
-        (entry,) = provenance.read_blocks(mne.io.read_info(flipped, verbose=False), "group")
+        (entry,) = provenance.read_blocks(
+            mne.io.read_info(flipped, verbose=False), "group"
+        )
         assert entry["config"] == {"group": [{"sign_flip": {"n_embeddings": 3}}]}
         assert entry["sign_flip"]["template"] in ids
         assert {"correlation_before", "correlation_after"} <= set(entry["sign_flip"])
@@ -115,7 +123,9 @@ def test_run_batch_with_only_group_steps(tmp_path):
     ],
     ids=["preproc", "parcellation", "coreg without an MRI"],
 )
-def test_the_data_a_config_needs_is_fetched_up_front(config, sessions, expected, monkeypatch):
+def test_the_data_a_config_needs_is_fetched_up_front(
+    config, sessions, expected, monkeypatch
+):
     from osl_ephys.files import _fetch
     from osl_ephys.pipeline import batch, config as cfg
 
@@ -125,7 +135,9 @@ def test_the_data_a_config_needs_is_fetched_up_front(config, sessions, expected,
     assert fetched == expected
 
 
-def test_a_failed_download_stops_the_run_before_the_sessions(sessions, tmp_path, monkeypatch):
+def test_a_failed_download_stops_the_run_before_the_sessions(
+    sessions, tmp_path, monkeypatch
+):
     from osl_ephys.files import _fetch
 
     def offline(subdirectory):
@@ -157,7 +169,9 @@ def test_a_group_stage_with_a_missing_session_stops_by_default(tmp_path):
 
     sessions = _parcel_files(tmp_path, ["s1", "s2"], np.random.default_rng(0))
     config = "group:\n  - sign_flip: {n_embeddings: 3}"
-    with pytest.raises(MissingInputs, match=r"1 of its 3 sessions .*\(failed\).*missing: skip"):
+    with pytest.raises(
+        MissingInputs, match=r"1 of its 3 sessions .*\(failed\).*missing: skip"
+    ):
         run_batch(config, sessions + [{"id": "failed"}], tmp_path, qc_dir=False)
 
 
@@ -166,19 +180,33 @@ def test_missing_skip_leaves_out_and_names_sessions_without_parcels(tmp_path, ca
 
     ids = ["s1", "s2", "s3"]
     sessions = _parcel_files(tmp_path, ids, np.random.default_rng(0))
-    config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
+    config = [
+        {"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}
+    ]
     run_batch(config, sessions + [{"id": "failed"}], tmp_path, qc_dir=tmp_path / "qc")
-    assert "leaves out 1 of its 4 sessions, which failed before or lack its inputs: failed" in "".join(capfd.readouterr())
-    summary = json.loads((tmp_path / "qc" / "group" / "sign_flip" / "summary.json").read_text())
+    assert (
+        "leaves out 1 of its 4 sessions, which failed before or lack its inputs: failed"
+        in "".join(capfd.readouterr())
+    )
+    summary = json.loads(
+        (tmp_path / "qc" / "group" / "sign_flip" / "summary.json").read_text()
+    )
     assert summary["missing"] == ["failed"]
-    assert all((tmp_path / "parcellation" / i / f"{i}_desc-sflip_parc-raw.fif").exists() for i in ids)
+    assert all(
+        (tmp_path / "parcellation" / i / f"{i}_desc-sflip_parc-raw.fif").exists()
+        for i in ids
+    )
     report = (tmp_path / "qc" / "report.html").read_text()
-    assert "group/sign_flip/sign_flip.webp" in report and "Match after flipping" in report
+    assert (
+        "group/sign_flip/sign_flip.webp" in report and "Match after flipping" in report
+    )
 
 
 def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
     sessions = _parcel_files(tmp_path, ["s1"], np.random.default_rng(0))
-    config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
+    config = [
+        {"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}
+    ]
     with pytest.raises(ValueError, match="at least two sessions; 1 found"):
         run_batch(config, sessions + [{"id": "s2"}], tmp_path, qc_dir=False)
 
@@ -198,7 +226,9 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     import re
 
     config = "group:\n  - plot_group_mean: {}"
-    run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, extra_funcs=[plot_group_mean])
+    run_batch(
+        config, [{"id": "s1"}, {"id": "s2"}], tmp_path, extra_funcs=[plot_group_mean]
+    )
     assert (tmp_path / "group" / "group_mean.png").exists()
     # In the QC directory under the step that made it, a tab of the group view
     assert (tmp_path / "qc" / "group" / "plot_group_mean" / "group_mean.webp").exists()
@@ -211,7 +241,9 @@ def test_group_figures_are_saved_and_shown_in_the_group_view(tmp_path):
     assert "def plot_group_mean" in entry["code"]["plot_group_mean"]
     (step,) = stage["steps"]
     assert step["custom"] and "def plot_group_mean" in step["code"]
-    assert [p["path"] for p in stage["results"]] == ["group/plot_group_mean/group_mean.webp"]
+    assert [p["path"] for p in stage["results"]] == [
+        "group/plot_group_mean/group_mean.webp"
+    ]
 
 
 def plot_in_source_recon(dataset, userargs):
@@ -229,15 +261,24 @@ def test_figures_of_the_source_recon_sections_are_saved_and_shown(tmp_path):
     import re
 
     config = "source_recon:\n  - plot_in_source_recon: {}"
-    sessions = [{"id": "s1", "smri_file": "t1.nii.gz"}, {"id": "s2", "smri_file": "t1.nii.gz"}]
+    sessions = [
+        {"id": "s1", "smri_file": "t1.nii.gz"},
+        {"id": "s2", "smri_file": "t1.nii.gz"},
+    ]
     results = run_batch(config, sessions, tmp_path, extra_funcs=[plot_in_source_recon])
     assert {s for _, s, _, _ in results} == {"ok"}, results
     for id_ in ("s1", "s2"):
-        assert (tmp_path / "source_recon" / id_ / "source_recon_leadfield_check.png").exists()
-        assert (tmp_path / "qc" / "custom" / id_ / "source_recon_leadfield_check.webp").exists()
+        assert (
+            tmp_path / "source_recon" / id_ / "source_recon_leadfield_check.png"
+        ).exists()
+        assert (
+            tmp_path / "qc" / "custom" / id_ / "source_recon_leadfield_check.webp"
+        ).exists()
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
     (stage,) = data["stages"]
     assert stage["name"] == "source_recon"
     custom = next(t for t in stage["tabs"] if t["name"] == "Custom")
-    assert [p["path"] for p in custom["plots"]] == ["custom/{id}/source_recon_leadfield_check.webp"]
+    assert [p["path"] for p in custom["plots"]] == [
+        "custom/{id}/source_recon_leadfield_check.webp"
+    ]

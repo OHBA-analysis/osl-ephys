@@ -61,7 +61,9 @@ def test_unrecorded_data_by_channel_names():
 def test_states_inheriting_the_parcellation_record_are_not_parcels(channels):
     # osl-dynamics copies the description of the parcel data it was given
     parcels = _parcel_raw(n_parcels=52, channels=channels)
-    info = mne.create_info([f"alpha_{i}" for i in range(4)] + ["STI101"], SFREQ, ["misc"] * 4 + ["stim"])
+    info = mne.create_info(
+        [f"alpha_{i}" for i in range(4)] + ["STI101"], SFREQ, ["misc"] * 4 + ["stim"]
+    )
     info["description"] = parcels.info["description"]
     assert data_channels(info)[:2] == ("states", [f"alpha_{i}" for i in range(4)])
     assert parc.get_parcellation(info) is None
@@ -71,14 +73,19 @@ def test_a_dynamics_record_names_the_states():
     from osl_ephys.pipeline import provenance
 
     info = mne.create_info(["s0", "s1", "MISC001"], SFREQ, "misc")
-    provenance.add_block(info, {"section": "dynamics", "kind": "state_time_courses", "channels": ["s0", "s1"]})
+    provenance.add_block(
+        info,
+        {"section": "dynamics", "kind": "state_time_courses", "channels": ["s0", "s1"]},
+    )
     assert data_channels(info)[:2] == ("states", ["s0", "s1"])
 
 
 def test_sensor_data_keeps_the_mne_defaults():
     info = mne.create_info(["MEG0111", "MISC001"], SFREQ, ["mag", "misc"])
     assert data_channels(info) == (None, None, None)
-    raw = mne.io.RawArray(np.random.default_rng(0).standard_normal((2, 2000)), info, verbose=False)
+    raw = mne.io.RawArray(
+        np.random.default_rng(0).standard_normal((2, 2000)), info, verbose=False
+    )
     userargs = {"l_freq": 1.0, "h_freq": None, "verbose": False}
     steps.mne_method({"raw": raw}, userargs, "filter")
     assert "picks" not in userargs
@@ -87,7 +94,9 @@ def test_sensor_data_keeps_the_mne_defaults():
 def test_filters_without_picks_filter_the_parcels_only():
     raw = _parcel_raw()
     before = raw.get_data()
-    steps.mne_method({"raw": raw}, {"l_freq": 1.0, "h_freq": None, "verbose": False}, "filter")
+    steps.mne_method(
+        {"raw": raw}, {"l_freq": 1.0, "h_freq": None, "verbose": False}, "filter"
+    )
     steps.notch_filter({"raw": raw}, {"freqs": "50", "verbose": False})
     after = raw.get_data()
     # High-passed: the offset is gone from the parcels, the response pad is untouched
@@ -98,12 +107,18 @@ def test_filters_without_picks_filter_the_parcels_only():
 def test_explicit_picks_are_kept():
     raw = _parcel_raw()
     before = raw.get_data()
-    steps.mne_method({"raw": raw}, {"l_freq": 1.0, "h_freq": None, "picks": ["parcel_0"], "verbose": False}, "filter")
+    steps.mne_method(
+        {"raw": raw},
+        {"l_freq": 1.0, "h_freq": None, "picks": ["parcel_0"], "verbose": False},
+        "filter",
+    )
     np.testing.assert_array_equal(raw.get_data()[1:], before[1:])
 
 
 def test_epochs_keep_the_parcels_with_their_baseline():
-    dataset = steps.epochs(_dataset(_parcel_raw()), {"tmin": -0.2, "tmax": 0.3, "verbose": False})
+    dataset = steps.epochs(
+        _dataset(_parcel_raw()), {"tmin": -0.2, "tmax": 0.3, "verbose": False}
+    )
     epochs = dataset["epochs"]
     assert epochs.ch_names == PARCELS
     pre = epochs.get_data()[..., epochs.times <= 0]
@@ -116,7 +131,9 @@ def test_epochs_with_picks_given_keep_them():
 
 
 def test_apply_baseline_corrects_the_parcels():
-    dataset = steps.epochs(_dataset(_parcel_raw()), {"baseline": None, "verbose": False})
+    dataset = steps.epochs(
+        _dataset(_parcel_raw()), {"baseline": None, "verbose": False}
+    )
     epochs = dataset["epochs"]
     assert np.abs(epochs.get_data()[..., epochs.times <= 0].mean(axis=-1)).min() > 1
     steps.apply_baseline(dataset, {"baseline": "-0.2 0"})

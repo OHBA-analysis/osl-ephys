@@ -1125,6 +1125,7 @@ def guess_parcellation(data, return_path=False):
 # osl_ephys.pipeline.provenance), so that it travels with the data into
 # epochs and GLMs
 
+
 def record_parcellation(
     info, parcellation_file, freesurfer=False, entry=None, channels=None, **details
 ):
@@ -1663,7 +1664,9 @@ def convert2source_estimate(
         subject = "fsaverage"
 
     if parc is None:
-        parc = guess_parcellation(np.ones(data.get_data(picks=data_picks(data.info)).shape[0]))
+        parc = guess_parcellation(
+            np.ones(data.get_data(picks=data_picks(data.info)).shape[0])
+        )
 
     labels = load_parcellation(parc)
     nparc = len(labels)

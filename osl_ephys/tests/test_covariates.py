@@ -10,7 +10,11 @@ from osl_ephys.pipeline.manifest import covariates
 
 # Six sessions of three subjects, named differently from the table below
 SESSIONS = [
-    {"id": f"sub{s:03d}_run-{r}", "subject": f"sub{s:03d}", "raw_file": f"/data/sub{s:03d}_{r}.fif"}
+    {
+        "id": f"sub{s:03d}_run-{r}",
+        "subject": f"sub{s:03d}",
+        "raw_file": f"/data/sub{s:03d}_{r}.fif",
+    }
     for s in (1, 2, 3)
     for r in (1, 2)
 ]
@@ -32,7 +36,9 @@ def table_file(tmp_path):
 
 
 def test_each_session_gets_its_subjects_row(table_file):
-    sessions = add_covariates(SESSIONS, table_file, table_on="participant", match=_match)
+    sessions = add_covariates(
+        SESSIONS, table_file, table_on="participant", match=_match
+    )
     assert [s["age"] for s in sessions[::2]][::2] == [31, 25]
     assert math.isnan(sessions[2]["age"]) and sessions[3]["group"] == "control"
     assert all(s["group"] == "patient" for s in sessions[:2])
@@ -67,7 +73,11 @@ def test_a_table_per_session_matches_on_id():
 
 
 def test_a_dict_of_columns_and_a_column_selection():
-    table = {"subject": ["sub001", "sub002", "sub003"], "age": [1, 2, 3], "iq": [9, 9, 9]}
+    table = {
+        "subject": ["sub001", "sub002", "sub003"],
+        "age": [1, 2, 3],
+        "iq": [9, 9, 9],
+    }
     sessions = add_covariates(SESSIONS, table, columns=["age"])
     assert [s["age"] for s in sessions] == [1, 1, 2, 2, 3, 3]
     assert "iq" not in sessions[0]
