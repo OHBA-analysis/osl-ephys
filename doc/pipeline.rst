@@ -384,12 +384,25 @@ The rules behind it:
 Parcel time courses are named after how they were made:
 
 - ``atlas-Glasser52``: the atlas (``atlas-Glasser_nparc-52_...nii.gz``);
-- ``desc-lcmv`` or ``desc-mne``: the beamformer or minimum norm, with
-  ``Orth`` added for symmetric orthogonalisation (``desc-lcmvOrth``);
+- ``desc-``: the source estimator, ``lcmv`` for the beamformer, or the
+  minimum norm's inverse method (``mne``, ``dspm``, ``sloreta`` or
+  ``eloreta``), with ``Orth`` added for symmetric orthogonalisation
+  (``desc-lcmvOrth``, ``desc-eloretaOrth``);
 - ``Sflip`` added to the ``desc`` once they are sign-flipped.
 
-So variants of the parcellation (another atlas, with or without
-orthogonalisation) are kept side by side instead of overwriting each other.
+So variants of the parcellation (another atlas or estimator, with or
+without orthogonalisation) are kept side by side instead of overwriting each
+other. A sign flip of sessions parcellated with several estimators takes
+the one named by its ``estimator`` option.
+
+Two folders can be elsewhere than in the output directory, e.g. to reuse
+preprocessed data or surfaces made in another run:
+``run_batch(..., preproc_dir=..., surfaces_dir=...)`` (on the command line
+``--preproc-dir`` and ``--surfaces-dir``) replace the folder of the stage
+named ``preproc``, and the folder of the surfaces of the stage named
+``coreg`` (a folder per subject). The output directory records them in
+``pipeline.json``, so that later runs, the QC report and the ICA review find
+them.
 
 When a section comes back, its stage writes in the same way to a folder of
 its own, named after the stage: ``coreg2/``, ``parcellation2/``, or the

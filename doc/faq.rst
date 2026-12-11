@@ -146,6 +146,21 @@ How do I refine the coregistration of a particular subject?
 
 Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see the :doc:`tutorials_build/source-recon_deleting-headshape-points` tutorial.
 
+What should I set ``rank`` to?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``rank`` in ``beamform``, ``beamform_and_parcellate`` and ``minimum_norm`` is the rank of the data covariance, i.e. the number of independent components left in the sensor data. MaxFilter's SSS leaves about 64 to 80, each ICA component removed takes one away, as do the average reference of EEG and each interpolated channel. The rank must not be above the rank of the data, otherwise the inverse uses eigenvalues that carry no signal and the result is wrong without any warning (osl-ephys raises an error instead, which names the rank of the data; use that value or a lower one). The default ``rank: info`` reads the MaxFilter rank from the recording, which is right only if nothing removed components after MaxFilter, so after ICA pass the rank yourself. It is a dict with one entry per channel type: ``{meg: 60}`` when magnetometers and gradiometers are used together, otherwise ``{mag: 60}``, ``{grad: 60}`` or ``{eeg: 45}``. A rank somewhat below that of the data is safe and regularises the estimate of the covariance.
+
+Which beamformer options should I use for EEG?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``forward_model: {model: Triple Layer}``, since EEG needs the scalp and skull surfaces as well as the brain, and ``beamform: {chantypes: eeg, rank: {eeg: <rank>}}`` with the rank of the data after referencing and any interpolation or ICA. ``reduce_rank`` then defaults to False: for MEG the weakest (radial) orientation of each dipole mostly carries noise and is removed from the lead field by default, but EEG is sensitive to all three orientations, so nothing is removed (see `the MNE-Python documentation <https://mne.tools/stable/generated/mne.beamformer.make_lcmv.html>`_ and section 3.3 of `Westner et al., 2022 <https://doi.org/10.1016/j.neuroimage.2021.118789>`_). Set ``reduce_rank`` explicitly to override the default for either modality.
+
+Which sign flipping method should I use?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``sign_flip`` (and ``fix_sign_ambiguity``) align the arbitrary sign of each parcel across sessions with the methods implemented in `osl-signflip <https://pypi.org/project/osl-signflip>`_, chosen with the ``method`` option: ``sdp`` (the default; a semidefinite relaxation that is fast and gives the same answer whatever the random seed), ``spectral``, ``belief_propagation``, or ``random`` (random search, the method of osl-ephys version 2). The method's hyperparameters go in the same options, e.g. ``sign_flip: {method: random, n_restarts: 3, n_iter: 2500, max_flips: 20}``; ``osl_ephys.group.get_method_hyperparameters("sdp")`` lists the options of a method and their defaults, and an unknown option is an error.
+
 Utilities
 ---------
 

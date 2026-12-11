@@ -28,7 +28,7 @@ import logging
 import re
 from pathlib import Path
 
-from osl_ephys.pipeline.layout import _METHODS, _PARCELLATE, Layout, _camel, _name, atlas_label
+from osl_ephys.pipeline.layout import Layout, _camel, _name, atlas_label, parcellation_options
 
 logger = logging.getLogger("osl_ephys")
 
@@ -317,12 +317,16 @@ class BIDSLayout(Layout):
         The derivatives dataset, e.g. ``ds000117/derivatives/osl-ephys``.
     datatype : {"meg", "eeg"}, optional
         The data type: the folder and suffix of the data files.
+    preproc_dir, surfaces_dir : str or Path, optional
+        Other folders for the stage named preproc (the same BIDS folders
+        under it) and for the surfaces of the stage named coreg (a folder
+        per subject, ``sub-01``); see :class:`~osl_ephys.pipeline.layout.Layout`.
     """
 
     kind = "bids"
 
-    def __init__(self, outdir, datatype="meg"):
-        super().__init__(outdir)
+    def __init__(self, outdir, datatype="meg", preproc_dir=None, surfaces_dir=None):
+        super().__init__(outdir, preproc_dir, surfaces_dir)
         self.datatype = datatype
 
     # BIDS names
@@ -337,12 +341,12 @@ class BIDSLayout(Layout):
         ``sub-01_ses-meg_task-facerecognition_run-01``."""
         return "_".join(f"{key}-{label}" for key, label in self.entities(session))
 
-    def subject_dir(self, session) -> Path:
-        return self.outdir / f"sub-{_label(_subject(session))}"
+    def subject_dir(self, session, root=None) -> Path:
+        return Path(root or self.outdir) / f"sub-{_label(_subject(session))}"
 
-    def data_dir(self, session) -> Path:
+    def data_dir(self, session, root=None) -> Path:
         """``sub-01/ses-meg/meg``, or ``sub-01/meg`` without a visit."""
-        folder = self.subject_dir(session)
+        folder = self.subject_dir(session, root)
         if session.get("visit"):
             folder = folder / f"ses-{_label(session['visit'])}"
         return folder / self.datatype
@@ -361,18 +365,26 @@ class BIDSLayout(Layout):
 
     def session_dir(self, session, stage) -> Path:
         """A session's folder: the same for every stage (``desc`` tells
-        them apart)."""
+        them apart), under ``preproc_dir`` for the stage named preproc if
+        that is given."""
+        if _name(stage) == "preproc" and self.preproc_dir is not None:
+            return self.data_dir(session, self.preproc_dir)
         return self.data_dir(session)
 
     def surfaces_dir(self, session, coreg="coreg") -> Path:
-        """The surfaces of the subject's MRI (RHINO): ``sub-01/anat/<stage>``."""
+        """The surfaces of the subject's MRI (RHINO): ``sub-01/anat/<stage>``
+        (``<surfaces_dir>/sub-01`` if that is given)."""
+        if _name(coreg) == "coreg" and self.surfaces_root_dir is not None:
+            return self.surfaces_root_dir / f"sub-{_label(_subject(session))}"
         return self.subject_dir(session) / "anat" / _name(coreg)
 
     def freesurfer_dir(self, coreg="coreg") -> Path:
         """FreeSurfer's ``SUBJECTS_DIR`` (it holds every subject, so it is
         not in a subject's folder): ``sourcedata/freesurfer``, as fMRIPrep
-        has it."""
+        has it (or ``surfaces_dir`` if that is given)."""
         name = _name(coreg)
+        if name == "coreg" and self.surfaces_root_dir is not None:
+            return self.surfaces_root_dir
         return self.outdir / "sourcedata" / ("freesurfer" if name == "coreg" else f"freesurfer-{name}")
 
     def coreg_dir(self, session, coreg="coreg") -> Path:
@@ -386,7 +398,8 @@ class BIDSLayout(Layout):
 
     def ica_label_files(self, session, stage="preproc") -> tuple[Path, Path]:
         base = f"{self.stem(session)}_desc-{_label(_name(stage))}"
-        return self.data_dir(session) / f"{base}_icalabels.txt", self.data_dir(session) / f"{base}_badsegments.txt"
+        folder = self.session_dir(session, stage)
+        return folder / f"{base}_icalabels.txt", folder / f"{base}_badsegments.txt"
 
     # The files of a stage
 
@@ -397,24 +410,18 @@ class BIDSLayout(Layout):
         name = _name(stage)
         if name == "preproc" and session.get("preproc_file"):
             return Path(session["preproc_file"])
-        return self.data_dir(session) / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
+        return self.session_dir(session, name) / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
 
     def outbase(self, session, stage) -> str:
         """``<stem>_desc-<stage>_{ftype}.{fext}``: ``_ica.fif``,
         ``_epo.fif``, ``_glm.pkl``, ``_events.npy``, figures, ..."""
-        return str(self.data_dir(session) / f"{self.stem(session)}_desc-{_label(_name(stage))}_{{ftype}}.{{fext}}")
+        return str(self.session_dir(session, stage) / f"{self.stem(session)}_desc-{_label(_name(stage))}_{{ftype}}.{{fext}}")
 
     def figure_file(self, session, stage, name) -> Path:
         return Path(self.outbase(session, stage).format(ftype=name, fext="png"))
 
     def parc_file(self, session, stage) -> Path:
-        options, method = {}, "lcmv"
-        for step, step_options in stage.steps:
-            if step in _PARCELLATE:
-                options = step_options
-                method = _PARCELLATE[step] or _METHODS.get(
-                    str(step_options.get("source_method", "lcmv")).lower(), "lcmv"
-                )
+        options, method = parcellation_options(stage)
         entities = []
         if options.get("parcellation_file"):
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")

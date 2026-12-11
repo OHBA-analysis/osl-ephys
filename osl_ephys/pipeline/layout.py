@@ -57,9 +57,22 @@ from pathlib import Path
 _PARCELLATE = {
     "parcellate": None,  # its source_method option, lcmv by default
     "beamform_and_parcellate": "lcmv",
-    "minimum_norm_and_parcellate": "mne",
+    "minimum_norm_and_parcellate": "minimum_norm",
 }
-_METHODS = {"lcmv": "lcmv", "minimum_norm": "mne", "mne": "mne"}
+
+
+def parcellation_options(stage) -> tuple[dict, str]:
+    """The options of a stage's parcellation step, and the source estimator
+    it uses: ``lcmv``, or the inverse method of the minimum norm (``mne``,
+    ``dspm``, ``sloreta`` or ``eloreta``), as its ``inverse_method`` option
+    gives it."""
+    options, estimator = {}, "lcmv"
+    for name, step_options in stage.steps:
+        if name in _PARCELLATE:
+            options = step_options
+            method = _PARCELLATE[name] or str(step_options.get("source_method", "lcmv")).lower()
+            estimator = "lcmv" if method == "lcmv" else str(step_options.get("inverse_method", "MNE")).lower()
+    return options, estimator
 
 
 def atlas_label(parcellation_file) -> str:
@@ -103,15 +116,26 @@ def _name(stage) -> str:
 LAYOUTS = ("stages", "bids")
 
 
-def recorded_layout(outdir) -> str | None:
-    """The layout an output directory's ``pipeline.json`` records, if any."""
+# What pipeline.json records about the layout of its output directory
+SETTINGS = ("layout", "preproc_dir", "surfaces_dir")
+
+
+def recorded_settings(outdir) -> dict:
+    """The layout settings an output directory's ``pipeline.json`` records:
+    ``layout``, and ``preproc_dir`` and ``surfaces_dir`` if they were given."""
     path = Path(outdir) / "pipeline.json"
     if not path.exists():
-        return None
-    return json.loads(path.read_text()).get("layout")
+        return {}
+    data = json.loads(path.read_text())
+    return {k: data[k] for k in SETTINGS if data.get(k)}
 
 
-def make_layout(outdir, kind=None, datatype="meg"):
+def recorded_layout(outdir) -> str | None:
+    """The layout an output directory's ``pipeline.json`` records, if any."""
+    return recorded_settings(outdir).get("layout")
+
+
+def make_layout(outdir, kind=None, datatype="meg", preproc_dir=None, surfaces_dir=None):
     """The layout of an output directory.
 
     Parameters
@@ -124,15 +148,23 @@ def make_layout(outdir, kind=None, datatype="meg"):
         (:class:`osl_ephys.pipeline.bids.BIDSLayout`).
     datatype : {"meg", "eeg"}, optional
         The data type, for the BIDS layout.
+    preproc_dir, surfaces_dir : str or Path, optional
+        Folders outside the output directory for the preprocessed data and
+        the surfaces; by default those ``pipeline.json`` records, if any.
     """
-    kind = kind or recorded_layout(outdir) or "stages"
+    recorded = recorded_settings(outdir)
+    kind = kind or recorded.get("layout") or "stages"
     if kind not in LAYOUTS:
         raise ValueError(f"layout must be one of {LAYOUTS}, got {kind!r}.")
+    dirs = {
+        "preproc_dir": preproc_dir or recorded.get("preproc_dir"),
+        "surfaces_dir": surfaces_dir or recorded.get("surfaces_dir"),
+    }
     if kind == "bids":
         from osl_ephys.pipeline.bids import BIDSLayout
 
-        return BIDSLayout(outdir, datatype=datatype)
-    return Layout(outdir)
+        return BIDSLayout(outdir, datatype=datatype, **dirs)
+    return Layout(outdir, **dirs)
 
 
 class Layout:
@@ -142,12 +174,28 @@ class Layout:
     ----------
     outdir : str or Path
         The output directory.
+    preproc_dir : str or Path, optional
+        Another folder for the stage named preproc than ``outdir/preproc``,
+        e.g. preprocessed data kept elsewhere.
+    surfaces_dir : str or Path, optional
+        Another folder for the surfaces of the stage named coreg (a folder
+        per subject) than ``outdir/coreg/surfaces``.
     """
 
     kind = "stages"
 
-    def __init__(self, outdir):
+    def __init__(self, outdir, preproc_dir=None, surfaces_dir=None):
         self.outdir = Path(outdir)
+        self.preproc_dir = Path(preproc_dir) if preproc_dir else None
+        self.surfaces_root_dir = Path(surfaces_dir) if surfaces_dir else None
+
+    def settings(self) -> dict:
+        """What ``pipeline.json`` records about this layout."""
+        return {
+            "layout": self.kind,
+            "preproc_dir": str(self.preproc_dir) if self.preproc_dir else None,
+            "surfaces_dir": str(self.surfaces_root_dir) if self.surfaces_root_dir else None,
+        }
 
     # The run
 
@@ -165,7 +213,10 @@ class Layout:
     # The folders of a stage
 
     def stage_dir(self, stage) -> Path:
-        """A stage's folder, named after the stage."""
+        """A stage's folder, named after the stage (for the stage named
+        preproc, ``preproc_dir`` if given)."""
+        if _name(stage) == "preproc" and self.preproc_dir is not None:
+            return self.preproc_dir
         return self.outdir / _name(stage)
 
     def session_dir(self, session, stage) -> Path:
@@ -182,6 +233,8 @@ class Layout:
         """The folder with the surfaces of every subject made by a coreg
         stage: ``<stage>/surfaces``. For the FreeSurfer route this is
         FreeSurfer's ``SUBJECTS_DIR`` (with ``fsaverage`` in it)."""
+        if _name(coreg) == "coreg" and self.surfaces_root_dir is not None:
+            return self.surfaces_root_dir
         return self.stage_dir(coreg) / "surfaces"
 
     def surfaces_dir(self, session, coreg="coreg") -> Path:
@@ -270,18 +323,13 @@ class Layout:
 
         The file name says how they were made, from the options of the
         stage's parcellation step: the atlas (``atlas-Glasser52``), and in
-        ``desc`` the method (``lcmv`` or ``mne``) with ``Orth`` for
-        symmetric orthogonalisation. For example
+        ``desc`` the source estimator (``lcmv``, or the minimum norm's
+        inverse method: ``mne``, ``dspm``, ``sloreta``, ``eloreta``) with
+        ``Orth`` for symmetric orthogonalisation. For example
         ``parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif``.
         A later parcellation stage writes the same name to its own folder.
         """
-        options, method = {}, "lcmv"
-        for name, step_options in stage.steps:
-            if name in _PARCELLATE:
-                options = step_options
-                method = _PARCELLATE[name] or _METHODS.get(
-                    str(step_options.get("source_method", "lcmv")).lower(), "lcmv"
-                )
+        options, method = parcellation_options(stage)
         entities = []
         if options.get("parcellation_file"):
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")

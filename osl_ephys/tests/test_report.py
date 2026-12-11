@@ -5,6 +5,7 @@ import json
 import mne
 import numpy as np
 import pytest
+from PIL import Image
 
 from osl_ephys import files
 from osl_ephys.report import generate_report
@@ -301,3 +302,21 @@ def test_without_a_record_the_steps_come_from_the_data(tmp_path):
     assert [s["name"] for s in stage["steps"]] == ["filter", "my_step"]
     assert stage["steps"][0]["options"] == {"l_freq": 1} and not stage["steps"][0]["custom"]
     assert stage["steps"][1]["custom"] and "def my_step" in stage["steps"][1]["code"]
+
+
+def test_the_surfaces_can_be_elsewhere(tmp_path):
+    surfaces = tmp_path / "elsewhere" / "sub-01"
+    surfaces.mkdir(parents=True)
+    Image.new("RGB", (4, 4)).save(surfaces / "surfaces.png")
+    metrics = {"dice": 0.9, "mutual_information": 1.0}
+    (surfaces / "mni_registration.json").write_text(
+        json.dumps({"used": "flirt", "flirt": metrics})
+    )
+    # The run records where the surfaces are
+    from osl_ephys.pipeline import record
+
+    record.save(tmp_path / "osl" / "pipeline.json", [], {"surfaces_dir": str(surfaces.parent)})
+    row = {"id": "s1", "subject": "sub-01"}
+    report = generate_report(tmp_path / "qc", [row], tmp_path / "osl").read_text()
+    assert "MNI overlap" in report
+    assert (tmp_path / "qc" / "surfaces" / "sub-01" / "surfaces.webp").exists()

@@ -265,3 +265,18 @@ def test_by_columns_must_be_in_the_sessions():
     cfg.validate(config, columns={"id", "site"})
     with pytest.raises(LookupError, match="site"):
         cfg.validate(config, columns={"id", "subject"})
+
+
+def test_the_preprocessed_data_and_surfaces_can_be_elsewhere(tmp_path):
+    from osl_ephys.pipeline.layout import Layout
+
+    layout = Layout(tmp_path, preproc_dir="/elsewhere/preproc", surfaces_dir="/elsewhere/surfaces")
+    session = {"id": "s1", "subject": "sub-01"}
+    preproc = _stage({"preproc": ["resample"]}, "preproc")
+    paths = layout.stage_paths(session, preproc)
+    assert paths["preproc_file"] == Path("/elsewhere/preproc/s1/s1_preproc-raw.fif")
+    assert paths["surfaces_dir"] == Path("/elsewhere/surfaces/sub-01")
+    assert paths["freesurfer_dir"] == Path("/elsewhere/surfaces")
+    # Only the stage named preproc moves
+    stats = _stage([{"preproc": {"name": "stats", "steps": ["resample"]}}], "stats")
+    assert layout.preproc_file(session, stats) == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"

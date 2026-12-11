@@ -62,6 +62,8 @@ def beamform(dataset, userargs):
     ``bilateral_tol``, ``bilateral_tol_midline``, and ``qc`` (save the QC
     plots, on by default: the rank of the data, and the dipole grid and
     beamformed power; see :func:`osl_ephys.source_recon.qc.save_qc`).
+    ``reduce_rank`` defaults to True for MEG and False when ``chantypes``
+    includes ``eeg``, see :func:`osl_ephys.source_recon.beamforming.lcmv_beamformer`.
     """
     qc = userargs.pop("qc", True)
     session = Session.from_dataset(dataset)

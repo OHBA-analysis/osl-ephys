@@ -105,11 +105,14 @@ for sub in subjects_to_do:
             preproc_fif_file = op.join(
                 subjects_dir, subject + "_meg", subject + "_meg_preproc_raw.fif"
             )
+            # The sign-flipped parcel time courses (see the layout of the
+            # output directory: a folder per stage, with a folder per session)
             input_fif_file = op.join(
-                recon_dir, subject, "sflip_parc-raw.fif"
+                recon_dir, "parcellation", subject,
+                subject + "_atlas-SchaeferHarvOxf114_desc-lcmvSflip_parc-raw.fif",
             )
             epoch_fif_file = op.join(
-                recon_dir, subject, "epoch_sflip_parc-epo.fif"
+                recon_dir, subject, "epoch_sflip-lcmv-parc-epo.fif"
             )
             glm_model_file = op.join(
                 glm_dir, subject, "first_level_glm_model.hdf5"

@@ -251,6 +251,9 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
     unrecorded = [
         session.get("preproc_file"),
         preproc_dir / f"{session['id']}_preproc-raw.fif",
+        # A folder of preprocessed files without a folder per session (a
+        # preproc_dir of an earlier version)
+        layout.stage_dir("preproc") / f"{session['id']}_preproc-raw.fif",
         session.get("raw_file"),
     ]
     glm_file = preproc_dir / f"{session['id']}_glm.pkl"

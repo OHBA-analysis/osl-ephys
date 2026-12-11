@@ -5,7 +5,8 @@ eLORETA on a surface source space, with one time course per aparc label.
 The stages are named, so that they write to their own folders and use the
 FreeSurfer coregistration (the latest coreg stage before them): the forward
 model and inverse operator in data/fssource/<id>, the parcel time courses
-in data/fsparc/<id>/<id>_atlas-aparc_desc-mne_parc-raw.fif.
+in data/fsparc/<id>/<id>_atlas-aparc_desc-eloreta_parc-raw.fif (eloreta:
+the inverse method).
 """
 
 from osl_ephys.pipeline import run_batch

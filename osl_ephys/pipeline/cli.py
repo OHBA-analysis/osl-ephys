@@ -23,6 +23,9 @@ def _run(args):
         n_workers=args.n_workers,
         log_dir=args.log_dir,
         qc_dir=False if args.no_report else args.qc_dir,
+        preproc_dir=args.preproc_dir,
+        surfaces_dir=args.surfaces_dir,
+        layout=args.layout,
         overwrite=args.overwrite,
         verbose=args.verbose,
         mneverbose=args.mneverbose,
@@ -61,7 +64,15 @@ def _check(args):
     print(
         f"osl-ephys {osl_ephys.__version__}, mne {mne.__version__}, python {sys.version.split()[0]}"
     )
-    for name in ("numpy", "scipy", "sails", "glmtools", "fslpy", "pyvista"):
+    for name in (
+        "numpy",
+        "scipy",
+        "sails",
+        "glmtools",
+        "fslpy",
+        "osl-signflip",
+        "pyvista",
+    ):
         try:
             print(f"  {name} {version(name)}")
         except Exception:
@@ -169,6 +180,22 @@ def main(argv=None) -> int:
         "--qc-dir",
         default=None,
         help="directory for the QC report (default: outdir/qc)",
+    )
+    run.add_argument(
+        "--preproc-dir",
+        default=None,
+        help="directory for the preprocessed files (default: outdir/preproc)",
+    )
+    run.add_argument(
+        "--surfaces-dir",
+        default=None,
+        help="directory for the surfaces of each subject (default: outdir/coreg/surfaces)",
+    )
+    run.add_argument(
+        "--layout",
+        default=None,
+        choices=["stages", "bids"],
+        help="a folder per stage (default), or a BIDS derivatives dataset",
     )
     run.add_argument(
         "--no-report", action="store_true", help="do not generate the QC report"

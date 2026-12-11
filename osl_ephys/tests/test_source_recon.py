@@ -36,7 +36,6 @@ def sessions():
     ]
 
 
-@pytest.mark.fsl
 def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
     results = run_batch(CONFIG, sessions, tmp_path, n_workers=2)
     assert {s for _, s, _, _ in results} == {"ok"}, results
@@ -106,22 +105,67 @@ parcellation:
       source_method: minimum_norm
       parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
       orthogonalisation: symmetric
+group:
+  - sign_flip: {n_embeddings: 5, method: spectral}
 """
 
 
-@pytest.mark.fsl
-def test_volumetric_minimum_norm_on_mni152_surfaces(sessions, tmp_path):
-    results = run_batch(
-        MINIMUM_NORM_CONFIG, sessions[:1], tmp_path, n_workers=1, qc_dir=False
-    )
-    assert results[0][1] == "ok", results
+@pytest.mark.parametrize(
+    "inverse_method, estimator",
+    [(None, "mne"), ("dSPM", "dspm"), ("sLORETA", "sloreta"), ("eLORETA", "eloreta")],
+)
+def test_volumetric_minimum_norm_on_mni152_surfaces(
+    sessions, tmp_path, inverse_method, estimator
+):
+    config = MINIMUM_NORM_CONFIG
+    if inverse_method is not None:
+        config = config.replace(
+            "source_method: minimum_norm",
+            f"source_method: minimum_norm\n      inverse_method: {inverse_method}",
+        )
+    # Both sessions: sign flipping needs two
+    results = run_batch(config, sessions, tmp_path, n_workers=2, qc_dir=False)
+    assert {s for _, s, _, _ in results} == {"ok"}, results
     inverse = tmp_path / "source_recon" / "elekta" / "op-inv.fif"
     assert inverse.exists()
     records = provenance.read_records(tmp_path / "provenance" / "elekta.json")
     outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in records}
     assert outputs["source_recon"]["inverse_operator"] == str(inverse)
     assert "filters" not in outputs["source_recon"]
+    # The estimator is in the name: desc-mneOrth, desc-dspmOrth, ...
+    parc_dir = tmp_path / "parcellation" / "elekta"
     parc = mne.io.read_raw_fif(
-        tmp_path / "parcellation" / "elekta" / "elekta_atlas-Glasser52_desc-mneOrth_parc-raw.fif", verbose=False
+        parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}Orth_parc-raw.fif", verbose=False
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 52
+    assert (parc_dir / f"elekta_atlas-Glasser52_desc-{estimator}OrthSflip_parc-raw.fif").exists()
+
+
+def keep_this(dataset, userargs):
+    dataset["kept"] = 1
+    return dataset
+
+
+def test_preproc_and_qc_directories_can_be_elsewhere(sessions, tmp_path):
+    results = run_batch(
+        "preproc:\n  - resample: {sfreq: 100}\n  - keep_this: {}\n",
+        [{**sessions[0], "age": 30}],
+        tmp_path / "osl",
+        n_workers=1,
+        preproc_dir=tmp_path / "preproc",
+        qc_dir=tmp_path / "qc",
+        extra_funcs=[keep_this],
+    )
+    assert results[0][1] == "ok", results
+    assert (tmp_path / "preproc" / "elekta" / "elekta_preproc-raw.fif").exists()
+    assert not (tmp_path / "osl" / "preproc").exists()
+    # What a custom step adds is saved, the settings and inputs of the run are not
+    pickles = [f.name for f in (tmp_path / "preproc" / "elekta").glob("*.pkl")]
+    assert pickles == ["elekta_kept.pkl"]
+    assert (tmp_path / "qc" / "report.html").exists()
+    # Recorded, so that later runs (and the ICA review) find it
+    from osl_ephys.pipeline.layout import make_layout
+
+    assert make_layout(tmp_path / "osl").preproc_file({"id": "elekta"}, "preproc") == (
+        tmp_path / "preproc" / "elekta" / "elekta_preproc-raw.fif"
+    )

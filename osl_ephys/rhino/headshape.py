@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import mne
-from mne.io.constants import FIFF
+from mne.transforms import apply_trans, get_ras_to_neuromag_trans
 from osl_ephys.session import Session
 
 
@@ -18,21 +18,19 @@ def extract_fiducials_and_headshape_from_fif(
     include_hpi_as_headshape: bool = True,
     include_extra_as_headshape: bool = True,
 ) -> None:
-    """Extract headshape points and fiducials from FIF info.
+    """Extract the fiducials and headshape points from a FIF file.
 
-    Extract (polhemus) fiducials and headshape points from MNE raw.info and
-    write them out in the required file format for RHINO (in HEAD space in
-    mm).
-
-    Should only be used with MNE-derived .fif files that have the expected
-    digitised points held in info['dig'] of fif_file.
+    The digitised points in session.preproc_file are saved (in mm) to the
+    files RHINO uses for coregistration. For CTF data, the points are
+    converted to the CTF head frame, which RHINO uses for CTF data.
 
     Parameters
     ----------
     session : Session
         Files of the session.
     include_eeg_as_headshape : bool, optional
-        Should we include EEG locations as headshape points?
+        Should we include EEG locations as headshape points? Only use this if
+        the EEG locations were digitised (not a template montage).
     include_hpi_as_headshape : bool, optional
         Should we include HPI locations as headshape points?
     include_extra_as_headshape : bool, optional
@@ -43,74 +41,46 @@ def extract_fiducials_and_headshape_from_fif(
     print("Extracting fiducials/headshape points from fif info")
     print("---------------------------------------------------")
 
-    # Read info from fif file
+    headshape, nasion, rpa, lpa = _read_fiducials_and_headshape(
+        session.preproc_file,
+        extra=include_extra_as_headshape,
+        eeg=include_eeg_as_headshape,
+        hpi=include_hpi_as_headshape,
+    )
+
+    # For CTF data, convert the points from MNE's (Neuromag) head frame to the
+    # CTF head frame, which RHINO uses for CTF data
     info = mne.io.read_info(session.preproc_file)
+    ctf = info["dev_ctf_t"] is not None
+    if ctf:
+        print("Detected CTF data, converting points to the CTF head frame")
+        head_ctf_t = info["dev_ctf_t"]["trans"] @ np.linalg.inv(
+            info["dev_head_t"]["trans"]
+        )
+        nasion, rpa, lpa = apply_trans(head_ctf_t, [nasion, rpa, lpa])
+        headshape = apply_trans(head_ctf_t, headshape)
 
-    # Lists to hold polhemus data
-    headshape = []
-    rpa = []
-    lpa = []
-    nasion = []
+    # Dummy point for CTF data without headshape points
+    dummy_headshape = ctf and len(headshape) == 0
+    if dummy_headshape:
+        headshape = np.zeros((1, 3))
 
-    # Get fiducials/headshape points
-    for dig in info["dig"]:
-
-        # Check dig is in HEAD/Polhemus space
-        if dig["coord_frame"] != FIFF.FIFFV_COORD_HEAD:
-            raise ValueError(f"{dig['ident']} is not in HEAD space")
-
-        if dig["kind"] == FIFF.FIFFV_POINT_CARDINAL:
-            if dig["ident"] == FIFF.FIFFV_POINT_LPA:
-                lpa = dig["r"]
-            elif dig["ident"] == FIFF.FIFFV_POINT_RPA:
-                rpa = dig["r"]
-            elif dig["ident"] == FIFF.FIFFV_POINT_NASION:
-                nasion = dig["r"]
-            else:
-                raise ValueError(f"Unknown fiducial: {dig['ident']}")
-        elif dig["kind"] == FIFF.FIFFV_POINT_EXTRA and include_extra_as_headshape:
-            headshape.append(dig["r"])
-        elif dig["kind"] == FIFF.FIFFV_POINT_EEG and include_eeg_as_headshape:
-            headshape.append(dig["r"])
-        elif dig["kind"] == FIFF.FIFFV_POINT_HPI and include_hpi_as_headshape:
-            headshape.append(dig["r"])
-
-    headshape = np.array(headshape)
-    rpa = np.array(rpa)
-    lpa = np.array(lpa)
-    nasion = np.array(nasion)
-
-    # Check if info is from a CTF scanner
-    if info["dev_ctf_t"] is not None:
-        print("Detected CTF data")
-
-        nasion = np.copy(nasion)
-        lpa = np.copy(lpa)
-        rpa = np.copy(rpa)
-
-        nasion[0], nasion[1], nasion[2] = nasion[1], -nasion[0], nasion[2]
-        lpa[0], lpa[1], lpa[2] = lpa[1], -lpa[0], lpa[2]
-        rpa[0], rpa[1], rpa[2] = rpa[1], -rpa[0], rpa[2]
-
-        # CTF data won't contain headshape points, use a dummy point to avoid errors
-        headshape = [0, 0, 0]
-
-    # Save
     os.makedirs(session.coreg_dir, exist_ok=True)
-    print(f"Saved: {session.coreg.head_nasion_file}")
-    np.savetxt(session.coreg.head_nasion_file, nasion * 1000)
-    print(f"Saved: {session.coreg.head_rpa_file}")
-    np.savetxt(session.coreg.head_rpa_file, rpa * 1000)
-    print(f"Saved: {session.coreg.head_lpa_file}")
-    np.savetxt(session.coreg.head_lpa_file, lpa * 1000)
-    print(f"Saved: {session.coreg.head_headshape_file}")
-    np.savetxt(session.coreg.head_headshape_file, np.array(headshape).T * 1000)
+    for name, points in [
+        ("nasion", nasion),
+        ("rpa", rpa),
+        ("lpa", lpa),
+        ("headshape", headshape.T),
+    ]:
+        filename = getattr(session.coreg, f"head_{name}_file")
+        np.savetxt(filename, points * 1000)
+        print(f"Saved: {filename}")
 
-    if info["dev_ctf_t"] is not None:
+    if dummy_headshape:
         print(
             "Dummy headshape points saved, overwrite "
             f"{session.coreg.head_headshape_file} "
-            "or set use_headshape=False in coregisteration."
+            "or set use_headshape=False in coregister_head_and_mri."
         )
 
     # Warning if 'trans' in filename we assume -trans was applied using MaxFiltering
@@ -191,6 +161,10 @@ def extract_fiducials_and_headshape_from_elc(
     fiducial rows (nasion, LPA, RPA) and a ``HeadShapePoints`` section
     with 3D coordinates. All values are assumed to be in mm.
 
+    The points are converted to the head frame defined by the fiducials:
+    the CTF head frame for CTF data, otherwise MNE's (Neuromag) head frame.
+    ``session.preproc_file`` is read to find the system.
+
     Parameters
     ----------
     session : Session
@@ -205,49 +179,60 @@ def extract_fiducials_and_headshape_from_elc(
 
     print(f"Saving fiducials/headshape points from {session.elc_file}")
 
-    with open(session.elc_file, "r") as f:
-        lines = f.readlines()
+    with open(session.elc_file) as f:
+        lines = [line.strip() for line in f]
+    for section in ["Positions", "HeadShapePoints"]:
+        if section not in lines:
+            raise ValueError(f"{session.elc_file} has no {section} section.")
 
-    # Extract fiducials from the Positions section
-    for i in range(len(lines)):
-        if lines[i] == "Positions\n":
-            try:
-                nasion = np.array(lines[i + 1].split()[-3:]).astype(np.float64)
-                lpa = np.array(lines[i + 2].split()[-3:]).astype(np.float64)
-                rpa = np.array(lines[i + 3].split()[-3:]).astype(np.float64)
-            except ValueError:
-                raise ValueError(
-                    f"{session.elc_file} must have three fiducials (nasion, LPA, "
-                    "RPA) in its Positions section."
-                )
-            break
+    # Fiducials: the first three rows of the Positions section
+    i = lines.index("Positions")
+    rows = [line.split()[-3:] for line in lines[i + 1 : i + 4]]
+    if len(rows) != 3 or any(len(row) != 3 for row in rows):
+        raise ValueError(
+            f"{session.elc_file} must have three fiducials (nasion, LPA, RPA) "
+            "in its Positions section."
+        )
+    nasion, lpa, rpa = np.array(rows, dtype=np.float64)
 
-    # Extract headshape points from the HeadShapePoints section
-    for i in range(len(lines)):
-        if lines[i] == "HeadShapePoints\n":
-            headshape = (
-                np.array([line.split() for line in lines[i + 1 :]]).astype(np.float64).T
-            )
-            break
+    # Headshape points: the rows after HeadShapePoints
+    i = lines.index("HeadShapePoints")
+    rows = [line.split() for line in lines[i + 1 :] if line]
+    if not rows or any(len(row) != 3 for row in rows):
+        raise ValueError(
+            f"The HeadShapePoints section of {session.elc_file} must have rows "
+            "of x, y, z coordinates."
+        )
+    headshape = np.array(rows, dtype=np.float64)
+
+    # Convert the points to the CTF head frame defined by the fiducials
+    elc_ctf_t = _ctf_head_trans(nasion, lpa, rpa)
+    nasion, lpa, rpa = apply_trans(elc_ctf_t, [nasion, lpa, rpa])
+    headshape = apply_trans(elc_ctf_t, headshape)
 
     # Optionally remove headshape points on the nose
     if remove_nose:
-        on_nose = np.logical_and(
-            headshape[0] > max(lpa[0], rpa[0]),
-            headshape[2] < nasion[2],
-        )
-        headshape = headshape[:, ~on_nose]
+        anterior = headshape[:, 0] > max(lpa[0], rpa[0])
+        inferior = headshape[:, 2] < nasion[2]
+        headshape = headshape[~(anterior & inferior)]
 
-    # Save
+    # For non-CTF data, convert the points to MNE's (Neuromag) head frame
+    info = mne.io.read_info(session.preproc_file)
+    if info["dev_ctf_t"] is None:
+        ctf_head_t = get_ras_to_neuromag_trans(nasion, lpa, rpa)
+        nasion, lpa, rpa = apply_trans(ctf_head_t, [nasion, lpa, rpa])
+        headshape = apply_trans(ctf_head_t, headshape)
+
     os.makedirs(session.coreg_dir, exist_ok=True)
-    print(f"Saved: {session.coreg.head_nasion_file}")
-    np.savetxt(session.coreg.head_nasion_file, nasion)
-    print(f"Saved: {session.coreg.head_rpa_file}")
-    np.savetxt(session.coreg.head_rpa_file, rpa)
-    print(f"Saved: {session.coreg.head_lpa_file}")
-    np.savetxt(session.coreg.head_lpa_file, lpa)
-    print(f"Saved: {session.coreg.head_headshape_file}")
-    np.savetxt(session.coreg.head_headshape_file, headshape)
+    for name, points in [
+        ("nasion", nasion),
+        ("rpa", rpa),
+        ("lpa", lpa),
+        ("headshape", headshape.T),
+    ]:
+        filename = getattr(session.coreg, f"head_{name}_file")
+        np.savetxt(filename, points)
+        print(f"Saved: {filename}")
 
 
 def remove_stray_headshape_points(
@@ -429,58 +414,78 @@ def delete_headshape_points(
     plt.show()
 
 
-def _extract_headshape(
-    preproc_file: str,
+def _read_fiducials_and_headshape(
+    fif_file: str, extra: bool = True, eeg: bool = False, hpi: bool = False
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Extract headshape points and fiducials from a FIF file.
+    """Read the fiducials and headshape points from a FIF file.
 
     Parameters
     ----------
-    preproc_file : str
+    fif_file : str
         Path to FIF file.
+    extra : bool, optional
+        Include the extra points (digitised over the scalp) as headshape points?
+    eeg : bool, optional
+        Include the EEG electrode positions as headshape points?
+    hpi : bool, optional
+        Include the HPI coil positions as headshape points?
 
     Returns
     -------
-    headshape_mm : numpy.ndarray
-        3 x N array of headshape points in mm (HEAD space).
-    nasion_mm : numpy.ndarray
-        Nasion position in mm (HEAD space).
-    rpa_mm : numpy.ndarray
-        RPA position in mm (HEAD space).
-    lpa_mm : numpy.ndarray
-        LPA position in mm (HEAD space).
+    headshape : np.ndarray
+        (n_points, 3) headshape points in HEAD space in m. The HPI, EEG and
+        extra points, in that order.
+    nasion : np.ndarray
+        Nasion in HEAD space in m.
+    rpa : np.ndarray
+        RPA in HEAD space in m.
+    lpa : np.ndarray
+        LPA in HEAD space in m.
     """
-    info = mne.io.read_info(preproc_file)
+    pos = mne.channels.read_dig_fif(fif_file, verbose="error").get_positions()
+    if pos["coord_frame"] != "head":
+        raise ValueError(f"The digitised points in {fif_file} are not in HEAD space.")
+    if any(pos[f] is None for f in ("nasion", "rpa", "lpa")):
+        raise ValueError(f"Fiducials (nasion, LPA, RPA) not found in {fif_file}.")
+    points = []
+    if hpi and pos["hpi"] is not None:
+        points.append(pos["hpi"])
+    if eeg and pos["ch_pos"]:
+        points.append(np.array(list(pos["ch_pos"].values())))
+    if extra and pos["hsp"] is not None:
+        points.append(pos["hsp"])
+    headshape = np.concatenate(points) if points else np.zeros((0, 3))
+    return headshape, pos["nasion"], pos["rpa"], pos["lpa"]
 
-    headshape_m = []
-    nasion_m = None
-    rpa_m = None
-    lpa_m = None
 
-    for dig in info["dig"]:
-        if dig["kind"] == FIFF.FIFFV_POINT_EXTRA:
-            headshape_m.append(dig["r"])
-        elif dig["kind"] == FIFF.FIFFV_POINT_CARDINAL:
-            if dig["ident"] == FIFF.FIFFV_POINT_NASION:
-                nasion_m = dig["r"]
-            elif dig["ident"] == FIFF.FIFFV_POINT_LPA:
-                lpa_m = dig["r"]
-            elif dig["ident"] == FIFF.FIFFV_POINT_RPA:
-                rpa_m = dig["r"]
+def _ctf_head_trans(nasion: np.ndarray, lpa: np.ndarray, rpa: np.ndarray) -> np.ndarray:
+    """Transform to the CTF head frame defined by the fiducials.
 
-    if not headshape_m:
-        raise ValueError("No headshape points found in FIF file")
-    if nasion_m is None or rpa_m is None or lpa_m is None:
-        raise ValueError("Fiducials (nasion, LPA, RPA) not found in FIF file")
+    The origin is midway between the LPA and RPA, x points to the nasion, y
+    points to the LPA (orthogonal to x) and z points up.
 
-    headshape_mm = np.array(headshape_m).T * 1000
-    nasion_mm = np.array(nasion_m) * 1000
-    rpa_mm = np.array(rpa_m) * 1000
-    lpa_mm = np.array(lpa_m) * 1000
+    Parameters
+    ----------
+    nasion : np.ndarray
+        Nasion.
+    lpa : np.ndarray
+        LPA.
+    rpa : np.ndarray
+        RPA.
 
-    # Remove points below the ears (neck/body)
-    z_min = min(lpa_mm[2], rpa_mm[2])
-    keep = headshape_mm[2] >= z_min
-    headshape_mm = headshape_mm[:, keep]
-
-    return headshape_mm, nasion_mm, rpa_mm, lpa_mm
+    Returns
+    -------
+    trans : np.ndarray
+        (4, 4) affine transform.
+    """
+    origin = (lpa + rpa) / 2
+    x = nasion - origin
+    x /= np.linalg.norm(x)
+    y = lpa - origin
+    y -= (y @ x) * x
+    y /= np.linalg.norm(y)
+    z = np.cross(x, y)
+    trans = np.eye(4)
+    trans[:3, :3] = [x, y, z]
+    trans[:3, 3] = -trans[:3, :3] @ origin
+    return trans

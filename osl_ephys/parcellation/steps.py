@@ -20,7 +20,11 @@ logger = logging.getLogger("osl_ephys")
 
 @step("parcellation")
 def parcellate(dataset, userargs):
-    """Parcel time courses from the source estimate, saved as ``<id>_parc-raw.fif``.
+    """Parcel time courses from the source estimate, saved as
+    ``<id>_atlas-<atlas>_desc-<estimator>_parc-raw.fif`` (see
+    :meth:`osl_ephys.pipeline.layout.Layout.parc_file`), where the estimator
+    is ``lcmv``, or the inverse method of the minimum norm: ``mne``,
+    ``dspm``, ``sloreta`` or ``eloreta``.
 
     Options: ``parcellation_file``, ``orthogonalisation`` (``symmetric`` or
     none), ``extra_chans`` (channels copied from the preprocessed data,

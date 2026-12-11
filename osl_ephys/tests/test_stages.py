@@ -137,7 +137,10 @@ def test_a_stage_by_subject_runs_once_per_subject(sessions, tmp_path):
         summary = json.loads((outdir / "qc" / "group" / subject / "sign_flip" / "summary.json").read_text())
         # Each subject's template is one of its own sessions
         assert summary["template"].startswith(subject)
-        assert set(summary) - {"template", "missing"} == {f"{subject}_run-01", f"{subject}_run-02"}
+        assert set(summary) - {"template", "missing", "method", "method_kwargs"} == {
+            f"{subject}_run-01", f"{subject}_run-02"
+        }
+        assert summary["method"] == "sdp"
 
 
 def test_a_unit_with_a_failed_session_does_not_stop_the_others(sessions, tmp_path, capfd):

@@ -31,6 +31,8 @@ def run_batch(
     n_workers=1,
     log_dir=None,
     qc_dir=None,
+    preproc_dir=None,
+    surfaces_dir=None,
     extra_funcs=None,
     covs=None,
     overwrite=False,
@@ -68,6 +70,14 @@ def run_batch(
     qc_dir : str, optional
         Directory for the QC report; ``outdir/qc`` by default. Pass
         ``False`` for no report.
+    preproc_dir : str, optional
+        Another folder for the stage named preproc than ``outdir/preproc``,
+        e.g. for preprocessed data kept elsewhere. Recorded in
+        ``pipeline.json``, so that later runs, the QC report and the ICA
+        review tools find it.
+    surfaces_dir : str, optional
+        Another folder for the surfaces of the subjects' MRIs (a folder per
+        subject) than ``outdir/coreg/surfaces``; recorded in the same way.
     extra_funcs : list of callable, optional
         Custom steps.
     covs : None
@@ -131,11 +141,11 @@ def run_batch(
             f"{outdir} has the '{recorded}' layout; it cannot be written with the "
             f"'{layout}' layout. Use another output directory."
         )
-    layout = make_layout(outdir, layout)
+    layout = make_layout(outdir, layout, preproc_dir=preproc_dir, surfaces_dir=surfaces_dir)
     stages, pipeline = record.resolve(
         cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
-    record.save(layout.pipeline_file, pipeline, layout.kind)
+    record.save(layout.pipeline_file, pipeline, layout.settings())
     # The files that describe the output directory (a BIDS dataset's)
     layout.prepare(sessions)
 
