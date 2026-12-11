@@ -10,7 +10,7 @@ If you use osl-ephys, please cite: van Es, M. W. J., Gohil, C., Quinn, A. J., an
 
 - [Installation](https://osl-ephys.readthedocs.io/en/latest/install.html): pip installation, headless servers, development install.
 - [Documentation](https://osl-ephys.readthedocs.io/en/latest/documentation.html): the pipeline in one example, and the tutorials on preprocessing (manual, automatic, batch), coregistration, source reconstruction and GLM statistics.
-- [How the pipeline works](https://osl-ephys.readthedocs.io/en/latest/pipeline.html): the sessions, the config and its stages (running a section more than once, by-subject group stages, missing sessions), what each stage reads, what is saved, and the output directory and file names.
+- [How the pipeline works](https://osl-ephys.readthedocs.io/en/latest/pipeline.html): the sessions (written by hand, or read from a BIDS dataset with `load_bids`, which needs the optional mne-bids), the config and its stages (running a section more than once, by-subject group stages, missing sessions), what each stage reads, what is saved, and the output directory and file names.
 - [FAQ](https://osl-ephys.readthedocs.io/en/latest/faq.html)
 - [API reference](https://osl-ephys.readthedocs.io/en/latest/autoapi/osl_ephys/index.html): every module, class and function.
 

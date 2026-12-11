@@ -73,6 +73,16 @@ Alternatively, install everything from PyPI into an empty conda environment:
 
 Every dependency ships wheels, so this works on every platform. Prefer the environment files if a compiled dependency gives trouble, e.g. Qt not finding its platform plugin.
 
+BIDS datasets (optional)
+------------------------
+
+Reading BIDS datasets (:func:`~osl_ephys.pipeline.load_bids`) needs the optional dependency `mne-bids <https://mne.tools/mne-bids>`_, a small pure-Python package that only needs MNE, NumPy and SciPy. Install osl-ephys with it, or add it later:
+
+.. code-block:: shell
+
+    pip install "osl-ephys[bids]"
+    # or: conda install -c conda-forge mne-bids
+
 FSL and FreeSurfer
 ------------------
 

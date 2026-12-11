@@ -52,6 +52,11 @@ How do I run a config?
 
 On one session, in Python: ``run_chain(config, session, outdir=...)``, where the session is a dict with an ``id`` and the files the steps need (``raw_file``, ``smri_file``, ...), or just a raw file. On a set of sessions, ``run_batch(config, sessions, outdir, n_workers=4)`` runs them in parallel, with a log per session and the QC report. From the terminal, ``osl-ephys run config.yml sessions.csv outdir``, with the sessions as a CSV file with the same columns.
 
+Can I use a BIDS dataset?
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Yes: ``load_bids("my_dataset")`` makes a session of each recording, with its subject, visit, task, run, structural MRI and ``participants.tsv`` columns, and the recordings are read with their BIDS sidecar files. ``run_batch`` also takes the dataset's folder as the sessions. It needs the optional dependency mne-bids (``pip install "osl-ephys[bids]"``); see :doc:`How the pipeline works <pipeline>`.
+
 How do I use a custom function in the pipeline?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

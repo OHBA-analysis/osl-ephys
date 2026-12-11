@@ -55,6 +55,49 @@ condition. The GLM steps use these columns as covariates.
 :func:`~osl_ephys.pipeline.add_covariates` adds the columns of a table
 (e.g. a spreadsheet with one row per subject) to the sessions.
 
+Sessions from a BIDS dataset
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The sessions of a `BIDS <https://bids.neuroimaging.io>`_ dataset do not
+have to be written by hand. :func:`~osl_ephys.pipeline.load_bids` makes a
+session of each recording:
+
+.. code-block:: python
+
+   from osl_ephys.pipeline import load_bids, run_batch
+
+   sessions = load_bids("ds000117", tasks="facerecognition")
+   run_batch(config, sessions, "derivatives", n_workers=4)
+
+Or give the dataset's folder as the sessions, for all its MEG recordings:
+``run_batch(config, "ds000117", "derivatives")``.
+
+This needs `mne-bids <https://mne.tools/mne-bids>`_, which osl-ephys does
+not install by default: ``pip install "osl-ephys[bids]"`` (or ``conda
+install -c conda-forge mne-bids``). Nothing else in osl-ephys needs it.
+
+Each session gets:
+
+- ``id``: the recording's BIDS name without its suffix, e.g.
+  ``sub-01_ses-meg_task-facerecognition_run-01``;
+- ``subject`` (``sub-01``), and the parts of the BIDS name it has:
+  ``visit``, ``task``, ``acquisition`` and ``run``;
+- ``raw_file``, and ``smri_file``: the subject's T1-weighted MRI, from the
+  same visit if it has one, else from another visit of the subject;
+- the subject's columns of ``participants.tsv`` (e.g. ``age``), which are
+  covariates like any other column.
+
+``visit`` is what BIDS calls a session (``ses-``): a visit to the lab, with
+its own folder in the dataset. osl-ephys calls a recording a session, so
+the BIDS session is called a visit here; file and folder names keep
+``ses-``. A dataset without visits has no ``visit`` column. The runs of a
+task in one visit are separate sessions, told apart by ``run``.
+
+The recordings are read with their BIDS sidecar files: the bad channels of
+``channels.tsv``, the events of ``events.tsv`` (as annotations) and the
+channel types. When the config has no ``event_codes``, they are taken from
+the ``events.tsv`` files (``trial_type`` and ``value``).
+
 
 The config
 ----------
