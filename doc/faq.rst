@@ -55,7 +55,7 @@ On one session, in Python: ``run_chain(config, session, outdir=...)``, where the
 Can I use a BIDS dataset?
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Yes: ``load_bids("my_dataset")`` makes a session of each recording, with its subject, visit, task, run, structural MRI and ``participants.tsv`` columns, and the recordings are read with their BIDS sidecar files. ``run_batch`` also takes the dataset's folder as the sessions. It needs the optional dependency mne-bids (``pip install "osl-ephys[bids]"``); see :doc:`How the pipeline works <pipeline>`.
+Yes: ``load_bids("my_dataset")`` makes a session of each recording, with its subject, visit, task, run, structural MRI and ``participants.tsv`` columns, and the recordings are read with their BIDS sidecar files. ``run_batch`` also takes the dataset's folder as the sessions. It needs the optional dependency mne-bids (``pip install "osl-ephys[bids]"``). ``run_batch(..., layout="bids")`` writes the outputs as a BIDS derivatives dataset, with its sidecar files (this does not need mne-bids); see :doc:`How the pipeline works <pipeline>`.
 
 How do I use a custom function in the pipeline?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

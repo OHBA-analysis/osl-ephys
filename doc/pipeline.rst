@@ -98,6 +98,9 @@ The recordings are read with their BIDS sidecar files: the bad channels of
 channel types. When the config has no ``event_codes``, they are taken from
 the ``events.tsv`` files (``trial_type`` and ``value``).
 
+The outputs can be written as a BIDS derivatives dataset too (see `The
+output directory as a BIDS dataset`_).
+
 
 The config
 ----------
@@ -324,10 +327,10 @@ For the example config above, with sessions ``sub-01_run-01``, ...:
    derivatives/
    ├── pipeline.json                     the stages run here, in order
    ├── preproc/                          the preproc stage
-   │   ├── sub-01_run-01/                a folder per session
-   │   │   ├── sub-01_run-01_preproc-raw.fif
-   │   │   └── sub-01_run-01_ica.fif, sub-01_run-01_events.npy, figures, ...
-   │   └── ica_review/                   pages to review the ICAs in the browser
+   │   └── sub-01_run-01/                a folder per session
+   │       ├── sub-01_run-01_preproc-raw.fif
+   │       ├── sub-01_run-01_ica.fif, sub-01_run-01_events.npy, figures, ...
+   │       └── sub-01_run-01_ica-labels.txt  the ICA review's decisions, if any
    ├── coreg/                            the coreg stage
    │   ├── surfaces/sub-01/              the surfaces of sub-01's structural MRI
    │   └── sub-01_run-01/                the coregistration
@@ -347,7 +350,8 @@ For the example config above, with sessions ``sub-01_run-01``, ...:
    ├── logs/                             a log per session, for each run of stages
    │   ├── preproc/                      named after the run's first stage
    │   └── stats/
-   └── qc/report.html                    the QC report
+   └── qc/                               the QC report (report.html), and the
+       └── ica_review/sub-01_run-01/     pages to review the ICA in the browser
 
 The rules behind it:
 
@@ -370,6 +374,12 @@ The rules behind it:
   goes next to the data it was made from.
 - What each stage did for a session, and the files it wrote, are in
   ``provenance/<id>.json``.
+- The pages to review an ICA in the browser (``osl-ephys ica review
+  --browser``) are with the QC, in ``qc/ica_review/<id>/``. The decisions
+  they save are the session's, next to its ICA: the labels of the
+  components (``<id>_ica-labels.txt``) and the bad segments marked during
+  the review (``<id>_bad-segments.txt``). ``osl-ephys ica apply`` reads
+  them, so keep them when cleaning up the QC.
 
 Parcel time courses are named after how they were made:
 
@@ -393,6 +403,60 @@ The file names follow the BIDS naming scheme (``key-value`` parts such as
 ``atlas-`` and ``desc-``), so that the output can later be written as a BIDS
 derivatives dataset.
 
+
+The output directory as a BIDS dataset
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``run_batch(..., layout="bids")`` writes the outputs as a `BIDS
+derivatives <https://bids-specification.readthedocs.io/en/stable/derivatives/introduction.html>`_
+dataset instead, e.g. into ``ds000117/derivatives/osl-ephys``. It does not
+need mne-bids. The files are in each subject's and visit's folder, named
+after the session's BIDS name (its ``subject``, ``visit``, ``task``,
+``acquisition`` and ``run`` columns, which the sessions of a BIDS dataset
+have), with the stage in ``desc``:
+
+.. code-block:: text
+
+   derivatives/osl-ephys/
+   ├── dataset_description.json          a BIDS derivatives dataset made by osl-ephys
+   ├── participants.tsv                  the source dataset's
+   ├── .bidsignore                       the pipeline's own folders below
+   ├── pipeline.json  logs/  qc/  provenance/  group/
+   ├── sourcedata/freesurfer/            FreeSurfer's SUBJECTS_DIR (FreeSurfer route)
+   └── sub-01/
+       ├── anat/coreg/                   the surfaces of sub-01's MRI
+       ├── ses-meg/meg/
+       │   ├── <stem>_desc-preproc_meg.fif           the preprocessed data, with
+       │   ├── <stem>_desc-preproc_meg.json          its sidecar files: the
+       │   ├── <stem>_desc-preproc_channels.tsv      channels (the bad ones
+       │   ├── <stem>_desc-preproc_events.tsv        marked) and the events
+       │   ├── <stem>_desc-preproc_ica.fif (+ .json)
+       │   ├── coreg/  source_recon/                 coregistration, forward model, filters
+       │   ├── <stem>_atlas-Glasser52_desc-lcmv_meg.fif       parcel time courses
+       │   ├── <stem>_atlas-Glasser52_desc-lcmvSflip_meg.fif  sign-flipped
+       │   └── <stem>_desc-stats_glm.pkl (+ .json)
+       └── meg/                          the subject's own, over its visits:
+           └── sub-01_desc-groupstats_glm.pkl   e.g. a group stage with by: subject
+
+where ``<stem>`` is the session's BIDS name, e.g.
+``sub-01_ses-meg_task-facerecognition_run-01``. The rules:
+
+- A session's files go in its data folder: ``sub-01/ses-meg/meg/``, or
+  ``sub-01/meg/`` for a dataset without visits.
+- What belongs to a subject over its visits goes in ``sub-01/meg/``: a
+  head model shared by the subject's sessions, and the results of a group
+  stage with ``by: subject``. Group stages over several subjects write to
+  ``group/<stage>/``, with a folder per unit (e.g. ``task-facerecognition``).
+- Stages that write many files nobody opens (the coregistration, the
+  forward model) have a folder of their own.
+- Every data file has the usual BIDS sidecar files; every other file a JSON
+  with what it is (``Description``) and what it was made from
+  (``Sources``, as BIDS URIs).
+
+There is no BIDS standard yet for MEG and EEG derivatives beyond
+continuous data (BEP021 is in progress), so files BIDS does not define keep
+MNE's suffixes (``_ica.fif``, ``_epo.fif``). An output directory keeps the
+layout it was first written with.
 
 Running a pipeline in parts
 ---------------------------
