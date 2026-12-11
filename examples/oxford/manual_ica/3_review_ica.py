@@ -3,7 +3,7 @@
 The preprocessing fitted the ICA and marked the components MNE's EOG and
 ECG detection flags without removing them (apply: false). This opens the
 GUI on each session in turn: toggle the labels, close the window, and the
-labelled components are removed from data/preproc/<id>_preproc-raw.fif.
+labelled components are removed from data/preproc/<id>/<id>_preproc-raw.fif.
 The same from the terminal: osl-ephys ica review data --reject all
 (one session: osl-ephys ica review data <id> --reject all).
 

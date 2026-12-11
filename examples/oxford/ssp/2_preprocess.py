@@ -1,9 +1,10 @@
 """Preprocess the maxfiltered recordings.
 
 The sessions run in parallel, n_workers at a time; use fewer than half the
-CPUs of the computer. Each session's log is in data/logs and the QC report
-in data/qc/report.html. The artefacts are removed by
-3_ssp_denoise.py, so there is no ICA here.
+CPUs of the computer. Each session's log is in data/logs/maxfilter (named
+after the first stage of the run), the preprocessed data in
+data/preproc/<id>, and the QC report in data/qc/report.html. The artefacts
+are removed by 3_ssp_denoise.py, so there is no ICA here.
 """
 
 from osl_ephys.pipeline import run_batch

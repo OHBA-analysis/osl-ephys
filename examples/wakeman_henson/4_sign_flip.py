@@ -1,6 +1,7 @@
 """Align the sign of each parcel time course across sessions.
 
-Writes data/<id>/<id>_sflip_parc-raw.fif.
+Writes the result next to the parcel time courses, with Sflip in its
+name: data/parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif.
 """
 
 from osl_ephys.pipeline import run_batch

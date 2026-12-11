@@ -3,12 +3,11 @@ artefacts.
 
 One projector per sensor type is computed from the ECG and from the EOG
 epochs of the preprocessed data, applied, and the cleaned data written back
-over data/preproc/<id>_preproc-raw.fif. Figures of the projectors and the
-power spectrum go to data/ssp. Increase n_proj to 2 or 3 for the ECG of a
-session whose heartbeat is still visible afterwards.
+over data/preproc/<id>/<id>_preproc-raw.fif. Figures of the projectors and
+the power spectrum go next to it (<id>_ssp_ecg.png, ...). Increase n_proj
+to 2 or 3 for the ECG of a session whose heartbeat is still visible
+afterwards.
 """
-
-import os
 
 import matplotlib.pyplot as plt
 import mne
@@ -17,11 +16,11 @@ from osl_ephys.report import headless
 from sessions import sessions
 
 n_proj = 1
-os.makedirs("data/ssp", exist_ok=True)
 
 for session in sessions:
     id = session["id"]
-    preproc_file = f"data/preproc/{id}_preproc-raw.fif"
+    folder = f"data/preproc/{id}"
+    preproc_file = f"{folder}/{id}_preproc-raw.fif"
     raw = mne.io.read_raw_fif(preproc_file, preload=True)
     raw.pick(["meg", "ecg", "eog", "emg"])
 
@@ -49,12 +48,12 @@ for session in sessions:
     with headless():
         if ecg_projs:
             mne.viz.plot_projs_joint(ecg_projs, ecg_epochs, show=False)
-            plt.savefig(f"data/ssp/{id}_ecg.png", bbox_inches="tight")
+            plt.savefig(f"{folder}/{id}_ssp_ecg.png", bbox_inches="tight")
             plt.close()
         if eog_projs:
             mne.viz.plot_projs_joint(eog_projs, eog_epochs, show=False)
-            plt.savefig(f"data/ssp/{id}_eog.png", bbox_inches="tight")
+            plt.savefig(f"{folder}/{id}_ssp_eog.png", bbox_inches="tight")
             plt.close()
         raw.compute_psd(fmax=45, n_fft=int(raw.info["sfreq"] * 4)).plot(show=False)
-        plt.savefig(f"data/ssp/{id}_psd.png", bbox_inches="tight")
+        plt.savefig(f"{folder}/{id}_ssp_psd.png", bbox_inches="tight")
         plt.close()

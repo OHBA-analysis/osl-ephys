@@ -19,13 +19,22 @@ and install FSL. The scripts run in the order they appear in the paper:
 4. `4_sign_flip.py`: the dipole sign ambiguity across sessions.
 5. `5_stats.py`: a GLM per session on the epoched parcel time courses
    (famous, unfamiliar and scrambled faces) and a group GLM with a
-   max-statistic permutation test of the mean response.
+   max-statistic permutation test of the mean response, as two named
+   stages (`stats` and `groupstats`) in the same output directory.
+
+Every script writes to `data`, each stage to its own folder: e.g. the
+preprocessed data in `data/preproc/<id>/`, the parcel time courses in
+`data/parcellation/<id>/`, the first-level GLMs in `data/stats/<id>/` and
+the group GLM in `data/groupstats/`. The QC report is
+`data/qc/report.html`.
 
 `2_coregister_freesurfer.py` and `3_source_reconstruct_freesurfer.py`
 are the surface-based alternative to steps 2 and 3: FreeSurfer's
 recon-all and watershed BEM, MNE's coregistration, then a surface forward
 model, minimum norm and the aparc parcellation. They need FreeSurfer, and
-recon-all takes hours per subject.
+recon-all takes hours per subject. Their stages are named (`fscoreg`,
+`fssource`, `fsparc`), so both routes can be run into the same `data`;
+`4_sign_flip.py` and `5_stats.py` use whichever parcellation ran last.
 
 To reproduce the paper exactly, set `random_seed` in `run_batch` to the
 seeds in the log files on OSF (https://osf.io/2rnyg/); the environment the

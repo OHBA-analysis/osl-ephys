@@ -1,7 +1,8 @@
 """Forward model, beamforming and parcellation.
 
-The parcel time courses are data/<id>/<id>_parc-raw.fif, with symmetric
-orthogonalisation to reduce the spatial leakage.
+The parcel time courses are
+data/parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif,
+with symmetric orthogonalisation to reduce the spatial leakage.
 """
 
 from osl_ephys.pipeline import run_batch

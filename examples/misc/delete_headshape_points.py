@@ -21,8 +21,8 @@ session = {
 files = Session(
     outdir=outdir,
     id=session["id"],
-    surfaces_dir=f"{outdir}/surfaces/{session['subject']}",
-    preproc_file=f"{outdir}/preproc/{session['id']}_preproc-raw.fif",
+    surfaces_dir=f"{outdir}/coreg/surfaces/{session['subject']}",
+    preproc_file=f"{outdir}/preproc/{session['id']}/{session['id']}_preproc-raw.fif",
 )
 delete_headshape_points(files)
 
