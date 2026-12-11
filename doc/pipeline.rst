@@ -68,7 +68,7 @@ The pipeline has six **sections**, one for each kind of processing:
     epoching, and first-level GLMs.
 ``coreg``
     Coregistration: surfaces from the structural MRI, and the alignment of
-    the MEG sensors to the MRI.
+    the MEG sensors and digitised head shape to the MRI.
 ``source_recon``
     The forward model and the beamformer (or minimum norm).
 ``parcellation``
@@ -112,9 +112,9 @@ for example:
 
 1. preprocess, coregister, source-reconstruct and parcellate each session;
 2. sign-flip the parcel time courses of all sessions together (``group``);
-3. epoch each session's sign-flipped data and fit a GLM (``preproc``
+3. epoch each session's sign-flipped data and fit a GLM (i.e., using ``preproc``
    again);
-4. fit a group GLM to the sessions' GLMs (``group`` again).
+4. fit a group GLM to the sessions' GLMs (i.e., using ``group`` again).
 
 For this the config is written as a **list**. Each item of the list is a
 **stage**: one visit to a section. The stages run in the order of the list:
@@ -180,7 +180,7 @@ the stages would be ``preproc``, ``coreg``, ``source_recon``,
 ``parcellation``, ``group``, ``preproc2`` and ``group2``. So a config that
 visits each section once writes exactly where it always did.
 
-Naming a stage makes its outputs easier to find: ``stats/`` rather than
+Naming a stage makes its outputs easier to find: e.g. ``stats/`` rather than
 ``preproc2/``.
 
 
