@@ -89,7 +89,8 @@ def test_a_run_given_only_ids_finds_the_recorded_subject(tmp_path):
     from osl_ephys.report.build import complete_sessions
 
     provenance.write_record(
-        tmp_path / "s1", provenance.record("session", subject="sub-01", head_model_id="s0")
+        tmp_path / "provenance" / "s1.json",
+        provenance.record("session", subject="sub-01", head_model_id="s0"),
     )
     (row,) = complete_sessions([{"id": "s1"}], tmp_path)
     assert (row["subject"], row["head_model_id"]) == ("sub-01", "s0")
@@ -293,8 +294,8 @@ def test_without_a_record_the_steps_come_from_the_data(tmp_path):
     raw = mne.io.RawArray(np.zeros((1, 500)), info, verbose=False)
     provenance.add_block(raw.info, provenance.record("preproc", steps=[{"filter": {"l_freq": 1}}, {"my_step": {}}]))
     provenance.add_text_block(raw.info, "extra_funcs", "def my_step(dataset, userargs):\n    return dataset")
-    (tmp_path / "out" / "preproc").mkdir(parents=True)
-    raw.save(tmp_path / "out" / "preproc" / "s1_preproc-raw.fif", verbose=False)
+    (tmp_path / "out" / "preproc" / "s1").mkdir(parents=True)
+    raw.save(tmp_path / "out" / "preproc" / "s1" / "s1_preproc-raw.fif", verbose=False)
     _touch(tmp_path / "qc", ["preproc/s1/psd.webp"])
     (stage,), _, _ = _views(tmp_path / "qc", [{"id": "s1"}], tmp_path / "out")
     assert [s["name"] for s in stage["steps"]] == ["filter", "my_step"]

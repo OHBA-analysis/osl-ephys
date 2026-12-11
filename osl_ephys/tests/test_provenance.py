@@ -90,10 +90,11 @@ def test_the_records_of_a_file_are_its_pipelines():
 
 
 def test_a_session_keeps_the_latest_record_of_each_section(tmp_path):
-    provenance.write_record(tmp_path, provenance.record("coreg", steps=[{"coregister": {"n_init": 1}}]))
-    provenance.write_record(tmp_path, provenance.record("source_recon", steps=[{"beamform": {}}]))
-    provenance.write_record(tmp_path, provenance.record("coreg", steps=[{"coregister": {"n_init": 3}}]))
-    entries = provenance.read_records(tmp_path)
+    path = tmp_path / "provenance" / "s1.json"
+    provenance.write_record(path, provenance.record("coreg", steps=[{"coregister": {"n_init": 1}}]))
+    provenance.write_record(path, provenance.record("source_recon", steps=[{"beamform": {}}]))
+    provenance.write_record(path, provenance.record("coreg", steps=[{"coregister": {"n_init": 3}}]))
+    entries = provenance.read_records(path)
     assert [e["section"] for e in entries] == ["source_recon", "coreg"]
     assert entries[1]["config"]["coreg"] == [{"coregister": {"n_init": 3}}]
-    assert provenance.read_records(tmp_path / "none") == []
+    assert provenance.read_records(tmp_path / "none.json") == []

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from osl_ephys.pipeline.layout import Layout
 from osl_ephys.report import content
 from osl_ephys.report.figures import read_json
 
@@ -62,10 +63,15 @@ def _recorded_in_data(outdir, sessions) -> dict:
 
     if outdir is None or not sessions:
         return {}
-    id_ = sessions[0]["id"]
-    for path in (outdir / id_ / f"{id_}_sflip_parc-raw.fif", outdir / id_ / f"{id_}_parc-raw.fif",
-                 outdir / "preproc" / f"{id_}_preproc-raw.fif"):
-        if path.exists():
+    # The data files the session's stages wrote, the last first
+    written = [
+        path
+        for entry in reversed(provenance.read_records(Layout(outdir).record_file(sessions[0])))
+        for kind, path in (entry.get("outputs") or {}).items()
+        if kind == "raw" and str(path).endswith(".fif")
+    ]
+    for path in written + [Layout(outdir).preproc_file(sessions[0], "preproc")]:
+        if Path(path).exists():
             info = mne.io.read_info(path, verbose=False)
             break
     else:
@@ -155,7 +161,7 @@ def complete_sessions(sessions: list[dict], outdir: Path | None) -> list[dict]:
         session = dict(session)
         if outdir is not None and not {"subject", "head_model_id"} <= set(session):
             recorded = next(
-                (e for e in provenance.read_records(outdir / session["id"]) if e["section"] == "session"), {}
+                (e for e in provenance.read_records(Layout(outdir).record_file(session)) if e["section"] == "session"), {}
             )
             for key in ("subject", "head_model_id"):
                 if key in recorded and key not in session:
@@ -172,14 +178,15 @@ def copy_plots(sessions: list[dict], qc_dir: Path, outdir: Path) -> None:
     coregistration save their plots with their outputs; the report reads
     every plot from the QC directory. Plots that have not changed since they
     were last copied are skipped."""
+    layout = Layout(outdir)
     copies = []
     for subject in sorted({s["subject"] for s in sessions}):
+        surfaces_dir = layout.surfaces_dir({"id": subject, "subject": subject})
         for name in ("surfaces", "mni_registration"):
-            copies.append((outdir / "surfaces" / subject / f"{name}.png", qc_dir / "surfaces" / subject / f"{name}.webp"))
+            copies.append((surfaces_dir / f"{name}.png", qc_dir / "surfaces" / subject / f"{name}.webp"))
     for head_model in sorted({s["head_model_id"] for s in sessions}):
-        coreg_dir = _coreg_dir(outdir, head_model)
-        if coreg_dir is not None:
-            copies.append((coreg_dir / "coreg.png", qc_dir / "coreg" / head_model / "coreg.webp"))
+        coreg_dir = layout.coreg_dir({"id": head_model})
+        copies.append((coreg_dir / "coreg.png", qc_dir / "coreg" / head_model / "coreg.webp"))
 
     def copy(files):
         source, destination = files
@@ -195,14 +202,6 @@ def copy_plots(sessions: list[dict], qc_dir: Path, outdir: Path) -> None:
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         list(pool.map(copy, copies))
-
-
-def _coreg_dir(outdir: Path, head_model: str) -> Path | None:
-    """The folder with a head model's coregistration, on either route."""
-    for name in ("coreg", "freesurfer"):
-        if (outdir / head_model / name / "coreg.json").exists():
-            return outdir / head_model / name
-    return None
 
 
 # ---- Plots and tabs ------------------------------------------------------------------
@@ -398,8 +397,7 @@ def coreg_view(stage, sessions, qc_dir, outdir):
     for session in sessions:
         coreg = {}
         if outdir is not None:
-            coreg_dir = _coreg_dir(outdir, session["head_model_id"])
-            coreg = read_json(coreg_dir / "coreg.json") if coreg_dir else {}
+            coreg = read_json(Layout(outdir).coreg_dir(session, stage["name"]) / "coreg.json")
         values = {"coreg_rms": (coreg or {}).get("rms"), "coreg_max": (coreg or {}).get("max")}
         rows.append(_row(session, {k: v for k, v in values.items() if v is not None},
                          log=_log_tail(outdir, stage, session["id"])))
@@ -414,7 +412,8 @@ def surfaces_view(stage, sessions, qc_dir, outdir):
     MRI and their registration to MNI space."""
     rows = []
     for subject, members in _group(sessions, ["subject"]).items():
-        reg = (read_json(outdir / "surfaces" / subject / "mni_registration.json") if outdir else None) or {}
+        surfaces_dir = Layout(outdir).surfaces_dir({"id": subject, "subject": subject}) if outdir else None
+        reg = (read_json(surfaces_dir / "mni_registration.json") if surfaces_dir else None) or {}
         used = reg.get("used")
         values = {"sessions": len(members), "registration": used,
                   "mni_overlap": (reg.get(used) or {}).get("dice"),
@@ -467,7 +466,7 @@ def parcellation_view(stage, sessions, qc_dir, outdir):
         values = {"min_dipoles": summary.get("min_dipoles_per_parcel"), "empty_parcels": summary.get("n_empty_parcels")}
         details = {}
         if outdir is not None:
-            for entry in provenance.read_records(outdir / session["id"]):
+            for entry in provenance.read_records(Layout(outdir).record_file(session)):
                 if provenance.stage_of(entry) == stage["name"] and (entry.get("outputs") or {}).get("raw"):
                     details["file"] = Path(entry["outputs"]["raw"]).name
         rows.append(_row(session, {k: v for k, v in values.items() if v is not None}, details,

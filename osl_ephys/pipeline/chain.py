@@ -4,7 +4,7 @@
 stages) on one session, one stage after the other. Each stage reads the
 latest data that the stages before it wrote for the session (see
 :func:`session_inputs`), and records which files it wrote in the session's
-``provenance.json``, so that the stages after it, and later runs, can find
+record file (``provenance/<id>.json``), so that the stages after it, and later runs, can find
 them.
 """
 
@@ -182,13 +182,13 @@ def _as_session(session) -> dict:
 
 
 def _record_session(layout, session):
-    """Note the session's subject and head model in its ``provenance.json``.
+    """Note the session's subject and head model in its record file.
     A later run that is given only the session ids (e.g. for a group stage)
     can then still find the subject's surfaces and the coregistration."""
     known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
     if known:
         provenance.write_record(
-            layout.session_dir(session), provenance.record("session", **known)
+            layout.record_file(session), provenance.record("session", **known)
         )
 
 
@@ -202,9 +202,11 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
 
     When the stages before it wrote no data file, a coreg, source_recon,
     parcellation or group stage reads, in this order: the session's
-    ``preproc_file``, the preprocessed data where earlier versions of
-    osl-ephys left it, or the session's ``raw_file``. A group stage first
-    looks for parcel time courses where earlier versions left them.
+    ``preproc_file``, the data of a preproc stage named preproc
+    (``preproc/<id>/<id>_preproc-raw.fif``, which is also where osl-ephys
+    v2 put it when its output directory was ``preproc``), or the session's
+    ``raw_file``. A group stage also reads that stage's GLM, if there is
+    one.
 
     Parameters
     ----------
@@ -228,7 +230,7 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
         before = [stage.input]
     outputs = {
         provenance.stage_of(e): e.get("outputs") or {}
-        for e in provenance.read_records(layout.session_dir(session))
+        for e in provenance.read_records(layout.record_file(session))
     }
     inputs = {}
     for name in before:
@@ -237,18 +239,18 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
                 inputs[kind] = Path(path)
     if stage.section in ("maxfilter", "preproc") or "raw" in inputs:
         return inputs
-    # The sensor data given in the manifest, left by an older run, or the
-    # recording itself when the stages before wrote no data
-    legacy = [
+    # The sensor data given in the manifest, left by a run that did not
+    # record it, or the recording itself when the stages before wrote no data
+    preproc_dir = layout.session_dir(session, "preproc")
+    unrecorded = [
         session.get("preproc_file"),
-        layout.legacy_preproc_file(session),
+        preproc_dir / f"{session['id']}_preproc-raw.fif",
         session.get("raw_file"),
     ]
-    if stage.level == "group":
-        legacy.insert(0, layout.legacy_parc_file(session))
-        if layout.legacy_glm_file(session).exists():
-            inputs.setdefault("glm", layout.legacy_glm_file(session))
-    for path in legacy:
+    glm_file = preproc_dir / f"{session['id']}_glm.pkl"
+    if stage.level == "group" and glm_file.exists():
+        inputs.setdefault("glm", glm_file)
+    for path in unrecorded:
         if path and Path(path).exists():
             inputs["raw"] = Path(path)
             break
@@ -281,12 +283,12 @@ def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, over
 
 
 def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
-    """Note in the session's ``provenance.json`` that the stage ran, with
-    its steps and the files it wrote (``dataset["outputs"]``)."""
+    """Note in the session's record file that the stage ran, with its steps
+    and the files it wrote (``dataset["outputs"]``)."""
     if layout is None:
         return
     provenance.write_record(
-        layout.session_dir(session),
+        layout.record_file(session),
         provenance.record(
             stage.section,
             steps=steps,
@@ -302,7 +304,7 @@ def _done(layout, session, stage) -> dict | None:
     if it ran and they all still exist; None otherwise. For an output
     directory of an earlier version of osl-ephys: its data file, if it
     exists."""
-    for entry in provenance.read_records(layout.session_dir(session)):
+    for entry in provenance.read_records(layout.record_file(session)):
         if provenance.stage_of(entry) == stage.name and entry.get("outputs"):
             outputs = entry["outputs"]
             if all(Path(p).exists() for p in outputs.values()):
@@ -368,10 +370,10 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
         unsaved = _not_saved(stage, dataset, before, fitted)
         if unsaved:
             logger.info(f"Not saved by stage '{stage.name}': {', '.join(sorted(unsaved))}")
-        layout.stage_dir(stage).mkdir(parents=True, exist_ok=True)
+        layout.session_dir(session, stage).mkdir(parents=True, exist_ok=True)
         outnames = write_dataset(
             dataset,
-            layout.outbase(stage),
+            layout.outbase(session, stage),
             session["id"],
             ftype=f"{stage.name}-raw",
             overwrite=overwrite,
@@ -513,7 +515,7 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
 
     The stage is recorded (see :mod:`osl_ephys.pipeline.provenance`): steps
     that run once per subject (e.g. surface extraction) in the subject's
-    surfaces folder, the other steps in the session's folder. A parcellation
+    surfaces folder, the other steps in the session's record file. A parcellation
     stage also copies the records of the coregistration and source
     reconstruction it used into the parcel file, so that the file says how
     it was made.
@@ -524,8 +526,8 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
         used = {context.get("coreg", "coreg"), context.get("source_recon", "source_recon")}
         earlier = [
             e
-            for e in provenance.read_records(paths["surfaces_dir"])
-            + provenance.read_records(paths["session_dir"])
+            for e in provenance.read_records(paths["surfaces_dir"] / provenance.RECORD_FILE)
+            + provenance.read_records(paths["record_file"])
             if e["section"] in ("coreg", "source_recon") and provenance.stage_of(e) in used
         ]
         earlier.sort(key=lambda e: provenance.SECTIONS.index(e["section"]))
@@ -546,7 +548,7 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
         recorded[step.per].append({name: userargs})
     if recorded["subject"]:
         provenance.write_record(
-            paths["surfaces_dir"],
+            paths["surfaces_dir"] / provenance.RECORD_FILE,
             provenance.record(stage.section, steps=recorded["subject"], stage=stage.name),
         )
     # (A parcellation stage can beamform too: beamform_and_parcellate)

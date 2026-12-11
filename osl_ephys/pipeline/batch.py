@@ -345,7 +345,7 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
 
     The stage's results go to its folder (``<stage>/`` or
     ``<stage>/<unit>/``). Files it writes for single sessions (e.g. the
-    sign-flipped data) are noted in each session's ``provenance.json``, so
+    sign-flipped data) are noted in each session's record file, so
     that the stages after it read them.
 
     Returns
@@ -442,7 +442,7 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
             )
         for session in ok:
             provenance.write_record(
-                layout.session_dir(session),
+                layout.record_file(session),
                 provenance.record(
                     "group",
                     stage=stage.name,

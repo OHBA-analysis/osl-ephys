@@ -58,23 +58,23 @@ def _names(outdir):
 
 
 def _glm_info(directory, id_):
-    with open(directory / f"{id_}_glm.pkl", "rb") as f:
+    with open(directory / id_ / f"{id_}_glm.pkl", "rb") as f:
         return pickle.load(f).info
 
 
 def _check_outputs(outdir, sessions):
     for s in sessions:
         id_ = s["id"]
-        assert (outdir / "preproc" / f"{id_}_preproc-raw.fif").exists()
-        flipped = outdir / "preproc" / f"{id_}_desc-sflip_preproc-raw.fif"
+        assert (outdir / "preproc" / id_ / f"{id_}_preproc-raw.fif").exists()
+        flipped = outdir / "preproc" / id_ / f"{id_}_desc-sflip_preproc-raw.fif"
         assert flipped.exists()
         # The second preproc stage read the sign-flipped data, and wrote its
         # GLM but not the data or epochs it only read
         assert any(e["section"] == "group" for e in provenance.read_blocks(_glm_info(outdir / "preproc2", id_)))
-        assert not (outdir / "preproc2" / f"{id_}_preproc2-raw.fif").exists()
-        assert not (outdir / "preproc2" / f"{id_}_epo.fif").exists()
+        assert not (outdir / "preproc2" / id_ / f"{id_}_preproc2-raw.fif").exists()
+        assert not (outdir / "preproc2" / id_ / f"{id_}_epo.fif").exists()
         # Its record says what it wrote, for the stages after it
-        records = {provenance.stage_of(e): e for e in provenance.read_records(outdir / id_)}
+        records = {provenance.stage_of(e): e for e in provenance.read_records(outdir / "provenance" / f"{id_}.json")}
         assert records["preproc2"]["outputs"]["glm"].endswith(f"{id_}_glm.pkl")
         assert records["group"]["outputs"]["raw"] == str(flipped)
     assert (outdir / "group2" / "group_glm.pkl").exists()
@@ -121,11 +121,11 @@ def test_a_changed_unnamed_stage_must_be_named_or_overwritten(sessions, tmp_path
     # Named, it is a stage of its own
     run_batch([{"preproc": {"name": "lowrate", "steps": changed[0]["preproc"]}}], sessions[:1], outdir, qc_dir=False)
     assert _names(outdir) == ["preproc", "lowrate"]
-    assert (outdir / "lowrate" / f"{sessions[0]['id']}_lowrate-raw.fif").exists()
+    assert (outdir / "lowrate" / sessions[0]['id'] / f"{sessions[0]['id']}_lowrate-raw.fif").exists()
     # With overwrite, it replaces the stage
     run_batch(changed, sessions[:1], outdir, qc_dir=False, overwrite=True)
     assert _names(outdir) == ["preproc", "lowrate"]
-    raw = mne.io.read_raw_fif(outdir / "preproc" / f"{sessions[0]['id']}_preproc-raw.fif", verbose=False)
+    raw = mne.io.read_raw_fif(outdir / "preproc" / sessions[0]['id'] / f"{sessions[0]['id']}_preproc-raw.fif", verbose=False)
     assert raw.info["sfreq"] == 50
 
 
@@ -146,8 +146,8 @@ def test_a_unit_with_a_failed_session_does_not_stop_the_others(sessions, tmp_pat
     config = [{"preproc": PREPROC}, {"group": {"by": "subject", "steps": SIGN_FLIP}}]
     run_batch(config, broken, outdir, qc_dir=False)
     assert "'group' (sub-02) does not run" in "".join(capfd.readouterr())
-    assert (outdir / "preproc" / "sub-01_run-01_desc-sflip_preproc-raw.fif").exists()
-    assert not (outdir / "preproc" / "sub-02_run-01_desc-sflip_preproc-raw.fif").exists()
+    assert (outdir / "preproc" / "sub-01_run-01" / "sub-01_run-01_desc-sflip_preproc-raw.fif").exists()
+    assert not (outdir / "preproc" / "sub-02_run-01" / "sub-02_run-01_desc-sflip_preproc-raw.fif").exists()
     # Without units, the stage stops the run
     with pytest.raises(MissingInputs):
         run_batch([{"group": SIGN_FLIP}], broken, outdir, qc_dir=False)
@@ -175,7 +175,7 @@ def test_save_lists_what_a_stage_writes(sessions, tmp_path):
     ]
     run_batch(config, sessions[:1], outdir, qc_dir=False)
     id_ = sessions[0]["id"]
-    written = {f.name for f in (outdir / "stats").iterdir()}
+    written = {f.name for f in (outdir / "stats" / id_).iterdir()}
     assert f"{id_}_epo.fif" in written
     assert f"{id_}_glm.pkl" not in written and f"{id_}_stats-raw.fif" not in written
     # The figures are always written

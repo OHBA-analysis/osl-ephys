@@ -13,10 +13,12 @@ section as it was given, so the blocks of a file can be put back together
 into configs (:func:`get_pipeline`). A block can hold more than the config,
 e.g. the atlas of a parcellation or the template of a sign flip.
 
-The coregistration and source reconstruction write no MNE file, so their
-records go to ``<outdir>/<id>/provenance.json`` (per-subject steps to the
-subject's surfaces directory), and the parcellation copies them into the
-parcel file it writes.
+Every stage also records what it did for a session, and which files it
+wrote, in the session's record file (``<outdir>/provenance/<id>.json``).
+For the coregistration and source reconstruction, which write no MNE file,
+that is the only record; steps that run once per subject (the surfaces) are
+recorded in ``provenance.json`` in the subject's surfaces folder. The
+parcellation copies these records into the parcel file it writes.
 """
 
 from __future__ import annotations
@@ -206,19 +208,19 @@ def stage_of(entry) -> str:
     return entry.get("stage", entry["section"])
 
 
-def write_record(directory, entry):
-    """Keep a record in ``directory/provenance.json``, replacing the last
-    record of the same stage."""
-    path = Path(directory) / RECORD_FILE
-    entries = read_records(directory)
+def write_record(path, entry):
+    """Keep a record in a record file (a ``.json`` file), replacing the
+    last record of the same stage."""
+    path = Path(path)
+    entries = read_records(path)
     entries = [e for e in entries if stage_of(e) != stage_of(entry)] + [entry]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(entries, default=_plain, ensure_ascii=True, indent=1))
 
 
-def read_records(directory) -> list[dict]:
-    """The records in ``directory/provenance.json``; none if there is no file."""
-    path = Path(directory) / RECORD_FILE
+def read_records(path) -> list[dict]:
+    """The records in a record file; none if there is no file."""
+    path = Path(path)
     if not path.exists():
         return []
     return json.loads(path.read_text())

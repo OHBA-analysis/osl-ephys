@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 SECTION_ORDER = list(registry.SECTIONS)
 
 # Folders of the output directory, which no stage may be named after
-_RESERVED = ("logs", "qc", "surfaces", "session")
+_RESERVED = ("logs", "qc", "provenance", "session")
 _MISSING = ("error", "skip")
 # What a stage of the list form can have besides its section
 _STAGE_OPTIONS = ("steps", "name", "input", "by", "missing", "save")

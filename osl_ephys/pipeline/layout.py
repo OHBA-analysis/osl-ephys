@@ -4,42 +4,43 @@ Every output path of the pipeline is made in this module, and nowhere
 else. That keeps the folder structure in one place, so that another
 structure (e.g. BIDS derivatives) only needs to change this module.
 
-The output directory looks like this::
+Each stage writes to a folder named after the stage, with a folder for
+each session inside it. For a config that runs each section once::
 
-    pipeline.json                    the stages that ran here, in order
-    maxfilter/                       maxfiltered recordings
-    preproc/<id>_preproc-raw.fif     the preprocessed data of each session,
-                                     with the stage's other results next to
-                                     it (<id>_glm.pkl, <id>_epo.fif, ...)
-    <stage>/<id>_<stage>-raw.fif     the same for a later preproc stage,
-                                     e.g. stats/ for a stage named stats
-    surfaces/<subject>/              the surfaces of a subject's structural MRI
-    <head model>/coreg/              the coregistration and forward model
-    <id>/src/                        the beamformer filters
-    <id>/<id>_atlas-<atlas>_desc-<method>_parc-raw.fif
-                                     the parcel time courses, named after
-                                     their atlas and method, e.g.
-                                     atlas-Glasser52_desc-lcmvOrth; once sign
-                                     flipped, desc-lcmvOrthSflip
-    <id>/provenance.json             what each stage did for the session,
-                                     and which files it wrote
-    group/                           the results of a group stage; with by,
-                                     a folder per unit (e.g. per subject):
-                                     <stage>/<unit>/
-    logs/<stage>/                    a log file per session, for each run of
-                                     stages (named after its first stage)
+    pipeline.json                      the stages that ran here, in order
+    logs/<stage>/                      a log file per session, for each run
+                                       of stages (named after its first stage)
+    maxfilter/<id>/                    the maxfiltered recording
+    preproc/<id>/<id>_preproc-raw.fif  the preprocessed data, with the
+                                       stage's other results next to it
+                                       (<id>_ica.fif, <id>_events.npy, ...)
+    preproc/ica_review/<id>/           the pages to review the ICA in the
+                                       browser (osl-ephys ica review)
+    coreg/surfaces/<subject>/          the surfaces of the subject's
+                                       structural MRI (RHINO or FreeSurfer)
+    coreg/<head model>/                the coregistration
+    source_recon/<head model>/         the forward model, and bem/
+    source_recon/<id>/                 the beamformer filters (or the
+                                       minimum-norm inverse operator)
+    parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif
+                                       the parcel time courses, named after
+                                       their atlas and method; sign flipping
+                                       writes <id>_..._desc-lcmvOrthSflip_...
+                                       next to them
+    group/                             the results of a group stage; with by,
+                                       a folder per unit: group/<unit>/
+    provenance/<id>.json               what each stage did for the session,
+                                       and which files it wrote
 
 ``<head model>`` is the session's ``head_model_id``, or else its ``id``.
+When each session has its own head model (the default),
+``source_recon/<id>/`` holds both its forward model and its filters.
 
-The first time a section comes in a config, its stage is named after the
-section, and writes to the places above. When a section comes back, its
-stage has another name, and its outputs go elsewhere so that they do not
-overwrite the first:
-
-- a preproc or group stage writes to a folder named after the stage;
-- a coreg or source_recon stage writes to ``<head model>/<stage>/`` and
-  ``<id>/<stage>/``, and the stages after it use those;
-- a parcellation stage adds its name to the ``desc`` of its parcel files.
+A stage that comes back is named ``preproc2``, ``coreg2``, ... or by
+``name:`` in the config (e.g. ``stats``), and writes in the same way to its
+own folder: ``stats/<id>/<id>_stats-raw.fif``. The stages after it read
+from the folders of the coreg and source_recon stages they use (see
+:func:`osl_ephys.pipeline.record.contexts`).
 """
 
 from __future__ import annotations
@@ -88,6 +89,11 @@ def unit_label(values) -> str:
     return "_".join(re.sub(r"[^A-Za-z0-9-]", "", str(v)) for v in values)
 
 
+def _name(stage) -> str:
+    """A stage's name, given the stage or its name."""
+    return stage if isinstance(stage, str) else stage.name
+
+
 class Layout:
     """The paths of the pipeline's outputs in an output directory.
 
@@ -108,68 +114,80 @@ class Layout:
         :mod:`osl_ephys.pipeline.record`)."""
         return self.outdir / "pipeline.json"
 
-    # Sessions, subjects and head models
+    def record_file(self, session) -> Path:
+        """What every stage did for a session, and the files it wrote:
+        ``provenance/<id>.json``."""
+        return self.outdir / "provenance" / f"{session['id']}.json"
 
-    def session_dir(self, session) -> Path:
-        """A session's own folder, with its parcel time courses, filters and
-        ``provenance.json``."""
-        return self.outdir / session["id"]
-
-    def surfaces_dir(self, session) -> Path:
-        """The folder with the surfaces of the structural MRI of the session's
-        subject."""
-        return self.outdir / "surfaces" / str(session.get("subject", session["id"]))
-
-    def head_model(self, session) -> str:
-        """The name of the folder with the session's coregistration and
-        forward model: its ``head_model_id``, or else its ``id``."""
-        return str(session.get("head_model_id") or session["id"])
-
-    def coreg_dir(self, session, coreg_stage=None) -> Path:
-        """The folder with the coregistration made by a coreg stage."""
-        folder = "coreg" if coreg_stage in (None, "coreg") else coreg_stage
-        return self.outdir / self.head_model(session) / folder
-
-    def forward_dir(self, session, coreg_stage=None, source_recon_stage=None) -> Path:
-        """The folder with the forward model made by a source_recon stage.
-
-        That is the folder of the coregistration it was made from, unless
-        source_recon runs more than once: then a later source_recon stage
-        has a folder of its own, so that a forward model with, e.g., another
-        grid step does not overwrite the first.
-        """
-        if source_recon_stage in (None, "source_recon"):
-            return self.coreg_dir(session, coreg_stage)
-        return self.outdir / self.head_model(session) / source_recon_stage
-
-    def src_dir(self, session, source_recon_stage=None) -> Path:
-        """The folder with the beamformer filters (or minimum-norm inverse
-        operator) made by a source_recon stage: ``<id>/src``, or
-        ``<id>/<stage>`` for a later source_recon stage."""
-        folder = "src" if source_recon_stage in (None, "source_recon") else source_recon_stage
-        return self.session_dir(session) / folder
-
-    # Stages
+    # The folders of a stage
 
     def stage_dir(self, stage) -> Path:
-        """The folder of a preproc, maxfilter or group stage, named after
-        the stage."""
-        return self.outdir / stage.name
+        """A stage's folder, named after the stage."""
+        return self.outdir / _name(stage)
+
+    def session_dir(self, session, stage) -> Path:
+        """A session's folder in a stage: ``<stage>/<id>``."""
+        return self.stage_dir(stage) / session["id"]
+
+    def head_model(self, session) -> str:
+        """The name of the folder with a session's coregistration and forward
+        model: its ``head_model_id``, or else its ``id``. Sessions that share
+        a head model share this folder."""
+        return str(session.get("head_model_id") or session["id"])
+
+    def surfaces_root(self, coreg="coreg") -> Path:
+        """The folder with the surfaces of every subject made by a coreg
+        stage: ``<stage>/surfaces``. For the FreeSurfer route this is
+        FreeSurfer's ``SUBJECTS_DIR`` (with ``fsaverage`` in it)."""
+        return self.stage_dir(coreg) / "surfaces"
+
+    def surfaces_dir(self, session, coreg="coreg") -> Path:
+        """The surfaces of the structural MRI of a session's subject:
+        ``<stage>/surfaces/<subject>``."""
+        return self.surfaces_root(coreg) / str(session.get("subject", session["id"]))
+
+    def coreg_dir(self, session, coreg="coreg") -> Path:
+        """The coregistration made by a coreg stage: ``<stage>/<head model>``."""
+        return self.stage_dir(coreg) / self.head_model(session)
+
+    def forward_dir(self, session, source_recon="source_recon") -> Path:
+        """The forward model made by a source_recon stage:
+        ``<stage>/<head model>``."""
+        return self.stage_dir(source_recon) / self.head_model(session)
+
+    def src_dir(self, session, source_recon="source_recon") -> Path:
+        """The beamformer filters (or inverse operator) made by a
+        source_recon stage: ``<stage>/<id>``."""
+        return self.session_dir(session, source_recon)
+
+    def review_dir(self, stage="preproc") -> Path:
+        """The browser review pages of the ICAs of a preproc stage, a folder
+        per session: ``<stage>/ica_review``. All sessions' pages are under
+        one folder, so that the review can go from one session to the next."""
+        return self.stage_dir(stage) / "ica_review"
+
+    def group_dir(self, stage, unit=None) -> Path:
+        """The results of a group stage, or of one unit of it
+        (``<stage>/<unit>``)."""
+        return self.stage_dir(stage) / unit if unit else self.stage_dir(stage)
+
+    # The data files
 
     def preproc_file(self, session, stage) -> Path:
         """The data file a preproc stage writes for a session:
-        ``<stage>/<id>_<stage>-raw.fif``. A session with a ``preproc_file``
-        column has its preprocessed data written there instead (the stage
-        named preproc only)."""
-        if stage.name == "preproc" and session.get("preproc_file"):
+        ``<stage>/<id>/<id>_<stage>-raw.fif``. A session with a
+        ``preproc_file`` column has its preprocessed data written there
+        instead (the stage named preproc only)."""
+        name = _name(stage)
+        if name == "preproc" and session.get("preproc_file"):
             return Path(session["preproc_file"])
-        return self.stage_dir(stage) / f"{session['id']}_{stage.name}-raw.fif"
+        return self.session_dir(session, name) / f"{session['id']}_{name}-raw.fif"
 
-    def outbase(self, stage) -> str:
+    def outbase(self, session, stage) -> str:
         """The pattern that :func:`~osl_ephys.preproc.dataset.write_dataset`
-        names the results of a preproc stage with, e.g.
-        ``stats/{run_id}_{ftype}.{fext}``."""
-        return str(self.stage_dir(stage) / "{run_id}_{ftype}.{fext}")
+        names a session's results of a preproc stage with, e.g.
+        ``stats/<id>/{run_id}_{ftype}.{fext}``."""
+        return str(self.session_dir(session, stage) / "{run_id}_{ftype}.{fext}")
 
     def parc_file(self, session, stage) -> Path:
         """The parcel time courses a parcellation stage writes for a session.
@@ -178,9 +196,8 @@ class Layout:
         stage's parcellation step: the atlas (``atlas-Glasser52``), and in
         ``desc`` the method (``lcmv`` or ``mne``) with ``Orth`` for
         symmetric orthogonalisation. For example
-        ``<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif``. A later
-        parcellation stage adds its name to ``desc``
-        (``desc-lcmvOrthParcellation2``).
+        ``parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif``.
+        A later parcellation stage writes the same name to its own folder.
         """
         options, method = {}, "lcmv"
         for name, step_options in stage.steps:
@@ -193,21 +210,18 @@ class Layout:
         if options.get("parcellation_file"):
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")
         orth = options.get("orthogonalisation") not in (None, "none", "None")
-        repeated = stage.name if stage.name != "parcellation" else None
-        entities.append(f"desc-{_camel(method, 'orth' if orth else None, repeated)}")
-        return self.session_dir(session) / f"{session['id']}_{'_'.join(entities)}_parc-raw.fif"
+        entities.append(f"desc-{_camel(method, 'orth' if orth else None)}")
+        return self.session_dir(session, stage) / f"{session['id']}_{'_'.join(entities)}_parc-raw.fif"
 
     def flipped_file(self, parc_file, stage=None, session=None) -> Path:
-        """Where the sign-flipped version of a data file goes.
-
-        Its name is the original's with ``Sflip`` added to ``desc``:
-        ``..._desc-lcmvOrth_parc-raw.fif`` becomes
-        ``..._desc-lcmvOrthSflip_parc-raw.fif``. A file without a ``desc``
-        gets ``desc-sflip``. A sign flip in a later group stage adds that
-        stage's name as well. The file goes next to the original, or in the
-        session's folder when the original is outside the output directory
-        (e.g. a recording given in the sessions).
-        """
+        """Where the sign-flipped version of a data file goes: next to the
+        original, with ``Sflip`` added to its ``desc``
+        (``..._desc-lcmvOrthSflip_parc-raw.fif``), or ``desc-sflip`` for a
+        file without one. A sign flip in a later group stage adds that
+        stage's name as well, as both flips sit next to the same original.
+        When the original is outside the output directory (e.g. a recording
+        given in the sessions), the file goes to the group stage's folder
+        for the session instead: ``<stage>/<id>/``."""
         parc_file = Path(parc_file)
         repeated = stage.name if stage is not None and stage.name not in ("group", "parcellation") else None
         added = _camel("sflip", repeated)
@@ -221,17 +235,10 @@ class Layout:
             name = re.sub(r"\.fif$", "", parc_file.name) + f"_desc-{added}_raw.fif"
         directory = parc_file.parent
         if session is not None and self.outdir.resolve() not in directory.resolve().parents:
-            directory = self.session_dir(session)
+            directory = self.session_dir(session, stage or "group")
         return directory / name
 
-    def group_dir(self, stage, unit=None) -> Path:
-        """The folder with the results of a group stage, or of one unit of
-        it (``<stage>/<unit>``)."""
-        return self.stage_dir(stage) / unit if unit else self.stage_dir(stage)
-
-    def maxfilter_dir(self, stage) -> Path:
-        """The folder with the recordings a maxfilter stage writes."""
-        return self.stage_dir(stage)
+    # Everything a stage needs
 
     def stage_paths(self, session, stage, context=None, input_file=None) -> dict:
         """Every path a stage needs for a session. The steps find them in
@@ -244,56 +251,49 @@ class Layout:
         stage : Stage
             The stage.
         context : dict, optional
-            Which coreg and source_recon stages' outputs the stage uses (see
-            :func:`osl_ephys.pipeline.record.contexts`); the first of each
-            by default.
+            Which stages' surfaces, coregistration and source reconstruction
+            the stage uses (see :func:`osl_ephys.pipeline.record.contexts`);
+            the first stage of each section by default.
         input_file : str or Path, optional
             The data file the stage reads.
 
         Returns
         -------
         paths : dict
-            The folders (``outdir``, ``session_dir``, ``surfaces_dir``,
-            ``coreg_dir``, ``forward_dir``, ``src_dir``, ``stage_dir``), the
-            data the stage reads (``input_file``) and the data it writes
-            (``preproc_file`` for a preproc stage, ``parc_file`` for a
-            parcellation stage). For a coreg, source_recon or parcellation
-            stage, ``preproc_file`` is the sensor data it reads, as these
-            steps expect.
+            ``outdir``; ``stage_dir`` and ``session_dir``, the stage's folder
+            and the session's folder in it, where the stage writes;
+            ``record_file``; the folders of the surfaces, coregistration,
+            forward model and filters it uses (``surfaces_dir``,
+            ``coreg_dir``, ``forward_dir``, ``src_dir``); the data it reads
+            (``input_file``) and the data it writes (``preproc_file`` for a
+            preproc stage, ``parc_file`` for a parcellation stage); for a
+            preproc stage, ``review_dir`` for ICA review pages. For a
+            coreg, source_recon or parcellation stage, ``preproc_file`` is
+            the sensor data it reads, as these steps expect.
         """
         context = context or {}
-        coreg, source_recon = context.get("coreg"), context.get("source_recon")
+        surfaces = context.get("surfaces", "coreg")
+        coreg = context.get("coreg", "coreg")
+        source_recon = context.get("source_recon", "source_recon")
         paths = {
             "outdir": self.outdir,
-            "session_dir": self.session_dir(session),
-            "surfaces_dir": self.surfaces_dir(session),
-            "coreg_dir": self.coreg_dir(session, coreg),
-            "forward_dir": self.forward_dir(session, coreg, source_recon),
-            "src_dir": self.src_dir(session, source_recon),
             "stage_dir": self.stage_dir(stage),
+            "session_dir": self.session_dir(session, stage),
+            "record_file": self.record_file(session),
+            "surfaces_dir": self.surfaces_dir(session, surfaces),
+            "coreg_dir": self.coreg_dir(session, coreg),
+            "forward_dir": self.forward_dir(session, source_recon),
+            "src_dir": self.src_dir(session, source_recon),
             "input_file": Path(input_file) if input_file else None,
         }
         if stage.section == "preproc":
-            paths["preproc_dir"] = self.stage_dir(stage)
             paths["preproc_file"] = self.preproc_file(session, stage)
+            paths["review_dir"] = self.review_dir(stage)
         else:
             paths["preproc_file"] = paths["input_file"]
         if stage.section == "parcellation":
             paths["parc_file"] = self.parc_file(session, stage)
         return paths
-
-    # Where earlier versions of osl-ephys left their outputs. Output
-    # directories from before the stages recorded the files they wrote are
-    # read from these places
-
-    def legacy_preproc_file(self, session) -> Path:
-        return self.outdir / "preproc" / f"{session['id']}_preproc-raw.fif"
-
-    def legacy_glm_file(self, session) -> Path:
-        return self.outdir / "preproc" / f"{session['id']}_glm.pkl"
-
-    def legacy_parc_file(self, session) -> Path:
-        return self.session_dir(session) / f"{session['id']}_parc-raw.fif"
 
 
 def qc_folder(stage, default) -> str:

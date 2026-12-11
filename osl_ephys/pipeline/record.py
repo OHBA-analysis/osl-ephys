@@ -187,23 +187,39 @@ def _unnamed_of(record, section) -> bool:
     return record["section"] == section and not record.get("named")
 
 
-def contexts(recorded) -> dict:
-    """Which coregistration and source reconstruction each stage uses.
+def _makes_surfaces(entry) -> bool:
+    """Whether a coreg stage makes surfaces: runs a step once per subject
+    (e.g. ``extract_surfaces``, ``recon_all``)."""
+    from osl_ephys.pipeline import registry
 
-    A source_recon stage needs a coregistration, and a parcellation stage
-    needs both. They use the latest coreg and source_recon stages before
-    them (or themselves). This matters only when those sections run more
-    than once, each into its own folder.
+    registry.load_steps()
+    steps = registry._REGISTRY.get("coreg", {})
+    return any(name in steps and steps[name].per == "subject" for name in entry.get("steps", []))
+
+
+def contexts(recorded) -> dict:
+    """Which surfaces, coregistration and source reconstruction each stage
+    uses.
+
+    A coreg stage needs surfaces, a source_recon stage a coregistration,
+    and a parcellation stage both. They use the latest coreg and
+    source_recon stages before them (or themselves); the surfaces are those
+    of the latest coreg stage that made surfaces, so that a coreg stage
+    that only redoes the coregistration uses the surfaces made before it.
+    This matters only when those sections run more than once, each into its
+    own folder.
 
     Returns
     -------
     contexts : dict
-        For each stage name, ``{"coreg": name, "source_recon": name}`` of
-        the stages it uses (either can be absent).
+        For each stage name, ``{"surfaces": name, "coreg": name,
+        "source_recon": name}`` of the stages it uses (each can be absent).
     """
     found, current = {}, {}
     for r in recorded:
         if r["section"] in ("coreg", "source_recon"):
             current[r["section"]] = r["name"]
+        if r["section"] == "coreg" and _makes_surfaces(r):
+            current["surfaces"] = r["name"]
         found[r["name"]] = dict(current)
     return found

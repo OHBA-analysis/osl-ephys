@@ -117,53 +117,75 @@ def _stage(config, name):
     return next(s for s in cfg.load_config(config)["stages"] if s.name == name)
 
 
-def test_the_first_visit_of_a_section_writes_where_it_always_did(tmp_path):
+def test_each_stage_writes_to_its_own_folder_with_a_folder_per_session(tmp_path):
     from osl_ephys.pipeline.layout import Layout
 
     layout = Layout(tmp_path)
     session = {"id": "s1", "subject": "sub-01"}
     preproc = _stage({"preproc": ["resample"]}, "preproc")
     paths = layout.stage_paths(session, preproc)
-    assert paths["preproc_file"] == tmp_path / "preproc" / "s1_preproc-raw.fif"
-    assert paths["surfaces_dir"] == tmp_path / "surfaces" / "sub-01"
-    assert paths["session_dir"] == tmp_path / "s1"
-    assert paths["coreg_dir"] == paths["forward_dir"] == tmp_path / "s1" / "coreg"
-    assert paths["src_dir"] == tmp_path / "s1" / "src"
+    assert paths["preproc_file"] == tmp_path / "preproc" / "s1" / "s1_preproc-raw.fif"
+    assert paths["session_dir"] == tmp_path / "preproc" / "s1"
+    assert paths["review_dir"] == tmp_path / "preproc" / "ica_review"
+    assert paths["record_file"] == tmp_path / "provenance" / "s1.json"
+    assert paths["surfaces_dir"] == tmp_path / "coreg" / "surfaces" / "sub-01"
+    # Each session has its own head model by default
+    assert paths["coreg_dir"] == tmp_path / "coreg" / "s1"
+    assert paths["forward_dir"] == paths["src_dir"] == tmp_path / "source_recon" / "s1"
+    # A head model shared by the sessions of a subject
+    shared = layout.stage_paths({**session, "head_model_id": "sub-01"}, preproc)
+    assert shared["coreg_dir"] == tmp_path / "coreg" / "sub-01"
+    assert shared["forward_dir"] == tmp_path / "source_recon" / "sub-01"
+    assert shared["src_dir"] == tmp_path / "source_recon" / "s1"
     given = {"id": "s1", "preproc_file": "/elsewhere/s1.fif"}
     assert layout.preproc_file(given, preproc) == Path("/elsewhere/s1.fif")
 
 
-def test_repeated_stages_write_to_their_own_files(tmp_path):
+def test_repeated_stages_write_to_their_own_folders(tmp_path):
     from osl_ephys.pipeline import record
     from osl_ephys.pipeline.layout import Layout
 
     config = cfg.load_config([
         {"preproc": ["resample"]},
+        {"coreg": ["extract_surfaces", "coregister"]},
         {"source_recon": ["beamform"]},
         {"parcellation": [{"parcellate": {"parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz", "orthogonalisation": "symmetric"}}]},
+        {"coreg": ["coregister"]},
         {"source_recon": {"name": "fine", "steps": ["beamform"]}},
         {"parcellation": [{"parcellate": {"parcellation_file": "aparc.annot", "source_method": "minimum_norm"}}]},
         {"preproc": {"name": "stats", "steps": ["resample"]}},
     ])
     layout = Layout(tmp_path)
-    session = {"id": "s1", "head_model_id": "sub-01"}
+    session = {"id": "s1", "head_model_id": "sub-01", "subject": "sub-01"}
     stages = {s.name: s for s in config["stages"]}
     contexts = record.contexts([record.entry(s) for s in config["stages"]])
 
     def paths(name):
         return layout.stage_paths(session, stages[name], contexts[name])
 
-    assert paths("parcellation")["parc_file"].name == "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
-    assert paths("parcellation")["src_dir"] == tmp_path / "s1" / "src"
+    first = paths("parcellation")
+    assert first["parc_file"] == tmp_path / "parcellation" / "s1" / "s1_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif"
+    assert first["src_dir"] == tmp_path / "source_recon" / "s1"
+    # The second coregistration makes no surfaces: it uses the first's
+    assert paths("coreg2")["coreg_dir"] == tmp_path / "coreg2" / "sub-01"
+    assert paths("coreg2")["surfaces_dir"] == tmp_path / "coreg" / "surfaces" / "sub-01"
+    # The second parcellation uses the forward model and filters of the
+    # stages before it, and writes the same file name to its own folder
     second = paths("parcellation2")
-    assert second["parc_file"].name == "s1_atlas-aparc_desc-mneParcellation2_parc-raw.fif"
-    # It uses the forward model and filters of the stage before it
-    assert second["forward_dir"] == tmp_path / "sub-01" / "fine"
-    assert second["src_dir"] == tmp_path / "s1" / "fine"
-    assert paths("stats")["preproc_file"] == tmp_path / "stats" / "s1_stats-raw.fif"
-    flipped = layout.flipped_file(paths("parcellation")["parc_file"])
-    assert flipped.name == "s1_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
-    assert layout.flipped_file(tmp_path / "s1" / "s1_parc-raw.fif").name == "s1_desc-sflip_parc-raw.fif"
+    assert second["parc_file"] == tmp_path / "parcellation2" / "s1" / "s1_atlas-aparc_desc-mne_parc-raw.fif"
+    assert second["coreg_dir"] == tmp_path / "coreg2" / "sub-01"
+    assert second["forward_dir"] == tmp_path / "fine" / "sub-01"
+    assert second["src_dir"] == tmp_path / "fine" / "s1"
+    assert paths("stats")["preproc_file"] == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
+    # The sign-flipped data goes next to the original
+    flipped = layout.flipped_file(first["parc_file"])
+    assert flipped == first["parc_file"].with_name("s1_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif")
+    assert layout.flipped_file(tmp_path / "x" / "s1_parc-raw.fif").name == "s1_desc-sflip_parc-raw.fif"
+    # ... or, for data outside the output directory, to the group stage's
+    # folder for the session
+    group = next(s for s in cfg.load_config({"group": ["sign_flip"]})["stages"])
+    outside = layout.flipped_file(Path("/elsewhere/s1_parc-raw.fif"), group, session)
+    assert outside == tmp_path / "group" / "s1" / "s1_desc-sflip_parc-raw.fif"
 
 
 LIST_CONFIG = """

@@ -41,12 +41,12 @@ def test_run_batch_writes_outputs_and_isolates_failures(sessions, tmp_path):
     assert status == {"elekta": "ok", "ctf": "ok", "missing": "failed"}
 
     for id_ in ("elekta", "ctf"):
-        out = tmp_path / "preproc" / f"{id_}_preproc-raw.fif"
+        out = tmp_path / "preproc" / id_ / f"{id_}_preproc-raw.fif"
         assert out.exists(), out
         assert mne.io.read_raw_fif(out, verbose=False).info["sfreq"] == 100
         assert (tmp_path / "logs" / "preproc" / f"{id_}.log").exists()
     # Only results are written, not the runner's own entries of the dataset
-    written = {f.name for f in (tmp_path / "preproc").iterdir()}
+    written = {f.name for f in (tmp_path / "preproc").glob("*/*")}
     assert not any(f.endswith(("_session.pkl", "_paths.pkl", "_covs.pkl")) for f in written), written
     assert (tmp_path / "logs" / "preproc" / "missing.log.err").exists()
     with open(tmp_path / "logs" / "preproc" / "summary.csv") as f:
@@ -72,14 +72,9 @@ def test_run_batch_with_the_report(sessions, tmp_path):
 
 
 def test_run_batch_with_only_group_steps(tmp_path):
-    # Parcel time courses as the parcellation writes them
-    rng = np.random.default_rng(0)
-    info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
+    # Parcel time courses made by an earlier run, given in the sessions
     ids = ["sub-01_run-01", "sub-01_run-02", "sub-02_run-01"]
-    for id_ in ids:
-        (tmp_path / id_).mkdir()
-        raw = mne.io.RawArray(rng.standard_normal((5, 1000)), info, verbose=False)
-        raw.save(tmp_path / id_ / f"{id_}_parc-raw.fif", verbose=False)
+    sessions = _parcel_files(tmp_path, ids, np.random.default_rng(0))
 
     # The summary of an earlier run in the same log directory
     (tmp_path / "logs").mkdir()
@@ -87,13 +82,14 @@ def test_run_batch_with_only_group_steps(tmp_path):
     summary.write_text("id,status,seconds,message\nsub-01_run-01,ok,1.0,\n")
 
     config = "group:\n  - sign_flip: {n_embeddings: 3}"
-    results = run_batch(config, [{"id": id_} for id_ in ids], tmp_path, qc_dir=False)
+    results = run_batch(config, sessions, tmp_path, qc_dir=False)
 
     assert results == []
     from osl_ephys.pipeline import provenance
 
     for id_ in ids:
-        flipped = tmp_path / id_ / f"{id_}_desc-sflip_parc-raw.fif"
+        # Next to the original
+        flipped = tmp_path / "parcellation" / id_ / f"{id_}_desc-sflip_parc-raw.fif"
         (entry,) = provenance.read_blocks(mne.io.read_info(flipped, verbose=False), "group")
         assert entry["config"] == {"group": [{"sign_flip": {"n_embeddings": 3}}]}
         assert entry["sign_flip"]["template"] in ids
@@ -143,42 +139,48 @@ def test_a_failed_download_stops_the_run_before_the_sessions(sessions, tmp_path,
 
 
 def _parcel_files(directory, ids, rng):
+    """Parcel time courses where a parcellation stage writes them, and the
+    sessions that give them as their data."""
     info = mne.create_info([f"parcel_{i}" for i in range(5)], 100.0, "misc")
+    sessions = []
     for id_ in ids:
-        (directory / id_).mkdir()
+        path = directory / "parcellation" / id_ / f"{id_}_parc-raw.fif"
+        path.parent.mkdir(parents=True)
         raw = mne.io.RawArray(rng.standard_normal((5, 1000)), info, verbose=False)
-        raw.save(directory / id_ / f"{id_}_parc-raw.fif", verbose=False)
+        raw.save(path, verbose=False)
+        sessions.append({"id": id_, "raw_file": str(path)})
+    return sessions
 
 
 def test_a_group_stage_with_a_missing_session_stops_by_default(tmp_path):
     from osl_ephys.pipeline.batch import MissingInputs
 
-    _parcel_files(tmp_path, ["s1", "s2"], np.random.default_rng(0))
+    sessions = _parcel_files(tmp_path, ["s1", "s2"], np.random.default_rng(0))
     config = "group:\n  - sign_flip: {n_embeddings: 3}"
     with pytest.raises(MissingInputs, match=r"1 of its 3 sessions .*\(failed\).*missing: skip"):
-        run_batch(config, [{"id": i} for i in ("s1", "s2", "failed")], tmp_path, qc_dir=False)
+        run_batch(config, sessions + [{"id": "failed"}], tmp_path, qc_dir=False)
 
 
 def test_missing_skip_leaves_out_and_names_sessions_without_parcels(tmp_path, capfd):
     import json
 
     ids = ["s1", "s2", "s3"]
-    _parcel_files(tmp_path, ids, np.random.default_rng(0))
+    sessions = _parcel_files(tmp_path, ids, np.random.default_rng(0))
     config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
-    run_batch(config, [{"id": i} for i in ids + ["failed"]], tmp_path, qc_dir=tmp_path / "qc")
+    run_batch(config, sessions + [{"id": "failed"}], tmp_path, qc_dir=tmp_path / "qc")
     assert "leaves out 1 of its 4 sessions, which failed before or lack its inputs: failed" in "".join(capfd.readouterr())
     summary = json.loads((tmp_path / "qc" / "group" / "sign_flip" / "summary.json").read_text())
     assert summary["missing"] == ["failed"]
-    assert all((tmp_path / i / f"{i}_desc-sflip_parc-raw.fif").exists() for i in ids)
+    assert all((tmp_path / "parcellation" / i / f"{i}_desc-sflip_parc-raw.fif").exists() for i in ids)
     report = (tmp_path / "qc" / "report.html").read_text()
     assert "group/sign_flip/sign_flip.webp" in report and "Match after flipping" in report
 
 
 def test_sign_flip_needs_two_sessions_with_parcels(tmp_path):
-    _parcel_files(tmp_path, ["s1"], np.random.default_rng(0))
+    sessions = _parcel_files(tmp_path, ["s1"], np.random.default_rng(0))
     config = [{"group": {"missing": "skip", "steps": [{"sign_flip": {"n_embeddings": 3}}]}}]
     with pytest.raises(ValueError, match="at least two sessions; 1 found"):
-        run_batch(config, [{"id": "s1"}, {"id": "s2"}], tmp_path, qc_dir=False)
+        run_batch(config, sessions + [{"id": "s2"}], tmp_path, qc_dir=False)
 
 
 def plot_group_mean(dataset, userargs):
@@ -231,7 +233,7 @@ def test_figures_of_the_source_recon_sections_are_saved_and_shown(tmp_path):
     results = run_batch(config, sessions, tmp_path, extra_funcs=[plot_in_source_recon])
     assert {s for _, s, _, _ in results} == {"ok"}, results
     for id_ in ("s1", "s2"):
-        assert (tmp_path / id_ / "source_recon_leadfield_check.png").exists()
+        assert (tmp_path / "source_recon" / id_ / "source_recon_leadfield_check.png").exists()
         assert (tmp_path / "qc" / "custom" / id_ / "source_recon_leadfield_check.webp").exists()
     page = (tmp_path / "qc" / "report.html").read_text()
     data = json.loads(re.search(r"const DATA = (\{.*?\});", page).group(1))
