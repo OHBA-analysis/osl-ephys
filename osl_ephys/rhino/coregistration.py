@@ -300,7 +300,7 @@ def save_coregistration_files(session: Session) -> None:
     # Plot the coregistration
     # -----------------------
 
-    plot_coregistration(
+    _plot_or_warn(
         session,
         display_sensors=False,
         display_fiducials=False,
@@ -399,7 +399,6 @@ def coregister_head_and_mri(
     from osl_ephys.rhino.fsl import check_fsl
 
     check_fsl()
-
 
     # Note the jargon used varies for xforms and coord spaces:
     # - MEG (device): dev_head_t --> HEAD (polhemus)
@@ -719,9 +718,21 @@ def coregister_head_and_mri(
     )
 
     if plot:
-        plot_coregistration(session, include_nose=use_nose, show=show)
+        _plot_or_warn(session, include_nose=use_nose, show=show)
 
     print("Coregistration complete.")
+
+
+def _plot_or_warn(session: Session, **kwargs) -> None:
+    """The coregistration plot (:func:`plot_coregistration`), skipped with a
+    warning when it cannot be rendered, e.g. on a Linux machine without a
+    display whose VTK cannot render off screen (it needs libEGL or an OSMesa
+    build of VTK; see the installation page). The coregistration does not
+    depend on it."""
+    try:
+        plot_coregistration(session, **kwargs)
+    except (ImportError, OSError, RuntimeError) as error:
+        warnings.warn(f"The coregistration plot could not be made: {error}")
 
 
 def coreg_error(session: Session, include_nose: bool = False) -> np.ndarray:
