@@ -6,6 +6,7 @@ deliberately *just* the ``manual_ica`` extra_func that osl-ephys's
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 import mne
@@ -160,10 +161,12 @@ def manual_ica(dataset, userargs):
         log_or_print(f"[manual_ica] Reviewing the existing ICA ({ica.n_components_} components)")
 
     if userargs["prefill_labels"]:
-        label_file = ica_fdr / "label.txt"
+        # In a pipeline run the labels are kept with the session's ICA
+        label_file = Path((dataset.get("paths") or {}).get("ica_label_file") or ica_fdr / "label.txt")
         if label_file.exists():
             log_or_print(f"[manual_ica] Keeping the labels of {label_file}")
         else:
+            label_file.parent.mkdir(parents=True, exist_ok=True)
             write_label_txt(label_file, subject, ica.n_components_, ica.exclude)
             log_or_print(
                 f"[manual_ica] Labels prefilled from ica.exclude: bad {sorted(ica.exclude)}"

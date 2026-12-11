@@ -37,13 +37,13 @@ def test_the_gui_route_applies_the_saved_exclusions(run):
 
 def test_the_browser_route_reads_the_label_file(run):
     outdir, raw, ica = run
-    review = outdir / "preproc" / "ica_review" / "elekta"
-    review.mkdir(parents=True)
+    # The review's decisions, kept next to the session's ICA
+    review = outdir / "preproc" / "elekta"
     labels = ["bad" if i < 2 else "good" for i in range(ica.n_components_)]
-    review.joinpath("label.txt").write_text(
+    review.joinpath("elekta_ica-labels.txt").write_text(
         "\n".join(f"IC{i:03d}: {label}" for i, label in enumerate(labels))
     )
-    review.joinpath("bads.txt").write_text("1.0 2.0\n")
+    review.joinpath("elekta_bad-segments.txt").write_text("1.0 2.0\n")
     message = apply_review(outdir, "elekta")
     assert message.startswith("ok")
     cleaned = mne.io.read_raw_fif(outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif")
@@ -78,3 +78,27 @@ def _qc(run):
     qc = outdir / "qc" / "preproc" / "elekta"
     qc.mkdir(parents=True)
     (qc / "summary.json").write_text(json.dumps({"n_epochs": 7, "ica_n_excluded": 0}))
+
+
+def test_the_review_pages_go_with_the_qc_and_the_labels_with_the_ica(tmp_path):
+    outdir = tmp_path / "out"
+    from osl_ephys.pipeline import run_batch
+    from osl_ephys.preproc.ica.files import review_files, sessions_with_ica
+
+    config = """
+preproc:
+  - pick: {picks: mag}
+  - filter: {l_freq: 1, h_freq: 40}
+  - resample: {sfreq: 100}
+  - manual_ica: {picks: mag, n_components: 3, zoom_window: 30, prefill_labels: true}
+"""
+    results = run_batch(config, [files.test_data.elekta], outdir, n_workers=1, qc_dir=False)
+    assert results[0][1] == "ok", results
+    id_ = results[0][0]
+    assert (outdir / "qc" / "ica_review" / id_ / "single_ic.html").exists()
+    labels, bads = review_files(outdir, id_)
+    assert labels == outdir / "preproc" / id_ / f"{id_}_ica-labels.txt"
+    assert bads == outdir / "preproc" / id_ / f"{id_}_bad-segments.txt"
+    assert not (outdir / "qc" / "ica_review" / id_ / "label.txt").exists()
+    assert sessions_with_ica(outdir) == [id_]
+    assert apply_review(outdir, id_).startswith("ok")

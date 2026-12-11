@@ -14,8 +14,8 @@ each session inside it. For a config that runs each section once::
     preproc/<id>/<id>_preproc-raw.fif  the preprocessed data, with the
                                        stage's other results next to it
                                        (<id>_ica.fif, <id>_events.npy, ...)
-    preproc/ica_review/<id>/           the pages to review the ICA in the
-                                       browser (osl-ephys ica review)
+                                       and the ICA review's decisions
+                                       (<id>_ica-labels.txt, <id>_bad-segments.txt)
     coreg/surfaces/<subject>/          the surfaces of the subject's
                                        structural MRI (RHINO or FreeSurfer)
     coreg/<head model>/                the coregistration
@@ -31,6 +31,9 @@ each session inside it. For a config that runs each section once::
                                        a folder per unit: group/<unit>/
     provenance/<id>.json               what each stage did for the session,
                                        and which files it wrote
+    qc/report.html                     the QC report, and qc/ica_review/<id>/:
+                                       the pages to review the ICA in the
+                                       browser (osl-ephys ica review)
 
 ``<head model>`` is the session's ``head_model_id``, or else its ``id``.
 When each session has its own head model (the default),
@@ -207,9 +210,20 @@ class Layout:
 
     def review_dir(self, stage="preproc") -> Path:
         """The browser review pages of the ICAs of a preproc stage, a folder
-        per session: ``<stage>/ica_review``. All sessions' pages are under
-        one folder, so that the review can go from one session to the next."""
-        return self.stage_dir(stage) / "ica_review"
+        per session: ``qc/ica_review`` (``qc/ica_review_<stage>`` for
+        another stage). They are something to look at, like the QC report,
+        and all sessions' pages are under one folder, so that the review can
+        go from one session to the next. The labels the review saves are
+        kept with the session's ICA (:meth:`ica_label_files`)."""
+        name = _name(stage)
+        return self.outdir / "qc" / ("ica_review" if name == "preproc" else f"ica_review_{name}")
+
+    def ica_label_files(self, session, stage="preproc") -> tuple[Path, Path]:
+        """The ICA review's decisions for a session, next to its ICA: the
+        labels of the components (``<id>_ica-labels.txt``) and the bad
+        segments marked during the review (``<id>_bad-segments.txt``)."""
+        folder = self.session_dir(session, stage)
+        return folder / f"{session['id']}_ica-labels.txt", folder / f"{session['id']}_bad-segments.txt"
 
     def group_dir(self, stage, unit=None, by=None, values=None) -> Path:
         """The results of a group stage, or of one unit of it
@@ -342,7 +356,9 @@ class Layout:
             ``freesurfer_dir``, ``coreg_dir``, ``forward_dir``, ``src_dir``); the data it reads
             (``input_file``) and the data it writes (``preproc_file`` for a
             preproc stage, ``parc_file`` for a parcellation stage); for a
-            preproc stage, ``review_dir`` for ICA review pages. For a
+            preproc stage, ``review_dir`` for ICA review pages and
+            ``ica_label_file`` and ``bad_segments_file`` for the review's
+            decisions. For a
             coreg, source_recon or parcellation stage, ``preproc_file`` is
             the sensor data it reads, as these steps expect.
         """
@@ -365,6 +381,7 @@ class Layout:
         if stage.section == "preproc":
             paths["preproc_file"] = self.preproc_file(session, stage)
             paths["review_dir"] = self.review_dir(stage)
+            paths["ica_label_file"], paths["bad_segments_file"] = self.ica_label_files(session, stage)
         else:
             paths["preproc_file"] = paths["input_file"]
         if stage.section == "parcellation":

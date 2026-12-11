@@ -287,7 +287,7 @@ def main(argv=None) -> int:
     review.add_argument(
         "--browser",
         action="store_true",
-        help="serve the browser review pages of outdir/preproc/ica_review instead of the GUI",
+        help="serve the browser review pages of outdir/qc/ica_review instead of the GUI",
     )
     review.add_argument("--host", default="127.0.0.1")
     review.add_argument("--port", type=int, default=8000)

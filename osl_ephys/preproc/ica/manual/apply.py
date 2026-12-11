@@ -86,6 +86,8 @@ def apply_one(
     raw_path=None,
     ica_path=None,
     out_path=None,
+    label_path=None,
+    bads_path=None,
 ):
     """Apply review decisions for one subject.
 
@@ -106,6 +108,10 @@ def apply_one(
     raw_path, ica_path, out_path : path-like, optional
         The data, ICA and output files, instead of the ``raw_root`` layout
         (the ``osl-ephys ica apply`` command passes the run's layout).
+    label_path, bads_path : path-like, optional
+        The review's labels and bad segments, instead of ``label.txt`` and
+        ``bads.txt`` in ``<ica_root>/<subject>/`` (the pipeline keeps them
+        with the session's ICA).
 
     Returns a status string (``ok ...`` or ``skip ...`` / ``error ...``)
     suitable for printing in batch mode.
@@ -117,8 +123,8 @@ def apply_one(
         ica_path = ica_path or raw_root / subject / f"{subject}{ICA_SUFFIX}"
         out_path = out_path or raw_root / subject / f"{subject}{OUT_SUFFIX}"
     raw_path, ica_path, out_path = Path(raw_path), Path(ica_path), Path(out_path)
-    label_path = ica_root / subject / "label.txt"
-    bads_path = ica_root / subject / "bads.txt"
+    label_path = Path(label_path) if label_path is not None else ica_root / subject / "label.txt"
+    bads_path = Path(bads_path) if bads_path is not None else ica_root / subject / "bads.txt"
 
     missing = [p for p in (raw_path, ica_path, label_path) if not p.exists()]
     if missing:

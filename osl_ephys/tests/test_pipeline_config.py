@@ -126,7 +126,11 @@ def test_each_stage_writes_to_its_own_folder_with_a_folder_per_session(tmp_path)
     paths = layout.stage_paths(session, preproc)
     assert paths["preproc_file"] == tmp_path / "preproc" / "s1" / "s1_preproc-raw.fif"
     assert paths["session_dir"] == tmp_path / "preproc" / "s1"
-    assert paths["review_dir"] == tmp_path / "preproc" / "ica_review"
+    # The ICA review: the pages with the QC, the decisions next to the ICA
+    assert paths["review_dir"] == tmp_path / "qc" / "ica_review"
+    assert paths["ica_label_file"] == tmp_path / "preproc" / "s1" / "s1_ica-labels.txt"
+    assert paths["bad_segments_file"] == tmp_path / "preproc" / "s1" / "s1_bad-segments.txt"
+    assert paths["freesurfer_dir"] == tmp_path / "coreg" / "surfaces"
     assert paths["record_file"] == tmp_path / "provenance" / "s1.json"
     assert paths["surfaces_dir"] == tmp_path / "coreg" / "surfaces" / "sub-01"
     # Each session has its own head model by default

@@ -6,7 +6,9 @@ Two routes label the components of a session's ICA:
   components, the labels are saved in the ICA file;
 - the browser pages of :mod:`~osl_ephys.preproc.ica.manual`, written by the
   ``manual_ica`` step and served by :func:`serve_review`, which save
-  ``label.txt`` and ``bads.txt`` under ``outdir/preproc/ica_review/<id>/``.
+  the labels and bad segments next to the session's ICA
+  (``outdir/preproc/<id>/<id>_ica-labels.txt``, ``<id>_bad-segments.txt``);
+  the pages are in ``outdir/qc/ica_review/<id>/``.
 
 :func:`apply_review` removes the labelled components from the session's
 preprocessed data on either route. On the command line: ``osl-ephys ica

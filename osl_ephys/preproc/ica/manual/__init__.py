@@ -18,10 +18,11 @@ osl-ephys config can use it directly without passing it via
                         'outdir': '/path/to/ica_review'}},
     ]}
 
-In a pipeline run ``subject`` is the session id and the review root the
-stage's ``ica_review`` folder (``outdir/preproc/ica_review``);
-``dataset['subject']`` and ``dataset['target_pth']`` can also be set by an
-extra_func.
+In a pipeline run ``subject`` is the session id, the review pages go to
+``outdir/qc/ica_review/<id>/`` and the labels are kept next to the
+session's ICA (``outdir/preproc/<id>/<id>_ica-labels.txt`` and
+``<id>_bad-segments.txt``); ``dataset['subject']`` and
+``dataset['target_pth']`` can also be set by an extra_func.
 
 To review the results, serve the pages of the run and open
 ``http://localhost:8000/<id>/single_ic.html``::

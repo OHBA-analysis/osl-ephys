@@ -8,7 +8,7 @@ from copy import deepcopy
 
 import mne
 
-from osl_ephys.pipeline.layout import Layout
+from osl_ephys.pipeline.layout import make_layout
 from osl_ephys.preproc.ica.files import ica_files, review_files, session_files
 
 logger = logging.getLogger("osl_ephys")
@@ -17,9 +17,10 @@ logger = logging.getLogger("osl_ephys")
 def apply_review(outdir, id, exclude=None, run=1, purge=False):
     """Remove a session's labelled components from its preprocessed data.
 
-    The components come from the browser review
-    (``outdir/preproc/ica_review/<id>/label.txt``, with its bad segments
-    annotated ``BAD_manual``) when it exists, else from the ICA file's
+    The components come from the browser review (the labels it saved next
+    to the session's ICA, e.g. ``outdir/preproc/<id>/<id>_ica-labels.txt``,
+    with its bad segments annotated ``BAD_manual``) when it exists, else
+    from the ICA file's
     ``exclude`` as saved by the GUI. The preprocessed file is overwritten,
     the ICA file saved with the removed components
     (marked as removed by hand), the removal recorded in the data, and the
@@ -58,9 +59,11 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
             mne.io.read_raw_fif(preproc_file, preload=True, verbose=False)
         )
         message = apply_one(
-            Layout(outdir).review_dir(),
+            make_layout(outdir).review_dir(),
             None,
             id,
+            label_path=review[0],
+            bads_path=review[1],
             overwrite=True,
             purge_svgs=purge,
             raw_path=preproc_file,

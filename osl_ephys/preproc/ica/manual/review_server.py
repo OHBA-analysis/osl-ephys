@@ -18,6 +18,11 @@ POST endpoints (per-subject):
     /<subject>/save_label  -> writes /<subject>/label.txt
     /<subject>/save_bads   -> writes /<subject>/bads.txt
 All other requests are served as static files (same as python -m http.server).
+
+The pipeline keeps the labels with the session's ICA rather than with the
+pages (``create_server(..., label_file=...)``): the pages still ask for
+``label.txt`` and ``bads.txt``, and the server reads and writes the
+session's own files instead.
 """
 
 import argparse
@@ -57,6 +62,30 @@ def _safe_relpath(server_root, requested):
 
 
 class ReviewHandler(http.server.SimpleHTTPRequestHandler):
+    def _label_target(self, request_path, name):
+        """The file a subject's ``label.txt`` or ``bads.txt`` is kept in, when
+        the server keeps them elsewhere than with the pages (else None)."""
+        label_file = getattr(self.server, "label_file", None)
+        if label_file is None:
+            return None
+        subject = os.path.dirname(request_path.strip("/"))
+        if not subject or "/" in subject or subject in (".", ".."):
+            return None
+        return label_file(subject, name)
+
+    def do_GET(self):
+        request_path = unquote(urlsplit(self.path).path)
+        name = request_path.rsplit("/", 1)[-1]
+        if name in _FILE_FOR_ENDPOINT.values():
+            target = self._label_target(request_path, name)
+            if target is not None:
+                if not Path(target).exists():
+                    self._send_text(404, "no labels yet")
+                    return
+                self._send_text(200, Path(target).read_text(encoding="utf-8"))
+                return
+        super().do_GET()
+
     def _send_text(self, status, message):
         """Send a complete response that proxies can delimit reliably."""
         body = message.encode("utf-8")
@@ -117,6 +146,10 @@ class ReviewHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         out_path = target_dir / out_name
+        kept = self._label_target(request_path, out_name)
+        if kept is not None:
+            out_path = Path(kept)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
         # Atomic replacement means apply_manual_ica can never observe a
         # partially-written review, even if autosave and reading overlap.
         with _WRITE_LOCK:
@@ -127,7 +160,7 @@ class ReviewHandler(http.server.SimpleHTTPRequestHandler):
                     mode="w",
                     encoding="utf-8",
                     newline="\n",
-                    dir=target_dir,
+                    dir=out_path.parent,
                     prefix="." + out_name + ".",
                     delete=False,
                 ) as tmp:
@@ -154,8 +187,10 @@ class ReviewServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     request_queue_size = 64
 
-    def __init__(self, server_address, review_root):
+    def __init__(self, server_address, review_root, label_file=None):
         self.review_root = Path(review_root).resolve()
+        # (subject, "label.txt" or "bads.txt") -> the file it is kept in
+        self.label_file = label_file
         handler = partial(ReviewHandler, directory=str(self.review_root))
         super().__init__(server_address, handler)
 
@@ -168,9 +203,13 @@ class ReviewServer(http.server.ThreadingHTTPServer):
         return request, address
 
 
-def create_server(host="127.0.0.1", port=8000, review_root=None):
-    """Create a review server; separated from ``main`` for testing/reuse."""
-    return ReviewServer((host, port), review_root or Path.cwd())
+def create_server(host="127.0.0.1", port=8000, review_root=None, label_file=None):
+    """Create a review server; separated from ``main`` for testing/reuse.
+
+    ``label_file``, if given, is a function of a subject and ``label.txt`` or
+    ``bads.txt`` that returns the file to read and write them as, instead
+    of the subject's folder of review pages."""
+    return ReviewServer((host, port), review_root or Path.cwd(), label_file)
 
 
 def main():
