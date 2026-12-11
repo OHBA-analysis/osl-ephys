@@ -213,7 +213,7 @@ statistics on the parcel time courses before the sign flip:
        steps: [...]
 
 How does the pipeline know what a stage wrote? Each stage records the files
-it wrote for a session in the session's folder (``<id>/provenance.json``),
+it wrote for a session in the session's record (``provenance/<id>.json``),
 and the output directory keeps the order of the stages
 (``pipeline.json``). The next stage, or a later run, reads both.
 
@@ -281,37 +281,52 @@ For the example config above, with sessions ``sub-01_run-01``, ...:
    derivatives/
    ├── pipeline.json                     the stages run here, in order
    ├── preproc/                          the preproc stage
-   │   └── sub-01_run-01_preproc-raw.fif
-   ├── surfaces/sub-01/                  the surfaces of sub-01's structural MRI
-   ├── sub-01_run-01/                    everything else of one session
-   │   ├── provenance.json               what each stage did and wrote
-   │   ├── coreg/                        coregistration and forward model
-   │   ├── src/filters-lcmv.h5           beamformer filters
-   │   ├── sub-01_run-01_atlas-Glasser52_desc-lcmv_parc-raw.fif        parcel time courses
-   │   └── sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif   sign-flipped
+   │   ├── sub-01_run-01/                a folder per session
+   │   │   ├── sub-01_run-01_preproc-raw.fif
+   │   │   └── sub-01_run-01_ica.fif, sub-01_run-01_events.npy, figures, ...
+   │   └── ica_review/                   pages to review the ICAs in the browser
+   ├── coreg/                            the coreg stage
+   │   ├── surfaces/sub-01/              the surfaces of sub-01's structural MRI
+   │   └── sub-01_run-01/                the coregistration
+   ├── source_recon/                     the source_recon stage
+   │   └── sub-01_run-01/                the forward model (with bem/) and the beamformer filters
+   ├── parcellation/                     the parcellation stage
+   │   └── sub-01_run-01/
+   │       ├── sub-01_run-01_atlas-Glasser52_desc-lcmv_parc-raw.fif        parcel time courses
+   │       └── sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif   sign-flipped by the group stage
    ├── stats/                            the stats stage
-   │   ├── sub-01_run-01_glm.pkl
-   │   └── sub-01_run-01_events.npy, figures, ...
+   │   └── sub-01_run-01/
+   │       └── sub-01_run-01_glm.pkl, sub-01_run-01_events.npy, figures, ...
    ├── groupstats/                       the groupstats stage
    │   └── group_glm.pkl, design_config.pkl, figures
-   ├── logs/                             a log per session, per run of stages
-   │   ├── preproc/                      the run starting with the preproc stage
-   │   │   ├── sub-01_run-01.log
-   │   │   └── summary.csv               how each session went
-   │   └── stats/                        the run starting with the stats stage
+   ├── provenance/                       what each stage did and wrote,
+   │   └── sub-01_run-01.json            one file per session
+   ├── logs/                             a log per session, for each run of stages
+   │   ├── preproc/                      named after the run's first stage
+   │   └── stats/
    └── qc/report.html                    the QC report
 
 The rules behind it:
 
-- A ``preproc`` stage writes to a folder named after the stage:
-  ``<stage>/<id>_<stage>-raw.fif``, with its other results next to it
+- Each stage writes to a folder named after the stage, with a folder per
+  session in it: ``<stage>/<id>/``. The data of a ``preproc`` stage is
+  ``<stage>/<id>/<id>_<stage>-raw.fif``, with its other results next to it
   (``<id>_glm.pkl``, ``<id>_epo.fif``, ...).
-- A group stage writes to a folder named after the stage; with ``by``, a
-  subfolder per unit (``<stage>/sub-01/``).
-- Everything else of a session is in its own folder, ``<id>/``.
-- The surfaces of a structural MRI are in ``surfaces/<subject>/``.
-- The coregistration and forward model are in ``<head model>/coreg/``,
-  where the head model is the session's ``head_model_id``, or its ``id``.
+- The coregistration and the forward model belong to a **head model**:
+  ``coreg/<head model>/`` and ``source_recon/<head model>/``, where the head
+  model is the session's ``head_model_id``, or else its ``id``. Sessions
+  that share a head model (e.g. ``head_model_id: sub-01``) share these
+  folders, and they are made once. The beamformer filters are always the
+  session's own: ``source_recon/<id>/``. With the default head model (the
+  ``id``), the forward model and the filters are in the same folder.
+- The surfaces of a structural MRI are made once per subject, in the coreg
+  stage's ``surfaces/<subject>/`` folder. For the FreeSurfer route this
+  ``surfaces/`` folder is FreeSurfer's ``SUBJECTS_DIR``.
+- A group stage writes its results to its folder; with ``by``, a subfolder
+  per unit (``<stage>/sub-01/``). The sign-flipped data is the exception: it
+  goes next to the data it was made from.
+- What each stage did for a session, and the files it wrote, are in
+  ``provenance/<id>.json``.
 
 Parcel time courses are named after how they were made:
 
@@ -323,13 +338,13 @@ Parcel time courses are named after how they were made:
 So variants of the parcellation (another atlas, with or without
 orthogonalisation) are kept side by side instead of overwriting each other.
 
-When a section comes back, its outputs go where the first visit's do not:
-
-- a repeated ``coreg`` or ``source_recon`` stage writes to a folder named
-  after the stage (``<head model>/<stage>/``, ``<id>/<stage>/``), and the
-  stages after it use those;
-- a repeated ``parcellation`` stage adds its name to the ``desc`` of its
-  parcel files (``desc-lcmvParcellation2``).
+When a section comes back, its stage writes in the same way to a folder of
+its own, named after the stage: ``coreg2/``, ``parcellation2/``, or the
+``name`` the config gives it. The stages after it use the surfaces,
+coregistration and forward model of the latest ``coreg`` and
+``source_recon`` stages before them. A ``coreg`` stage that only redoes the
+coregistration (without extracting surfaces) uses the surfaces of the
+``coreg`` stage before it.
 
 The file names follow the BIDS naming scheme (``key-value`` parts such as
 ``atlas-`` and ``desc-``), so that the output can later be written as a BIDS
@@ -422,9 +437,12 @@ reads them back as a config that can be run again:
    import mne
    from osl_ephys.pipeline.provenance import get_pipeline
 
-   info = mne.io.read_info("derivatives/sub-01_run-01/sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif")
+   info = mne.io.read_info(
+       "derivatives/parcellation/sub-01_run-01/sub-01_run-01_atlas-Glasser52_desc-lcmvSflip_parc-raw.fif"
+   )
    config = get_pipeline(info)
 
 The coregistration and source reconstruction write no MNE files, so their
-records are in the session's ``provenance.json`` (and the subject's, for the
-surfaces). The parcellation copies them into the parcel file.
+records are only in the session's record (``provenance/<id>.json``) and, for
+the surfaces, in ``provenance.json`` in the subject's surfaces folder. The
+parcellation copies them into the parcel file.
