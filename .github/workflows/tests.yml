@@ -25,8 +25,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # VTK (pyvista) renders the coregistration plots off screen, which on
+      # Linux without a display needs libEGL (or OSMesa)
+      - name: Install the libraries for off-screen rendering
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libosmesa6
+
       - name: Install the package
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,bids]"
 
       # The test recordings and parcellations from osl-files, fetched once
       - name: Cache the osl-files data
@@ -40,4 +46,5 @@ jobs:
       - name: Run the tests
         env:
           MPLBACKEND: Agg
+          PYVISTA_OFF_SCREEN: "true"
         run: pytest osl_ephys/tests
