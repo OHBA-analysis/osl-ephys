@@ -107,8 +107,10 @@ def run_batch(
         else Path(qc_dir) if qc_dir is not None else outdir / "qc"
     )
 
-    config = cfg.load_config(config)
+    config = cfg.load_config(config, require_event_codes=False)
     sessions = manifest.load_manifest(sessions)
+    _bids_event_codes(config, sessions)
+    cfg.check_event_codes(config)
     cfg.validate(config, extra_funcs, manifest.columns(sessions))
     cfg.check_versions(config)
     for stage in cfg.stages(config):
@@ -202,6 +204,21 @@ def _blocks(stages):
         else:
             blocks.append([stage])
     return blocks
+
+
+def _bids_event_codes(config, sessions):
+    """Without ``event_codes`` in the config's ``meta``, those of the BIDS
+    sessions' ``events.tsv`` files (``trial_type``: ``value``)."""
+    if config["meta"].get("event_codes") is not None:
+        return
+    if not any(s.get("bids_root") for s in sessions):
+        return
+    from osl_ephys.pipeline import bids
+
+    codes = bids.event_codes(sessions)
+    if codes:
+        config["meta"]["event_codes"] = codes
+        logger.info(f"The event codes of the BIDS events.tsv files: {codes}")
 
 
 def _block_log_dir(log_dir, block):

@@ -13,6 +13,11 @@ A manifest is a list of dicts, one per session, with these columns:
 - ``epoch_file``, ``pos_file``, ``elc_file``, ``localizer_file``: optional
   inputs of the source-reconstruction steps.
 
+The sessions of a BIDS dataset (:func:`~osl_ephys.pipeline.bids.load_bids`)
+also have ``visit`` (the BIDS session, ``ses-``), ``task``, ``acquisition``
+and ``run`` when their file names have them, and ``bids_root``: the
+dataset, so that the recording is read with its sidecar files.
+
 Any other column is passed through to the steps in the dataset, and is a
 covariate for the GLM steps: a session's own values for its steps, and one
 value per session for the group steps. :func:`add_covariates` adds the
@@ -42,21 +47,28 @@ COLUMNS = (
 
 
 def load_manifest(sessions) -> list[dict]:
-    """A manifest from a list of dicts, a CSV file, or a list of raw files.
+    """A manifest from a list of dicts, a CSV file, a BIDS dataset, or a list
+    of raw files.
 
     Parameters
     ----------
     sessions : list of dict, str, or list of str
-        The sessions. A string is the path of a CSV file with a header row;
-        a list of strings is a list of raw files whose ids are derived from
-        the file names.
+        The sessions. A string is the path of a CSV file with a header row,
+        or of a BIDS dataset (all its MEG recordings; see
+        :func:`~osl_ephys.pipeline.bids.load_bids` to choose some); a list of
+        strings is a list of raw files whose ids are derived from the file
+        names.
 
     Returns
     -------
     sessions : list of dict
         One dict per session with at least ``id``.
     """
-    if isinstance(sessions, (str, Path)):
+    from osl_ephys.pipeline import bids
+
+    if isinstance(sessions, (str, Path)) and bids.is_bids(sessions):
+        rows = bids.load_bids(sessions)
+    elif isinstance(sessions, (str, Path)):
         with open(sessions, newline="") as f:
             rows = [dict(r) for r in csv.DictReader(f)]
     elif all(isinstance(s, (str, Path)) for s in sessions):

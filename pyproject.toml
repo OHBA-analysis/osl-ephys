@@ -78,6 +78,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Reading and writing BIDS datasets (osl_ephys.pipeline.bids)
+bids = [
+    "mne-bids>=0.14",
+]
 dev = [
     "black",
     "codespell",

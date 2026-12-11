@@ -123,13 +123,18 @@ class Stage:
         return {self.section: {**options, "steps": steps} if options else steps}
 
 
-def load_config(config) -> dict:
+def load_config(config, require_event_codes=True) -> dict:
     """Read a config and check it.
 
     Parameters
     ----------
     config : str, list or dict
         A YAML file, a YAML string, or the config itself.
+    require_event_codes : bool, optional
+        Raise an error if a step finds events but ``meta`` has no
+        ``event_codes``. :func:`~osl_ephys.pipeline.run_batch` checks this
+        later, after taking the codes of a BIDS dataset's ``events.tsv``
+        files when the config gives none (see :func:`check_event_codes`).
 
     Returns
     -------
@@ -176,11 +181,19 @@ def load_config(config) -> dict:
     if not any(stage.steps for stage in stages):
         raise KeyError(f"The config has no steps; sections are {SECTION_ORDER}.")
     _name_stages(stages)
-    if meta["event_codes"] is None and any(
-        name == "find_events" for stage in stages for name, _ in stage.steps
+    config = {"meta": meta, "stages": stages}
+    if require_event_codes:
+        check_event_codes(config)
+    return config
+
+
+def check_event_codes(config) -> None:
+    """Raise an error if a step finds events but ``meta`` has no
+    ``event_codes`` (a loaded config)."""
+    if config["meta"]["event_codes"] is None and any(
+        name == "find_events" for stage in config["stages"] for name, _ in stage.steps
     ):
         raise KeyError("event_codes must be given in meta if we are finding events.")
-    return {"meta": meta, "stages": stages}
 
 
 def _read(config):

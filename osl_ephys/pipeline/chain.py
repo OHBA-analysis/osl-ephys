@@ -347,6 +347,11 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             pass  # the Raw object the session was given
         elif input_file is None:
             raise ValueError(f"Session '{session['id']}' has no raw_file and no raw object.")
+        elif session.get("bids_root") and not inputs.get("raw"):
+            # A recording of a BIDS dataset, with its sidecar files
+            from osl_ephys.pipeline import bids
+
+            dataset["raw"] = bids.read_raw(session)
         else:
             dataset["raw"] = import_data(str(input_file))
         for key in ("events", "epochs", "ica"):
