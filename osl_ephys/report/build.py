@@ -160,10 +160,12 @@ def complete_sessions(sessions: list[dict], outdir: Path | None) -> list[dict]:
     for session in sessions:
         session = dict(session)
         if outdir is not None and not {"subject", "head_model_id"} <= set(session):
+            from osl_ephys.pipeline.chain import RECORDED_COLUMNS
+
             recorded = next(
                 (e for e in provenance.read_records(make_layout(outdir).record_file(session)) if e["section"] == "session"), {}
             )
-            for key in ("subject", "head_model_id"):
+            for key in RECORDED_COLUMNS:
                 if key in recorded and key not in session:
                     session[key] = recorded[key]
         session.setdefault("subject", session["id"])
@@ -185,7 +187,9 @@ def copy_plots(sessions: list[dict], qc_dir: Path, outdir: Path) -> None:
         for name in ("surfaces", "mni_registration"):
             copies.append((surfaces_dir / f"{name}.png", qc_dir / "surfaces" / subject / f"{name}.webp"))
     for head_model in sorted({s["head_model_id"] for s in sessions}):
-        coreg_dir = layout.coreg_dir({"id": head_model})
+        # The folder of a head model, found through one of its sessions
+        member = next(s for s in sessions if s["head_model_id"] == head_model)
+        coreg_dir = layout.coreg_dir(member)
         copies.append((coreg_dir / "coreg.png", qc_dir / "coreg" / head_model / "coreg.webp"))
 
     def copy(files):

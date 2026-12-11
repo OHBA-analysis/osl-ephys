@@ -1,7 +1,9 @@
-"""Reading a BIDS dataset: its recordings as the sessions of a run.
+"""BIDS: reading a dataset's recordings as the sessions of a run, and
+writing the outputs as a BIDS derivatives dataset (:class:`BIDSLayout`).
 
-Needs the optional dependency mne-bids (``pip install "osl-ephys[bids]"``
-or ``conda install -c conda-forge mne-bids``).
+Reading needs the optional dependency mne-bids (``pip install
+"osl-ephys[bids]"`` or ``conda install -c conda-forge mne-bids``); writing
+does not.
 
 A BIDS dataset is organised by subject, then (optionally) by session, then
 by data type::
@@ -21,8 +23,12 @@ File and folder names keep ``ses-``.
 from __future__ import annotations
 
 import csv
+import json
 import logging
+import re
 from pathlib import Path
+
+from osl_ephys.pipeline.layout import _METHODS, _PARCELLATE, Layout, _camel, _name, atlas_label
 
 logger = logging.getLogger("osl_ephys")
 
@@ -228,3 +234,383 @@ def event_codes(sessions) -> dict:
                 if codes.setdefault(trial_type, int(float(value))) != int(float(value)):
                     raise ValueError(f"Event '{trial_type}' has different values in the events.tsv files.")
     return codes
+
+
+# ---- Writing: the outputs as a BIDS derivatives dataset -------------------------
+#
+# run_batch(..., layout="bids"). Writing needs no mne-bids: the description
+# and sidecar files are plain TSV and JSON.
+
+
+# The BIDS entities of the session columns, in the order of BIDS names
+ENTITIES = (("subject", "sub"), ("visit", "ses"), ("task", "task"), ("acquisition", "acq"), ("run", "run"))
+
+# What is in the output directory but not part of the BIDS dataset
+IGNORED = ("pipeline.json", "logs/", "qc/", "provenance/", "group/")
+
+# What each kind of file a stage writes is, for its sidecar's Description
+_DESCRIPTIONS = {
+    "raw": "Continuous data",
+    "ica": "ICA decomposition (MNE)",
+    "epochs": "Epochs (MNE)",
+    "glm": "GLM fitted with glmtools",
+    "tfr": "Time-frequency representation (MNE)",
+    "filters": "LCMV beamformer filters (MNE)",
+    "inverse_operator": "Minimum-norm inverse operator (MNE)",
+}
+
+# BIDS channel types of MNE's
+_CHANNEL_TYPES = {
+    "mag": "MEGMAG", "grad": "MEGGRADPLANAR", "ref_meg": "MEGREFMAG", "eeg": "EEG",
+    "eog": "EOG", "ecg": "ECG", "emg": "EMG", "stim": "TRIG", "misc": "MISC",
+    "resp": "RESP", "chpi": "HLU", "syst": "SYSCLOCK", "bio": "MISC",
+}
+# Units of MNE's FIFF unit codes
+_UNITS = {112: "T", 201: "T/m", 107: "V"}
+
+
+def _subject(session) -> str:
+    """A session's subject: its ``subject`` column, or else its id."""
+    return session["subject"] if session.get("subject") else session["id"]
+
+
+def _label(value) -> str:
+    """A BIDS label: letters and digits only (``sub-01`` gives ``01``)."""
+    value = re.sub(r"^(sub|ses|task|acq|run)-", "", str(value))
+    return re.sub(r"[^A-Za-z0-9]", "", value)
+
+
+class BIDSLayout(Layout):
+    """The paths of the pipeline's outputs as a BIDS derivatives dataset.
+
+    Every file a stage writes for a session goes in the session's data
+    folder (``sub-01/ses-meg/meg/``, or ``sub-01/meg/`` without visits),
+    named after the session's BIDS entities and the stage in ``desc``::
+
+        dataset_description.json   participants.tsv   .bidsignore
+        pipeline.json  logs/  qc/  provenance/  group/      (not BIDS: in .bidsignore)
+        sourcedata/freesurfer/     FreeSurfer's SUBJECTS_DIR (FreeSurfer route)
+        sub-01/
+          anat/coreg/              the surfaces of the subject's MRI (RHINO)
+          ses-meg/meg/
+            <stem>_desc-preproc_meg.fif     with _meg.json, _channels.tsv
+                                            (the bad channels), _events.tsv
+            <stem>_desc-preproc_ica.fif     with a .json, and the review's
+            <stem>_desc-preproc_icalabels.txt, ..._badsegments.txt
+            coreg/  source_recon/           the coregistration, forward model
+                                            and filters (many files: folders)
+            <stem>_atlas-Glasser52_desc-lcmvOrth_meg.fif       parcel time courses
+            <stem>_atlas-Glasser52_desc-lcmvOrthSflip_meg.fif  sign-flipped
+            <stem>_desc-stats_epo.fif, <stem>_desc-stats_glm.pkl
+          meg/                     the subject's, over its visits: a shared head
+                                   model, and a group stage with by: subject
+        group/<stage>/[<unit>/]    group stages over subjects
+
+    ``<stem>`` is the session's BIDS name, e.g.
+    ``sub-01_ses-meg_task-facerecognition_run-01``, made from its columns
+    ``subject``, ``visit``, ``task``, ``acquisition`` and ``run`` (the
+    sessions of :func:`load_bids` have them).
+
+    Parameters
+    ----------
+    outdir : str or Path
+        The derivatives dataset, e.g. ``ds000117/derivatives/osl-ephys``.
+    datatype : {"meg", "eeg"}, optional
+        The data type: the folder and suffix of the data files.
+    """
+
+    kind = "bids"
+
+    def __init__(self, outdir, datatype="meg"):
+        super().__init__(outdir)
+        self.datatype = datatype
+
+    # BIDS names
+
+    def entities(self, session) -> list[tuple[str, str]]:
+        """The session's BIDS entities: ``[("sub", "01"), ("ses", "meg"), ...]``."""
+        values = {**session, "subject": _subject(session)} if "id" in session else dict(session)
+        return [(key, _label(values[column])) for column, key in ENTITIES if values.get(column) not in (None, "")]
+
+    def stem(self, session) -> str:
+        """The start of every file name of a session, e.g.
+        ``sub-01_ses-meg_task-facerecognition_run-01``."""
+        return "_".join(f"{key}-{label}" for key, label in self.entities(session))
+
+    def subject_dir(self, session) -> Path:
+        return self.outdir / f"sub-{_label(_subject(session))}"
+
+    def data_dir(self, session) -> Path:
+        """``sub-01/ses-meg/meg``, or ``sub-01/meg`` without a visit."""
+        folder = self.subject_dir(session)
+        if session.get("visit"):
+            folder = folder / f"ses-{_label(session['visit'])}"
+        return folder / self.datatype
+
+    def _head_model_dir(self, session) -> Path:
+        """The folder of a session's head model: the session's own when it
+        has its own, the subject's when its sessions share one."""
+        head_model = self.head_model(session)
+        if head_model == session["id"]:
+            return self.data_dir(session)
+        if head_model == session.get("subject"):
+            return self.subject_dir(session) / self.datatype
+        return self.subject_dir(session) / self.datatype / f"headmodel-{_label(head_model)}"
+
+    # The folders
+
+    def session_dir(self, session, stage) -> Path:
+        """A session's folder: the same for every stage (``desc`` tells
+        them apart)."""
+        return self.data_dir(session)
+
+    def surfaces_dir(self, session, coreg="coreg") -> Path:
+        """The surfaces of the subject's MRI (RHINO): ``sub-01/anat/<stage>``."""
+        return self.subject_dir(session) / "anat" / _name(coreg)
+
+    def freesurfer_dir(self, coreg="coreg") -> Path:
+        """FreeSurfer's ``SUBJECTS_DIR`` (it holds every subject, so it is
+        not in a subject's folder): ``sourcedata/freesurfer``, as fMRIPrep
+        has it."""
+        name = _name(coreg)
+        return self.outdir / "sourcedata" / ("freesurfer" if name == "coreg" else f"freesurfer-{name}")
+
+    def coreg_dir(self, session, coreg="coreg") -> Path:
+        return self._head_model_dir(session) / _name(coreg)
+
+    def forward_dir(self, session, source_recon="source_recon") -> Path:
+        return self._head_model_dir(session) / _name(source_recon)
+
+    def src_dir(self, session, source_recon="source_recon") -> Path:
+        return self.data_dir(session) / _name(source_recon)
+
+    def ica_label_files(self, session, stage="preproc") -> tuple[Path, Path]:
+        base = f"{self.stem(session)}_desc-{_label(_name(stage))}"
+        return self.data_dir(session) / f"{base}_icalabels.txt", self.data_dir(session) / f"{base}_badsegments.txt"
+
+    # The files of a stage
+
+    def raw_ftype(self, stage) -> str:
+        return self.datatype
+
+    def preproc_file(self, session, stage) -> Path:
+        name = _name(stage)
+        if name == "preproc" and session.get("preproc_file"):
+            return Path(session["preproc_file"])
+        return self.data_dir(session) / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
+
+    def outbase(self, session, stage) -> str:
+        """``<stem>_desc-<stage>_{ftype}.{fext}``: ``_ica.fif``,
+        ``_epo.fif``, ``_glm.pkl``, ``_events.npy``, figures, ..."""
+        return str(self.data_dir(session) / f"{self.stem(session)}_desc-{_label(_name(stage))}_{{ftype}}.{{fext}}")
+
+    def figure_file(self, session, stage, name) -> Path:
+        return Path(self.outbase(session, stage).format(ftype=name, fext="png"))
+
+    def parc_file(self, session, stage) -> Path:
+        options, method = {}, "lcmv"
+        for step, step_options in stage.steps:
+            if step in _PARCELLATE:
+                options = step_options
+                method = _PARCELLATE[step] or _METHODS.get(
+                    str(step_options.get("source_method", "lcmv")).lower(), "lcmv"
+                )
+        entities = []
+        if options.get("parcellation_file"):
+            entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")
+        orth = options.get("orthogonalisation") not in (None, "none", "None")
+        # All stages share the folder: a repeated parcellation stage has its
+        # name in desc
+        repeated = stage.name if stage.name != "parcellation" else None
+        entities.append(f"desc-{_camel(method, 'orth' if orth else None, repeated)}")
+        return self.data_dir(session) / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype}.fif"
+
+    # Group stages
+
+    def group_outbase(self, stage, unit=None, by=None, values=None) -> str:
+        """A unit of one subject (``by`` has ``subject``) writes to the
+        subject's folder (with ``visit``: the visit's), named after its BIDS
+        entities: ``sub-01/meg/sub-01_desc-<stage>_glm.pkl``. Every other
+        unit, and a stage without ``by``, writes to
+        ``group/<stage>/[<unit>/]``, the unit's folder named after its
+        values (``task-facerecognition``)."""
+        name = _label(_name(stage))
+        if by and "subject" in by:
+            unit_session = dict(zip(by, values))
+            entities = "_".join(f"{key}-{label}" for key, label in self.entities(unit_session))
+            return str(self.data_dir(unit_session) / f"{entities}_desc-{name}_{{ftype}}.{{fext}}")
+        folder = self.outdir / "group" / _name(stage)
+        if unit:
+            keys = dict(ENTITIES)
+            folder = folder / "_".join(f"{keys.get(c, c)}-{_label(v)}" for c, v in zip(by, values))
+        return str(folder / "{ftype}.{fext}")
+
+    def group_dir(self, stage, unit=None, by=None, values=None) -> Path:
+        return Path(self.group_outbase(stage, unit, by, values)).parent
+
+    # The files that make it a BIDS dataset
+
+    def prepare(self, sessions) -> None:
+        """Check that the sessions have unique BIDS names, and write
+        ``dataset_description.json``, ``participants.tsv`` and
+        ``.bidsignore``."""
+        stems = {}
+        for session in sessions:
+            stems.setdefault(self.stem(session), []).append(session["id"])
+        clashes = {stem: ids for stem, ids in stems.items() if len(ids) > 1}
+        if clashes:
+            stem, ids = next(iter(clashes.items()))
+            raise ValueError(
+                f"Sessions {ids} would have the same BIDS name ({stem}). Give the "
+                "sessions the columns that tell them apart: visit, task, acquisition "
+                "or run (load_bids gives them)."
+            )
+        sources = sorted({s["bids_root"] for s in sessions if s.get("bids_root")})
+        self._write_description(sources)
+        self._write_participants(sessions, sources)
+        (self.outdir / ".bidsignore").write_text("\n".join(IGNORED) + "\n")
+
+    def _write_description(self, sources):
+        import osl_ephys
+
+        path = self.outdir / "dataset_description.json"
+        if path.exists():
+            return
+        description = {
+            "Name": "osl-ephys derivatives",
+            "BIDSVersion": "1.10.0",
+            "DatasetType": "derivative",
+            "GeneratedBy": [{
+                "Name": "osl-ephys",
+                "Version": osl_ephys.__version__,
+                "CodeURL": "https://github.com/OHBA-analysis/osl-ephys",
+            }],
+        }
+        if sources:
+            uris = [Path(s).resolve().as_uri() for s in sources]
+            description["SourceDatasets"] = [{"URL": uri} for uri in uris]
+            description["DatasetLinks"] = {"raw": uris[0]}
+        self.outdir.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(description, indent=2))
+
+    def _write_participants(self, sessions, sources):
+        """The source dataset's participants.tsv, or one row per subject."""
+        import shutil
+
+        path = self.outdir / "participants.tsv"
+        if sources and (Path(sources[0]) / "participants.tsv").exists():
+            shutil.copyfile(Path(sources[0]) / "participants.tsv", path)
+            return
+        subjects = sorted({f"sub-{_label(_subject(s))}" for s in sessions})
+        path.write_text("participant_id\n" + "".join(f"{s}\n" for s in subjects))
+
+    def _uri(self, path, session) -> str:
+        """A file as a BIDS URI: ``bids::<path>`` in this dataset,
+        ``bids:raw:<path>`` in the source dataset, else its path."""
+        path = Path(path).resolve()
+        for prefix, root in (("bids::", self.outdir), ("bids:raw:", session.get("bids_root"))):
+            if root is not None and Path(root).resolve() in path.parents:
+                return prefix + str(path.relative_to(Path(root).resolve()))
+        return str(path)
+
+    def _inside(self, path) -> bool:
+        return self.outdir.resolve() in Path(path).resolve().parents
+
+    def describe(self, session, stage, outputs, sources=()) -> None:
+        """The sidecar files of what a stage wrote for a session: for data
+        (``<name>_meg.fif``) its ``_meg.json``, ``_channels.tsv`` and
+        ``_events.tsv``; for any other file in the session's folder (ICA,
+        epochs, GLM, ...) a JSON with ``Description`` and ``Sources``.
+        Files outside this dataset (e.g. a ``preproc_file`` given in the
+        sessions) are left alone."""
+        uris = [self._uri(s, session) for s in sources]
+        for kind, path in outputs.items():
+            path = Path(path)
+            if not path.exists() or not self._inside(path) or path.parent.resolve() != self.data_dir(session).resolve():
+                continue
+            if path.suffix in (".png", ".npy", ".yml", ".txt"):
+                continue
+            if path.name.endswith(f"_{self.datatype}.fif"):
+                self._data_sidecars(path, session, stage, outputs, uris)
+            else:
+                description = f"{_DESCRIPTIONS.get(kind, kind)}, from the osl-ephys stage '{_name(stage)}'"
+                write_json_sidecar(path, description, uris)
+
+    def _data_sidecars(self, path, session, stage, outputs, sources):
+        import mne
+
+        raw = mne.io.read_raw_fif(path, preload=False, verbose=False)
+        source_json = None
+        if session.get("bids_root") and str(session.get("raw_file", "")).endswith(".fif"):
+            source_json = Path(str(session["raw_file"]).removesuffix(".fif") + ".json")
+        what = "Parcel time courses" if "atlas-" in path.name else "Continuous data"
+        events = event_id = None
+        if outputs.get("events") and Path(outputs["events"]).exists():
+            import numpy as np
+            import yaml
+
+            events = np.load(outputs["events"])
+            if outputs.get("event_id") and Path(outputs["event_id"]).exists():
+                event_id = yaml.safe_load(Path(outputs["event_id"]).read_text())
+        write_data_sidecars(
+            path, raw, events, event_id, source_json,
+            f"{what}, from the osl-ephys stage '{_name(stage)}'", sources,
+        )
+
+    def describe_group(self, stage, files, sources=()) -> None:
+        """A JSON sidecar for each result of a group stage."""
+        for path in files:
+            path = Path(path)
+            if path.suffix in (".png", ".npy", ".yml") or not path.exists():
+                continue
+            write_json_sidecar(path, f"Result of the osl-ephys group stage '{_name(stage)}'", list(sources))
+
+
+def write_data_sidecars(path, raw, events=None, event_id=None, source_json=None, description="", sources=()):
+    """The sidecar files of a data file ``<name>_<datatype>.fif``:
+
+    - ``<name>_<datatype>.json``: the source recording's sidecar (if any),
+      updated with the sampling frequency and filters of the data, and
+      ``Description`` and ``Sources``;
+    - ``<name>_channels.tsv``: each channel's name, type, units, sampling
+      frequency, filters and ``status`` (``bad`` for the bad channels);
+    - ``<name>_events.tsv``: the events, with their names (``trial_type``).
+    """
+    path = Path(path)
+    base, suffix = path.name.removesuffix(".fif").rsplit("_", 1)
+    info = raw.info
+    sidecar = json.loads(Path(source_json).read_text()) if source_json and Path(source_json).exists() else {}
+    sidecar.update({
+        "SamplingFrequency": info["sfreq"],
+        "SoftwareFilters": {"Highpass": {"CutoffFrequency": info["highpass"]},
+                            "Lowpass": {"CutoffFrequency": info["lowpass"]}},
+        "Description": description,
+        "Sources": list(sources),
+    })
+    (path.parent / f"{base}_{suffix}.json").write_text(json.dumps(sidecar, indent=2))
+    with open(path.parent / f"{base}_channels.tsv", "w", newline="") as f:
+        writer = csv.writer(f, delimiter="\t", lineterminator="\n")
+        writer.writerow(["name", "type", "units", "sampling_frequency", "low_cutoff", "high_cutoff", "status"])
+        for ch, kind in zip(info["chs"], raw.get_channel_types()):
+            writer.writerow([
+                ch["ch_name"], _CHANNEL_TYPES.get(kind, "MISC"), _UNITS.get(int(ch["unit"]), "n/a"),
+                info["sfreq"], info["highpass"], info["lowpass"],
+                "bad" if ch["ch_name"] in info["bads"] else "good",
+            ])
+    if events is not None and len(events):
+        names = {int(v): k for k, v in (event_id or {}).items()}
+        with open(path.parent / f"{base}_events.tsv", "w", newline="") as f:
+            writer = csv.writer(f, delimiter="\t", lineterminator="\n")
+            writer.writerow(["onset", "duration", "sample", "trial_type", "value"])
+            for sample, _, value in events:
+                onset = (int(sample) - raw.first_samp) / info["sfreq"]
+                writer.writerow([f"{onset:.6f}", 0, int(sample), names.get(int(value), "n/a"), int(value)])
+
+
+def write_json_sidecar(path, description, sources=()):
+    """The JSON sidecar of any other file (ICA, epochs, GLM, ...): what it
+    is (``Description``) and what it was made from (``Sources``)."""
+    path = Path(path)
+    path.with_suffix(".json").write_text(
+        json.dumps({"Description": description, "Sources": list(sources)}, indent=2)
+    )
