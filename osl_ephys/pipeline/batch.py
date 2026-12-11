@@ -18,7 +18,7 @@ from pathlib import Path
 from osl_ephys.pipeline import chain
 from osl_ephys.pipeline import config as cfg
 from osl_ephys.pipeline import manifest, provenance, record, registry, runner
-from osl_ephys.pipeline.layout import Layout
+from osl_ephys.pipeline.layout import make_layout, recorded_layout
 from osl_ephys.utils import logger as osl_logger
 
 logger = logging.getLogger("osl_ephys")
@@ -38,6 +38,7 @@ def run_batch(
     verbose="INFO",
     mneverbose="WARNING",
     surface_extraction_method="fsl",
+    layout=None,
 ):
     """Run a config's stages on a set of sessions, then make the QC report.
 
@@ -83,6 +84,12 @@ def run_batch(
         Logging levels of osl-ephys and MNE.
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
+    layout : {'stages', 'bids'}, optional
+        How the output directory is organised: a folder per stage
+        (``stages``, the default; see :mod:`osl_ephys.pipeline.layout`), or
+        a BIDS derivatives dataset (``bids``; see
+        :class:`osl_ephys.pipeline.bids.BIDSLayout`). An output directory
+        keeps the layout it was first written with.
 
     Returns
     -------
@@ -118,11 +125,19 @@ def run_batch(
             manifest.group_by(sessions, stage.by)  # every session has a unit
 
     # The stages named as the output directory has them, and added to its record
-    layout = Layout(outdir)
+    recorded = recorded_layout(outdir)
+    if layout is not None and recorded is not None and layout != recorded and record.load(outdir / "pipeline.json"):
+        raise ValueError(
+            f"{outdir} has the '{recorded}' layout; it cannot be written with the "
+            f"'{layout}' layout. Use another output directory."
+        )
+    layout = make_layout(outdir, layout)
     stages, pipeline = record.resolve(
         cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
-    record.save(layout.pipeline_file, pipeline)
+    record.save(layout.pipeline_file, pipeline, layout.kind)
+    # The files that describe the output directory (a BIDS dataset's)
+    layout.prepare(sessions)
 
     osl_logger.set_up(level=verbose, startup=False)
     logger.info(
@@ -405,7 +420,9 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
             )
         ok = [s for s in members if s["id"] not in missing]
         logger.info(f"Running group stage {label} on {len(ok)} sessions")
-        group_dir = layout.group_dir(stage, unit)
+        values = [members[0].get(c) for c in stage.by] if stage.by else None
+        outbase = layout.group_outbase(stage, unit, stage.by, values)
+        group_dir = Path(outbase).parent
         unit_qc = None
         if qc_dir is not None:
             unit_qc = Path(qc_dir) / stage.name / unit if unit else Path(qc_dir) / stage.name
@@ -444,41 +461,45 @@ def _run_group(stage, sessions, failed, layout, pipeline, extra_funcs, overwrite
             logger.exception(f"Group stage {label} failed")
             unit_failed |= {s["id"] for s in members}
             continue
-        _save_group_figures(dataset["fig"], made_by, group_dir, unit_qc)
+        _save_group_figures(dataset["fig"], made_by, outbase, unit_qc)
         # Only what the steps produced is written
         produced = [k for k in dataset if k not in given and k not in ("fig", "template")]
+        sources = [str(inputs[s["id"]][k]) for s in ok for k in ("raw", "glm") if k in inputs[s["id"]]]
         if produced:
             group_dir.mkdir(parents=True, exist_ok=True)
-            write_dataset(
+            written = write_dataset(
                 dataset,
-                str(group_dir / "{ftype}.{fext}"),
+                outbase,
                 "",
                 ftype="",
                 overwrite=overwrite,
                 skip=[k for k in dataset if k not in produced],
             )
+            layout.describe_group(stage, [v for v in written.values() if isinstance(v, str)], sources)
         for session in ok:
+            outputs = dataset["outputs"].get(session["id"], {})
             provenance.write_record(
                 layout.record_file(session),
-                provenance.record(
-                    "group",
-                    stage=stage.name,
-                    outputs=dataset["outputs"].get(session["id"], {}),
-                ),
+                provenance.record("group", stage=stage.name, outputs=outputs),
             )
+            if outputs:
+                own = [str(v) for k, v in inputs[session["id"]].items() if k == "raw"]
+                layout.describe(session, stage, outputs, own)
     return unit_failed
 
 
-def _save_group_figures(figures, made_by, group_dir, qc_dir):
+def _save_group_figures(figures, made_by, outbase, qc_dir):
     """Save the figures the group steps put in ``dataset["fig"]``: as PNG
-    with the stage's results, and in ``qc_dir/<step>`` for the report."""
+    with the stage's results (named by ``outbase``, the layout's pattern),
+    and in ``qc_dir/<step>`` for the report."""
     import matplotlib.pyplot as plt
 
     from osl_ephys.report import save_figure
 
     for name, fig in figures.items():
-        Path(group_dir).mkdir(parents=True, exist_ok=True)
-        fig.savefig(Path(group_dir) / f"{name}.png")
+        path = Path(outbase.format(ftype=name, fext="png"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path)
         if qc_dir is not None:
             step = made_by.get(name, "other")
             save_figure(fig, Path(qc_dir) / step / f"{name}.webp", close=False)

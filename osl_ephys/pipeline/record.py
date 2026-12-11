@@ -48,11 +48,16 @@ def load(path) -> list[dict]:
     return json.loads(path.read_text())["stages"]
 
 
-def save(path, recorded) -> None:
-    """Write the list of stages to a ``pipeline.json``."""
+def save(path, recorded, layout=None) -> None:
+    """Write the list of stages to a ``pipeline.json``, with the output
+    directory's layout (``stages`` or ``bids``; kept from the file if not
+    given)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"stages": recorded}, indent=1, default=str))
+    if layout is None and path.exists():
+        layout = json.loads(path.read_text()).get("layout")
+    data = {"layout": layout, "stages": recorded} if layout else {"stages": recorded}
+    path.write_text(json.dumps(data, indent=1, default=str))
 
 
 def entry(stage, extra_funcs=None) -> dict:

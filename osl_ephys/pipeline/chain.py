@@ -21,7 +21,7 @@ import numpy as np
 
 from osl_ephys.pipeline import config as cfg
 from osl_ephys.pipeline import manifest, provenance, record, registry
-from osl_ephys.pipeline.layout import Layout, qc_folder
+from osl_ephys.pipeline.layout import make_layout, qc_folder
 from osl_ephys.utils import logger as osl_logger
 from osl_ephys.io.file_handling import find_run_id
 from osl_ephys.utils.misc import set_random_seed
@@ -112,7 +112,7 @@ def run_chain(
         writing = [s.name for s in stages if s.section != "preproc"]
         if writing:
             raise ValueError(f"Stages {writing} write their output to outdir, which was not given.")
-    layout = Layout(outdir) if outdir is not None else None
+    layout = make_layout(outdir) if outdir is not None else None
     if pipeline is None:
         pipeline = [record.entry(s) for s in config["stages"]]
 
@@ -181,11 +181,17 @@ def _as_session(session) -> dict:
     return dict(session)
 
 
+# The session columns its record keeps, so that a later run (or the ICA
+# review, or the report) given only its id still knows its subject, head model
+# and, for the BIDS layout, the parts of its BIDS name
+RECORDED_COLUMNS = ("subject", "head_model_id", "visit", "task", "acquisition", "run")
+
+
 def _record_session(layout, session):
     """Note the session's subject and head model in its record file.
     A later run that is given only the session ids (e.g. for a group stage)
     can then still find the subject's surfaces and the coregistration."""
-    known = {k: session[k] for k in ("subject", "head_model_id") if k in session}
+    known = {k: session[k] for k in RECORDED_COLUMNS if k in session}
     if known:
         provenance.write_record(
             layout.record_file(session), provenance.record("session", **known)
@@ -287,6 +293,9 @@ def _write_stage_record(layout, session, stage, dataset, steps=None, meta=None):
     and the files it wrote (``dataset["outputs"]``)."""
     if layout is None:
         return
+    paths = dataset.get("paths") or {}
+    sources = [str(p) for p in (paths.get("input_file") or session.get("raw_file"),) if p]
+    layout.describe(session, stage, dataset["outputs"], sources)
     provenance.write_record(
         layout.record_file(session),
         provenance.record(
@@ -380,7 +389,7 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             dataset,
             layout.outbase(session, stage),
             session["id"],
-            ftype=f"{stage.name}-raw",
+            ftype=layout.raw_ftype(stage),
             overwrite=overwrite,
             skip=list(RUNNER_KEYS) + sorted(unsaved),
         )
@@ -497,19 +506,21 @@ def _written_files(dataset, started) -> dict:
     return written
 
 
-def _save_stage_figures(figures, stage, id_, session_dir, qc_dir):
+def _save_stage_figures(figures, stage, session, layout, qc_dir):
     """Save the figures the steps of a coreg, source_recon or parcellation
-    stage put in ``dataset["fig"]``: as PNG in the session's folder, and in
-    ``qc_dir/custom/<id>`` for the report's Custom tab. The file names start
-    with the stage's name."""
+    stage put in ``dataset["fig"]``: as PNG in the session's folder (named by
+    the layout), and in ``qc_dir/custom/<id>`` for the report's Custom tab.
+    The file names start with the stage's name."""
     import matplotlib.pyplot as plt
 
     from osl_ephys.report import save_figure
 
+    id_ = session["id"]
     for name, fig in figures.items():
         filename = f"{stage.name}_{name}"
-        session_dir.mkdir(parents=True, exist_ok=True)
-        fig.savefig(session_dir / f"{filename}.png")
+        path = layout.figure_file(session, stage, name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path)
         if qc_dir is not None:
             save_figure(fig, Path(qc_dir) / "custom" / id_ / f"{filename}.webp", close=False)
         plt.close(fig)
@@ -561,4 +572,5 @@ def _run_source_stage(stage, dataset, layout, context, qc_dir, extra_funcs):
         dataset["outputs"].update(_written_files(dataset, started))
     _write_stage_record(layout, session, stage, dataset, steps=recorded["session"] or None)
     made = {k: dataset["fig"][k] for k in set(dataset["fig"]) - made_before}
-    _save_stage_figures(made, stage, session["id"], paths["session_dir"], qc_dir)
+    if layout is not None:
+        _save_stage_figures(made, stage, session, layout, qc_dir)

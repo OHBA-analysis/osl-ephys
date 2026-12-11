@@ -45,6 +45,7 @@ from the folders of the coreg and source_recon stages they use (see
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -94,6 +95,43 @@ def _name(stage) -> str:
     return stage if isinstance(stage, str) else stage.name
 
 
+# The layouts an output directory can have: this module's (the default), and
+# a BIDS derivatives dataset (osl_ephys.pipeline.bids.BIDSLayout)
+LAYOUTS = ("stages", "bids")
+
+
+def recorded_layout(outdir) -> str | None:
+    """The layout an output directory's ``pipeline.json`` records, if any."""
+    path = Path(outdir) / "pipeline.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text()).get("layout")
+
+
+def make_layout(outdir, kind=None, datatype="meg"):
+    """The layout of an output directory.
+
+    Parameters
+    ----------
+    outdir : str or Path
+        The output directory.
+    kind : {"stages", "bids"}, optional
+        The layout; by default the one ``pipeline.json`` records, else
+        ``stages`` (:class:`Layout`). ``bids`` is a BIDS derivatives dataset
+        (:class:`osl_ephys.pipeline.bids.BIDSLayout`).
+    datatype : {"meg", "eeg"}, optional
+        The data type, for the BIDS layout.
+    """
+    kind = kind or recorded_layout(outdir) or "stages"
+    if kind not in LAYOUTS:
+        raise ValueError(f"layout must be one of {LAYOUTS}, got {kind!r}.")
+    if kind == "bids":
+        from osl_ephys.pipeline.bids import BIDSLayout
+
+        return BIDSLayout(outdir, datatype=datatype)
+    return Layout(outdir)
+
+
 class Layout:
     """The paths of the pipeline's outputs in an output directory.
 
@@ -102,6 +140,8 @@ class Layout:
     outdir : str or Path
         The output directory.
     """
+
+    kind = "stages"
 
     def __init__(self, outdir):
         self.outdir = Path(outdir)
@@ -144,7 +184,12 @@ class Layout:
     def surfaces_dir(self, session, coreg="coreg") -> Path:
         """The surfaces of the structural MRI of a session's subject:
         ``<stage>/surfaces/<subject>``."""
-        return self.surfaces_root(coreg) / str(session.get("subject", session["id"]))
+        return self.surfaces_root(coreg) / str(session.get("subject") or session["id"])
+
+    def freesurfer_dir(self, coreg="coreg") -> Path:
+        """FreeSurfer's ``SUBJECTS_DIR`` for a coreg stage on the FreeSurfer
+        route: the folder with every subject's surfaces (and fsaverage)."""
+        return self.surfaces_root(coreg)
 
     def coreg_dir(self, session, coreg="coreg") -> Path:
         """The coregistration made by a coreg stage: ``<stage>/<head model>``."""
@@ -166,10 +211,17 @@ class Layout:
         one folder, so that the review can go from one session to the next."""
         return self.stage_dir(stage) / "ica_review"
 
-    def group_dir(self, stage, unit=None) -> Path:
+    def group_dir(self, stage, unit=None, by=None, values=None) -> Path:
         """The results of a group stage, or of one unit of it
-        (``<stage>/<unit>``)."""
+        (``<stage>/<unit>``). ``by`` and ``values`` are the unit's columns
+        and their values (the BIDS layout names the folder after them)."""
         return self.stage_dir(stage) / unit if unit else self.stage_dir(stage)
+
+    def group_outbase(self, stage, unit=None, by=None, values=None) -> str:
+        """The pattern that :func:`~osl_ephys.preproc.dataset.write_dataset`
+        names the results of a group stage (or of a unit of it) with:
+        ``<stage>/[<unit>/]{ftype}.{fext}``, e.g. ``groupstats/group_glm.pkl``."""
+        return str(self.group_dir(stage, unit, by, values) / "{ftype}.{fext}")
 
     # The data files
 
@@ -182,6 +234,16 @@ class Layout:
         if name == "preproc" and session.get("preproc_file"):
             return Path(session["preproc_file"])
         return self.session_dir(session, name) / f"{session['id']}_{name}-raw.fif"
+
+    def raw_ftype(self, stage) -> str:
+        """The end of the name of a preproc stage's data file:
+        ``<stage>-raw`` (``<id>_<stage>-raw.fif``)."""
+        return f"{_name(stage)}-raw"
+
+    def figure_file(self, session, stage, name) -> Path:
+        """Where a figure that a step of a coreg, source_recon or
+        parcellation stage made goes: ``<stage>/<id>/<stage>_<name>.png``."""
+        return self.session_dir(session, stage) / f"{_name(stage)}_{name}.png"
 
     def outbase(self, session, stage) -> str:
         """The pattern that :func:`~osl_ephys.preproc.dataset.write_dataset`
@@ -238,6 +300,19 @@ class Layout:
             directory = self.session_dir(session, stage or "group")
         return directory / name
 
+    # The files that describe the outputs: none in this layout (the BIDS
+    # layout writes a BIDS dataset's description and sidecar files)
+
+    def prepare(self, sessions) -> None:
+        """Write the files that describe the output directory, before a run."""
+
+    def describe(self, session, stage, outputs, sources=()) -> None:
+        """Write the files that describe what a stage wrote for a session
+        (``outputs``: ``{kind: path}``), made from ``sources``."""
+
+    def describe_group(self, stage, files, sources=()) -> None:
+        """Write the files that describe a group stage's results."""
+
     # Everything a stage needs
 
     def stage_paths(self, session, stage, context=None, input_file=None) -> dict:
@@ -264,7 +339,7 @@ class Layout:
             and the session's folder in it, where the stage writes;
             ``record_file``; the folders of the surfaces, coregistration,
             forward model and filters it uses (``surfaces_dir``,
-            ``coreg_dir``, ``forward_dir``, ``src_dir``); the data it reads
+            ``freesurfer_dir``, ``coreg_dir``, ``forward_dir``, ``src_dir``); the data it reads
             (``input_file``) and the data it writes (``preproc_file`` for a
             preproc stage, ``parc_file`` for a parcellation stage); for a
             preproc stage, ``review_dir`` for ICA review pages. For a
@@ -281,6 +356,7 @@ class Layout:
             "session_dir": self.session_dir(session, stage),
             "record_file": self.record_file(session),
             "surfaces_dir": self.surfaces_dir(session, surfaces),
+            "freesurfer_dir": self.freesurfer_dir(surfaces),
             "coreg_dir": self.coreg_dir(session, coreg),
             "forward_dir": self.forward_dir(session, source_recon),
             "src_dir": self.src_dir(session, source_recon),

@@ -21,10 +21,10 @@ logger = logging.getLogger("osl_ephys")
 
 def _flipped_file(dataset, parc_file, session) -> Path:
     """Where the sign-flipped version of a session's parcel time courses goes."""
-    from osl_ephys.pipeline.layout import Layout
+    from osl_ephys.pipeline.layout import make_layout
 
     outdir = dataset.get("outdir") or dataset["paths"]["outdir"]
-    return Layout(outdir).flipped_file(parc_file, dataset.get("stage"), session)
+    return make_layout(outdir).flipped_file(parc_file, dataset.get("stage"), session)
 
 
 def _template_cov(parc_file, n_embeddings, standardize):

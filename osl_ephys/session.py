@@ -211,7 +211,7 @@ class Session:
             # The FreeSurfer subject is the manifest's subject (recon-all is per subject)
             dataset["session_files"].subject = row.get("subject", row["id"])
             # FreeSurfer's SUBJECTS_DIR: the folder of every subject's surfaces
-            dataset["session_files"].subjects_dir = str(paths["surfaces_dir"].parent)
+            dataset["session_files"].subjects_dir = str(paths["freesurfer_dir"])
         return dataset["session_files"]
 
     def __init__(
