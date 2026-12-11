@@ -18,6 +18,12 @@ if __name__ == "__main__":
   #
   # Unlike 1_preprocessing.py, the ICA components that the ECG (CTPS) and EOG
   # (correlation) detection flags are removed straight away.
+  # The ICA is fitted with Picard and a fixed random_state, unlike the paper
+  # (FastICA with a random start): FastICA did not converge for about a third
+  # of the sessions, and its result then changed from run to run even with
+  # the same data and seed. Picard converges, and gives the same components
+  # every time, so that the analysis (and any list of components labelled
+  # by hand) can be reproduced.
   config = """
     - meta:
         event_codes:
@@ -42,7 +48,7 @@ if __name__ == "__main__":
       - bad_segments: {segment_len: 500, picks: grad, mode: diff}
       - bad_channels: {picks: mag, significance_level: 0.1}
       - bad_channels: {picks: grad, significance_level: 0.1}
-      - ica_raw: {picks: meg, n_components: 40}
+      - ica_raw: {picks: meg, n_components: 40, method: picard, random_state: 42}
       - ica_autoreject: {picks: meg, ecgmethod: ctps, eogmethod: correlation, eogthreshold: 0.35}
       - interpolate_bads: {reset_bads: False}
     - coreg:

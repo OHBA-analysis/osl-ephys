@@ -10,6 +10,8 @@ The scripts for the toolbox paper (van Es et al., 2025, https://doi.org/10.3389/
 
 All scripts write to `processed/` in `basedir`, each stage to its own folder: e.g. the preprocessed data in `processed/preproc/<id>/`, the parcel time courses in `processed/parcellation/<id>/`, the first-level GLMs in `processed/stats/<id>/` and the group GLM in `processed/groupstats/`. The QC report of the whole pipeline is `processed/qc/report.html`.
 
+The ICA is fitted with Picard and a fixed `random_state` instead of the paper's FastICA: FastICA did not converge for about a third of the sessions, and then gave different components from run to run, while Picard converges and gives the same components every time. Lists of components labelled by hand (see below) go with one ICA fit.
+
 The heart components of the ICA are detected with MNE's cross-trial phase statistic (`ecgmethod: ctps`), where the paper used the correlation with the ECG channel: with an automatic threshold, the correlation method also rejected components that barely correlated with the ECG.
 
 The paper was made with osl-ephys 2.4; the scripts and the environment it used (`osl-toolbox-paper.yml`) are in the git history of that version. To reproduce the paper exactly, use that version and set `random_seed` according to the seeds in the log files on [OSF](https://osf.io/2rnyg/). osl-ephys 3 does not give identical results: the sign flipping uses a different template choice and search, and the defaults of some steps changed.
