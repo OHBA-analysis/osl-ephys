@@ -4,9 +4,13 @@ The alternative to RHINO: the head surfaces come from FreeSurfer's
 ``recon-all`` (or MNE's ``fsaverage`` when there is no MRI), coregistration
 uses MNE's :class:`~mne.coreg.Coregistration`, the forward model lives on a
 cortical surface source space, and the inverse is a minimum-norm estimate.
-Files go in ``{outdir}/freesurfer/{subject}`` (the FreeSurfer subject) and
-``{outdir}/{id}/freesurfer`` (the session's coregistration, forward model and
-inverse operator).
+Files go where the pipeline's layout puts them (see
+:mod:`osl_ephys.pipeline.layout`): the FreeSurfer subject in
+``{outdir}/coreg/surfaces/{subject}`` (``coreg/surfaces`` is FreeSurfer's
+``SUBJECTS_DIR``, with ``fsaverage``), the coregistration in
+``{outdir}/coreg/{head model}``, the source space and forward model in
+``{outdir}/source_recon/{head model}``, and the inverse operator in
+``{outdir}/source_recon/{id}``.
 """
 
 from __future__ import annotations
@@ -35,24 +39,30 @@ class FreeSurferFilenames:
     session : Session
         Files of the session. The FreeSurfer subject is its ``subject``
         attribute (the manifest's subject column), else its ``head_model_id``.
+        Its ``subjects_dir`` attribute (set by the pipeline) is FreeSurfer's
+        ``SUBJECTS_DIR``; ``{outdir}/coreg/surfaces`` by default.
     """
 
     def __init__(self, session: Session):
-        self.subjects_dir = Path(session.outdir) / "freesurfer"
+        from osl_ephys.pipeline.layout import Layout
+
+        subjects_dir = getattr(session, "subjects_dir", None)
+        self.subjects_dir = Path(subjects_dir or Layout(session.outdir).surfaces_root())
         self.subject = getattr(session, "subject", session.head_model_id)
         self.subject_dir = self.subjects_dir / self.subject
-        root = Path(session.outdir) / session.id / "freesurfer"
-        self.root = root
-        self.info_file = root / "info-raw.fif"
-        self.trans_file = root / "coreg-trans.fif"
-        self.coreg_plot_file = root / "coreg.png"
-        self.coreg_quality_file = root / "coreg.json"
-        self.source_space_file = root / "space-src.fif"
-        self.morph_file = root / "space-src-morph.h5"
-        self.fwd_model_file = root / "model-fwd.fif"
-        self.fwd_model_params_file = root / "model-fwd.json"
-        self.inverse_operator_file = root / "op-inv.fif"
-        self.inverse_params_file = root / "op-inv.json"
+        self.coreg_dir = Path(session.coreg_dir)
+        self.forward_dir = Path(session.forward_dir)
+        self.src_dir = Path(session.src_dir)
+        self.info_file = self.coreg_dir / "info-raw.fif"
+        self.trans_file = self.coreg_dir / "coreg-trans.fif"
+        self.coreg_plot_file = self.coreg_dir / "coreg.png"
+        self.coreg_quality_file = self.coreg_dir / "coreg.json"
+        self.source_space_file = self.forward_dir / "space-src.fif"
+        self.morph_file = self.forward_dir / "space-src-morph.h5"
+        self.fwd_model_file = self.forward_dir / "model-fwd.fif"
+        self.fwd_model_params_file = self.forward_dir / "model-fwd.json"
+        self.inverse_operator_file = self.src_dir / "op-inv.fif"
+        self.inverse_params_file = self.src_dir / "op-inv.json"
 
     def fsaverage_source_space_file(self, spacing: str) -> Path:
         return self.subjects_dir / "fsaverage" / f"space-src-{spacing}.fif"
@@ -187,7 +197,7 @@ def coregister(
         :meth:`~mne.coreg.Coregistration.fit_icp`.
     """
     fs = FreeSurferFilenames(session)
-    fs.root.mkdir(parents=True, exist_ok=True)
+    fs.coreg_dir.mkdir(parents=True, exist_ok=True)
     info = mne.io.read_info(session.preproc_file, verbose=False)
     mne.io.RawArray(np.zeros([len(info["ch_names"]), 1]), info, verbose=False).save(
         str(fs.info_file), overwrite=True, verbose=False
@@ -296,6 +306,7 @@ def forward_model(
         )
     else:
         raise ValueError("source_space must be 'surface' or 'volumetric'.")
+    fs.forward_dir.mkdir(parents=True, exist_ok=True)
     mne.write_source_spaces(
         str(fs.source_space_file), src, overwrite=True, verbose=False
     )
@@ -371,7 +382,7 @@ def minimum_norm(
         ``session.fwd_model_file`` for the RHINO one.
     """
     fs = FreeSurferFilenames(session)
-    fs.root.mkdir(parents=True, exist_ok=True)
+    fs.src_dir.mkdir(parents=True, exist_ok=True)
     chantypes = [chantypes] if isinstance(chantypes, str) else list(chantypes)
     data = _read_data(session, data, frequency_range)
     fwd = mne.read_forward_solution(fwd_file or str(fs.fwd_model_file), verbose=False)

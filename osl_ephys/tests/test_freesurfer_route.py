@@ -36,8 +36,9 @@ parcellation:
     reason="MNE's fsaverage is not downloaded (mne.datasets.fetch_fsaverage)",
 )
 def test_freesurfer_route_on_fsaverage(tmp_path):
-    (tmp_path / "freesurfer").mkdir()
-    (tmp_path / "freesurfer" / "fsaverage").symlink_to(FSAVERAGE)
+    # FreeSurfer's SUBJECTS_DIR is the coreg stage's surfaces folder
+    (tmp_path / "coreg" / "surfaces").mkdir(parents=True)
+    (tmp_path / "coreg" / "surfaces" / "fsaverage").symlink_to(FSAVERAGE)
     sessions = [
         {"id": "elekta", "subject": "fsaverage", "raw_file": files.test_data.elekta}
     ]
@@ -52,17 +53,16 @@ def test_freesurfer_route_on_fsaverage(tmp_path):
     )
     assert results[0][1] == "ok", results
 
-    fs = tmp_path / "elekta" / "freesurfer"
-    for name in (
-        "coreg-trans.fif",
-        "coreg.json",
-        "space-src.fif",
-        "model-fwd.fif",
-        "op-inv.fif",
+    for folder, name in (
+        ("coreg", "coreg-trans.fif"),
+        ("coreg", "coreg.json"),
+        ("source_recon", "space-src.fif"),
+        ("source_recon", "model-fwd.fif"),
+        ("source_recon", "op-inv.fif"),
     ):
-        assert (fs / name).exists(), name
+        assert (tmp_path / folder / "elekta" / name).exists(), name
     parc = mne.io.read_raw_fif(
-        tmp_path / "elekta" / "elekta_atlas-aparc_desc-mne_parc-raw.fif", verbose=False
+        tmp_path / "parcellation" / "elekta" / "elekta_atlas-aparc_desc-mne_parc-raw.fif", verbose=False
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 68
     assert "bankssts-lh" in parc.ch_names

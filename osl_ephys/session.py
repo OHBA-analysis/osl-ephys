@@ -136,11 +136,17 @@ class Session:
     :mod:`~osl_ephys.source_recon.beamforming` and
     :mod:`~osl_ephys.parcellation`) take a Session and read and write
     the files held here. Nothing is created on disk until a step writes its
-    output. The output layout is::
+    output. The output layout is that of the pipeline (see
+    :mod:`osl_ephys.pipeline.layout`)::
 
-        {outdir}/{head_model_id}/bem/      surfaces in the format MNE expects
-        {outdir}/{head_model_id}/coreg/    coregistration, forward model, MNI grid
-        {outdir}/{id}/src/                 LCMV filters
+        {outdir}/coreg/{head_model_id}/          coregistration
+        {outdir}/source_recon/{head_model_id}/   forward model, MNI grid, and
+                                                 bem/: the surfaces in the
+                                                 format MNE expects
+        {outdir}/source_recon/{id}/              LCMV filters
+
+    With the default ``head_model_id`` (the ``id``) the last two are the
+    same folder.
 
     Parameters
     ----------
@@ -172,8 +178,7 @@ class Session:
     coreg_dir, forward_dir, src_dir : str, optional
         Other folders for the coregistration, the forward model and the
         filters than the layout above; the pipeline gives them for the
-        stages of a config that visits coreg or source_recon more than once
-        (see :mod:`osl_ephys.pipeline.layout`).
+        stages of a config that visits coreg or source_recon more than once.
     """
 
     @classmethod
@@ -192,7 +197,7 @@ class Session:
             )
             preproc_file = paths.get("preproc_file")
             dataset["session_files"] = cls(
-                outdir=str(paths["session_dir"].parent),
+                outdir=str(paths["outdir"]),
                 id=row["id"],
                 surfaces_dir=str(surfaces_dir),
                 preproc_file=str(preproc_file) if preproc_file is not None else None,
@@ -205,6 +210,8 @@ class Session:
             )
             # The FreeSurfer subject is the manifest's subject (recon-all is per subject)
             dataset["session_files"].subject = row.get("subject", row["id"])
+            # FreeSurfer's SUBJECTS_DIR: the folder of every subject's surfaces
+            dataset["session_files"].subjects_dir = str(paths["surfaces_dir"].parent)
         return dataset["session_files"]
 
     def __init__(
@@ -231,18 +238,21 @@ class Session:
         self.surfaces_dir = str(surfaces_dir)
         self.surfaces = SurfaceFilenames(self.surfaces_dir)
 
-        self.bem_dir = f"{self.outdir}/{self.head_model_id}/bem"
-        self.coreg_dir = str(coreg_dir or f"{self.outdir}/{self.head_model_id}/coreg")
+        from osl_ephys.pipeline.layout import Layout
+
+        layout = Layout(self.outdir)
+        row = {"id": id, "head_model_id": self.head_model_id}
+        self.coreg_dir = str(coreg_dir or layout.coreg_dir(row))
         self.coreg = CoregFilenames(self.coreg_dir)
-        # The forward model is kept with the coregistration it was made from,
-        # unless a repeated source_recon stage of the pipeline has its own
-        self.forward_dir = str(forward_dir or self.coreg_dir)
+        self.forward_dir = str(forward_dir or layout.forward_dir(row))
+        # The surfaces in the format MNE expects, made for the forward model
+        self.bem_dir = f"{self.forward_dir}/bem"
         self.fwd_model_file = f"{self.forward_dir}/model-fwd.fif"
         self.fwd_model_params_file = f"{self.forward_dir}/model-fwd.json"
         self.bem_solution_file = f"{self.forward_dir}/model-bem-sol.fif"
         self.mni_grid_file = f"{self.forward_dir}/model-mni-grid.nii.gz"
 
-        self.src_dir = str(src_dir or f"{self.outdir}/{id}/src")
+        self.src_dir = str(src_dir or layout.src_dir(row))
         # Assign a different path to keep several sets of filters for the
         # same session
         self.filters_file = f"{self.src_dir}/filters-lcmv.h5"
@@ -270,6 +280,7 @@ class Session:
             f"  Surfaces directory: {self.surfaces_dir}",
             f"  BEM directory:      {self.bem_dir}",
             f"  Coreg directory:    {self.coreg_dir}",
+            f"  Forward directory:  {self.forward_dir}",
             f"    ├─ Forward model: {self.fwd_model_file}",
             f"    ├─ BEM solution:  {self.bem_solution_file}",
             f"    └─ MNI grid:      {self.mni_grid_file}",

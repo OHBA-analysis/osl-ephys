@@ -42,23 +42,25 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
     assert {s for _, s, _, _ in results} == {"ok"}, results
 
     for id_ in ("elekta", "elekta2"):
-        session_record = [e for e in provenance.read_records(tmp_path / id_) if e["section"] == "session"]
+        records = provenance.read_records(tmp_path / "provenance" / f"{id_}.json")
+        session_record = [e for e in records if e["section"] == "session"]
         assert session_record[0]["subject"] == "sub-01"
-        coreg = tmp_path / id_ / "coreg"
+        coreg = tmp_path / "coreg" / id_
+        source = tmp_path / "source_recon" / id_
         assert (coreg / "head_scaledmri-trans.fif").exists()
         assert (coreg / "coreg.png").exists()
-        assert (coreg / "model-fwd.fif").exists()
-        assert (tmp_path / id_ / "src" / "filters-lcmv.h5").exists()
+        assert (source / "model-fwd.fif").exists()
+        assert (source / "bem" / "inner_skull.surf").exists()
+        assert (source / "filters-lcmv.h5").exists()
         # Each stage records the files it wrote for the session
-        outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in provenance.read_records(tmp_path / id_)}
+        outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in records}
         assert outputs["coreg"] == {"transform": str(coreg / "head_scaledmri-trans.fif")}
-        assert outputs["source_recon"]["forward_model"] == str(coreg / "model-fwd.fif")
-        assert outputs["source_recon"]["source_grid"] == str(coreg / "model-mni-grid.nii.gz")
-        assert outputs["parcellation"]["filters"] == str(tmp_path / id_ / "src" / "filters-lcmv.h5")
+        assert outputs["source_recon"]["forward_model"] == str(source / "model-fwd.fif")
+        assert outputs["source_recon"]["source_grid"] == str(source / "model-mni-grid.nii.gz")
+        assert outputs["parcellation"]["filters"] == str(source / "filters-lcmv.h5")
         assert outputs["parcellation"]["raw"].endswith("_desc-lcmvOrth_parc-raw.fif")
-        parc = mne.io.read_raw_fif(
-            tmp_path / id_ / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif", verbose=False
-        )
+        parc_dir = tmp_path / "parcellation" / id_
+        parc = mne.io.read_raw_fif(parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif", verbose=False)
         assert len(mne.pick_types(parc.info, misc=True)) == 52
         assert get_parcellation(parc.info) == {
             "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
@@ -67,7 +69,7 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             "source_method": "lcmv",
             "orthogonalisation": "symmetric",
         }
-        flipped_file = tmp_path / id_ / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
+        flipped_file = parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
         assert flipped_file.exists()
         # The records of the sign-flipped file put the config back together
         flipped = mne.io.read_info(flipped_file, verbose=False)
@@ -113,11 +115,13 @@ def test_volumetric_minimum_norm_on_mni152_surfaces(sessions, tmp_path):
         MINIMUM_NORM_CONFIG, sessions[:1], tmp_path, n_workers=1, qc_dir=False
     )
     assert results[0][1] == "ok", results
-    assert (tmp_path / "elekta" / "freesurfer" / "op-inv.fif").exists()
-    outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in provenance.read_records(tmp_path / "elekta")}
-    assert outputs["source_recon"]["inverse_operator"] == str(tmp_path / "elekta" / "freesurfer" / "op-inv.fif")
+    inverse = tmp_path / "source_recon" / "elekta" / "op-inv.fif"
+    assert inverse.exists()
+    records = provenance.read_records(tmp_path / "provenance" / "elekta.json")
+    outputs = {provenance.stage_of(e): e.get("outputs", {}) for e in records}
+    assert outputs["source_recon"]["inverse_operator"] == str(inverse)
     assert "filters" not in outputs["source_recon"]
     parc = mne.io.read_raw_fif(
-        tmp_path / "elekta" / "elekta_atlas-Glasser52_desc-mneOrth_parc-raw.fif", verbose=False
+        tmp_path / "parcellation" / "elekta" / "elekta_atlas-Glasser52_desc-mneOrth_parc-raw.fif", verbose=False
     )
     assert len(mne.pick_types(parc.info, misc=True)) == 52

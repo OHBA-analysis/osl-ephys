@@ -8,6 +8,8 @@ import subprocess
 import numpy as np
 import nibabel as nib
 import nilearn as nil
+from pathlib import Path
+
 import mne
 from mne.transforms import Transform, read_trans
 from mne.io.constants import FIFF
@@ -149,10 +151,11 @@ def _make_bem_solution(
     # It is therefore independent from the MEG data and the head position.
     #
     # This will get the surfaces from: subjects_dir/subject/bem/inner_skull.surf,
-    # which is where _write_bem_surfaces will have put it.
+    # which is where _write_bem_surfaces will have put it (session.bem_dir)
+    bem_dir = Path(session.bem_dir)
     bem_model = mne.make_bem_model(
-        subjects_dir=session.outdir,
-        subject=session.head_model_id,
+        subjects_dir=str(bem_dir.parent.parent),
+        subject=bem_dir.parent.name,
         ico=None,
         conductivity=conductivity,
         verbose=verbose,
