@@ -1,11 +1,12 @@
-# The authors, then the contributors by the number of their commits (ties by
-# family name). Each person is credited on Zenodo and in CITATION.cff in this
-# order, by tools/update_citation.py. An ORCID can follow a name.
+# The authors, then the contributors, each by the number of their commits
+# (ties by family name). Each person is credited on Zenodo and in
+# CITATION.cff in this order, by tools/update_citation.py. An ORCID can
+# follow a name.
 
 Authors
-  Andrew Quinn
-  Mats van Es
   Chetan Gohil
+  Mats van Es
+  Andrew Quinn
   Mark Woolrich
 
 Contributors

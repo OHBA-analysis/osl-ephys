@@ -11,15 +11,15 @@ keywords:
   - neuroimaging
   - data analysis
 authors:
-  - family-names: Quinn
-    given-names: Andrew J.
-    orcid: https://orcid.org/0000-0003-2267-9897
-  - family-names: van Es
-    given-names: Mats W.J.
-    orcid: https://orcid.org/0000-0002-7133-509X
   - family-names: Gohil
     given-names: Chetan
     orcid: https://orcid.org/0000-0002-0888-1207
+  - family-names: van Es
+    given-names: Mats W.J.
+    orcid: https://orcid.org/0000-0002-7133-509X
+  - family-names: Quinn
+    given-names: Andrew J.
+    orcid: https://orcid.org/0000-0003-2267-9897
   - family-names: Woolrich
     given-names: Mark W.
     orcid: https://orcid.org/0000-0001-8460-8854

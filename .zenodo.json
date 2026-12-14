@@ -4,16 +4,16 @@
   "description": "<p>osl-ephys (the OHBA Software Library for electrophysiological data) is a Python toolbox for the analysis of M/EEG data, built on MNE-Python: preprocessing, coregistration and source reconstruction, parcellation, sign flipping and statistics, from one config, with a QC report.</p>",
   "creators": [
     {
-      "name": "Quinn, Andrew J.",
-      "orcid": "0000-0003-2267-9897"
+      "name": "Gohil, Chetan",
+      "orcid": "0000-0002-0888-1207"
     },
     {
       "name": "van Es, Mats W.J.",
       "orcid": "0000-0002-7133-509X"
     },
     {
-      "name": "Gohil, Chetan",
-      "orcid": "0000-0002-0888-1207"
+      "name": "Quinn, Andrew J.",
+      "orcid": "0000-0003-2267-9897"
     },
     {
       "name": "Woolrich, Mark W.",
