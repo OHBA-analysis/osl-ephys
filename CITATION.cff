@@ -23,16 +23,28 @@ authors:
   - family-names: Woolrich
     given-names: Mark W.
     orcid: https://orcid.org/0000-0001-8460-8854
+  - family-names: Csaky
+    given-names: Richard
+  - family-names: Fabus
+    given-names: Marcus
+  - family-names: Qian
+    given-names: Hongyu
+  - family-names: Seymour
+    given-names: Rob
+  - family-names: Zhang
+    given-names: Jize
+  - family-names: Cho
+    given-names: Sungjun
+  - family-names: Ritz
+    given-names: Harrison
 preferred-citation:
   title: "osl-ephys: a Python toolbox for the analysis of electrophysiology data"
   journal: "Frontiers in Neuroscience"
   type: article
   year: 2025
   volume: 19
-  issue: 
   start: 1522675
-  end: 
-  doi: https://doi.org/10.3389/fnins.2025.1522675
+  doi: 10.3389/fnins.2025.1522675
   authors:
   - family-names: van Es
     given-names: Mats W.J.

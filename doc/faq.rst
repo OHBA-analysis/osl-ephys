@@ -200,4 +200,4 @@ No; that is `osl-dynamics <https://github.com/OHBA-analysis/osl-dynamics>`_ (`do
 How can I cite the package?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See the citation information on `GitHub <https://github.com/OHBA-analysis/osl-ephys/blob/main/CITATION.cff>`_ ("Cite this repository"). Please also cite `MNE-Python <https://github.com/mne-tools/mne-python>`_, and `FSL <https://fsl.fmrib.ox.ac.uk/fsl/docs/#/license>`_ if you used the source reconstruction.
+Please cite the `paper <https://doi.org/10.3389/fnins.2025.1522675>`_ (van Es, Gohil, Quinn & Woolrich, 2025, Frontiers in Neuroscience) and the version of the software you used, which is archived on Zenodo with everyone who contributed to it: `doi:10.5281/zenodo.23543782 <https://doi.org/10.5281/zenodo.23543782>`_ (this DOI always points to the latest version; each version has its own). GitHub's "Cite this repository" gives both (`CITATION.cff <https://github.com/OHBA-analysis/osl-ephys/blob/main/CITATION.cff>`_). Please also cite `MNE-Python <https://github.com/mne-tools/mne-python>`_, and `FSL <https://fsl.fmrib.ox.ac.uk/fsl/docs/#/license>`_ if you used the source reconstruction.

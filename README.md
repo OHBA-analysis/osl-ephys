@@ -76,6 +76,8 @@ To release a new version:
 
 1. Check the latest commit on `main` has compiled successfully on [readthedocs](https://readthedocs.org/projects/osl-ephys).
 
+    Add anyone who contributed since the last release to `AUTHORS` (`python tools/update_citation.py` lists the people in the git history who are not in it; `.mailmap` gives a person's other names one name), run `python tools/update_citation.py`, and commit `AUTHORS`, `.zenodo.json` and `CITATION.cff`.
+
 2. Create a new release using the 'Create a new release' link on the right of the GitHub repo webpage:
 
     - Set the tag to the new version number with a `v` prefix (e.g. `v3.0.0`).
@@ -84,10 +86,16 @@ To release a new version:
 
 3. Publishing the release triggers the `release.yml` GitHub Actions workflow, which builds the package and uploads it to [PyPI](https://pypi.org/project/osl-ephys/). Check it succeeded under the Actions tab of the GitHub repo.
 
+4. Publishing the release also archives it on [Zenodo](https://doi.org/10.5281/zenodo.23543782), through the GitHub-Zenodo integration, as a new version of the same record, with the people in `.zenodo.json` as its creators. Check the new version is there.
+
 ## Citation
 
 If you find this toolbox useful, please cite the [paper](https://doi.org/10.3389/fnins.2025.1522675):
 
 > **van Es, M. W. J., Gohil, C., Quinn, A. J., & Woolrich, M. W. (2025). osl-ephys: a Python toolbox for the analysis of electrophysiology data. Frontiers in Neuroscience, 19, 1522675.**
+
+and the version of the software you used, archived on Zenodo (this DOI always points to the latest version; each version has its own):
+
+> **Quinn, A. J., van Es, M. W. J., Gohil, C., Woolrich, M. W., et al. OHBA Software Library: Electrophysiological Data Analysis Toolbox (version 3.x). Zenodo. [https://doi.org/10.5281/zenodo.23543782](https://doi.org/10.5281/zenodo.23543782)**
 
 osl-ephys builds on [MNE-Python](https://mne.tools), and the source reconstruction on [FSL](https://fsl.fmrib.ox.ac.uk/fsl). Please cite those packages as well when you use them.

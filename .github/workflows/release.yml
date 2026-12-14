@@ -23,7 +23,13 @@ jobs:
           python-version: "3.12"
 
       - name: Install build tools
-        run: python -m pip install build twine
+        run: python -m pip install build twine pyyaml
+
+      # Zenodo archives the release with the people in .zenodo.json; this
+      # fails if it is not up to date with AUTHORS, and warns about anyone in
+      # the git history who is not in AUTHORS
+      - name: Check the citation metadata
+        run: python tools/update_citation.py --check
 
       - name: Build the package
         run: python -m build
