@@ -122,6 +122,25 @@ def test_unrecorded_parcel_data_is_guessed():
     )
 
 
+
+def test_a_record_without_the_parcellation_file_is_guessed():
+    # osl-dynamics records the channels and how the data was made, but not
+    # always the parcellation file
+    from osl_ephys.pipeline import provenance
+    from osl_ephys.utils.picks import data_picks
+
+    channels = [f"parcel_{i}" for i in range(52)]
+    info = _misc_info(channels + ["response"])
+    entry = provenance.record("parcellation")
+    entry["software"] = "osl-dynamics"
+    entry["atlas"] = {"parcellation_file": None, "source_method": "lcmv"}
+    entry["channels"] = channels
+    provenance.add_block(info, entry)
+    record = parc.get_parcellation(info)
+    assert record["parcellation_file"] == PARCELLATION and record["guessed"]
+    assert record["source_method"] == "lcmv"  # kept
+    assert len(data_picks(info)) == 52  # not the response channel
+
 @pytest.mark.parametrize(
     "info",
     [

@@ -1175,7 +1175,8 @@ def get_parcellation(info):
     the data: the state time courses of osl-dynamics carry the record of the
     parcel data they were inferred from. Parcel data without a record has
     its parcellation guessed from the number of parcel channels (see
-    :func:`osl_ephys.utils.picks.data_channels`).
+    :func:`osl_ephys.utils.picks.data_channels`), as has parcel data whose
+    record does not name the parcellation file.
 
     Parameters
     ----------
@@ -1194,16 +1195,26 @@ def get_parcellation(info):
     kind, names, entry = data_channels(info)
     if kind != "parcels":
         return None
+    recorded = {}
     if entry is not None:
         if "atlas" in entry:
-            return dict(entry["atlas"])
-        # Recorded before the record held the section's config
-        return {k: v for k, v in entry.items() if k not in ("section", "channels")}
+            recorded = dict(entry["atlas"] or {})
+        else:
+            # Recorded before the record held the section's config
+            recorded = {
+                k: v for k, v in entry.items() if k not in ("section", "channels")
+            }
+        if recorded.get("parcellation_file"):
+            return recorded
+    # No record, or one that does not know the parcellation file (e.g. parcel
+    # data written by osl-dynamics from an unknown atlas): guess the file,
+    # keeping what was recorded
     try:
         fname = guess_parcellation(len(names))
     except ValueError:
         fname = None
     return {
+        **recorded,
         "parcellation_file": fname,
         "freesurfer": fname is not None and not fname.endswith(".nii.gz"),
         "n_parcels": len(names),
