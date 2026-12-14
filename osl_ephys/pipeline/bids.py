@@ -33,6 +33,7 @@ from osl_ephys.pipeline.layout import (
     _camel,
     _name,
     atlas_label,
+    mri_id,
     parcellation_options,
 )
 
@@ -478,11 +479,33 @@ class BIDSLayout(Layout):
         return self.data_dir(session)
 
     def surfaces_dir(self, session, coreg="coreg") -> Path:
-        """The surfaces of the subject's MRI (RHINO): ``sub-01/anat/<stage>``
-        (``<surfaces_dir>/sub-01`` if that is given)."""
+        """The surfaces of the session's MRI (RHINO): ``sub-01/anat/<stage>``
+        (``<surfaces_dir>/sub-01`` if that is given). For a subject with an
+        MRI per visit, the visit's: ``sub-01/ses-01/anat/<stage>``; with
+        several MRIs otherwise, a folder per MRI in it (see
+        :func:`~osl_ephys.pipeline.manifest.assign_mri_ids`)."""
+        subject = _subject(session)
+        mri = mri_id(session)
         if _name(coreg) == "coreg" and self.surfaces_root_dir is not None:
-            return self.surfaces_root_dir / f"sub-{_label(_subject(session))}"
-        return self.subject_dir(session) / "anat" / _name(coreg)
+            if mri == subject:
+                return self.surfaces_root_dir / f"sub-{_label(subject)}"
+            return (
+                self.surfaces_root_dir
+                / f"sub-{_label(subject)}_{mri[len(subject) + 1:]}"
+            )
+        if mri == subject:
+            return self.subject_dir(session) / "anat" / _name(coreg)
+        visit = session.get("visit")
+        if visit and mri == f"{subject}_ses-{_label(visit)}":
+            return (
+                self.subject_dir(session)
+                / f"ses-{_label(visit)}"
+                / "anat"
+                / _name(coreg)
+            )
+        return (
+            self.subject_dir(session) / "anat" / _name(coreg) / mri[len(subject) + 1 :]
+        )
 
     def freesurfer_dir(self, coreg="coreg") -> Path:
         """FreeSurfer's ``SUBJECTS_DIR`` (it holds every subject, so it is

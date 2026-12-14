@@ -152,6 +152,18 @@ def run_batch(
     stages, pipeline = record.resolve(
         cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
+    # Which MRI each session uses (the surfaces are made once per MRI), as
+    # earlier runs recorded it where this run cannot tell
+    from osl_ephys.pipeline.chain import recorded_session
+
+    manifest.assign_mri_ids(
+        sessions,
+        {
+            s["id"]: recorded_session(layout, s["id"]).get("mri_id")
+            for s in sessions
+            if layout.record_file(s).exists()
+        },
+    )
     # The files that describe the output directory (a BIDS dataset's)
     layout.prepare(sessions)
     record.save(layout.pipeline_file, pipeline, layout.settings())
@@ -205,7 +217,7 @@ def run_batch(
         block_logs = _block_log_dir(log_dir, block)
         _note_logs(pipeline, block, block_logs, outdir)
         if subject_stages:
-            firsts = [group[0] for group in manifest.by_subject(todo).values()]
+            firsts = [group[0] for group in manifest.by_mri(todo).values()]
             runner.run(
                 partial(
                     _process, config={"meta": meta, "stages": subject_stages}, **common

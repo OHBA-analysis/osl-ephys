@@ -113,6 +113,12 @@ def unit_label(values) -> str:
     return "_".join(re.sub(r"[^A-Za-z0-9-]", "", str(v)) for v in values)
 
 
+def mri_id(session) -> str:
+    """Which MRI a session uses: its ``mri_id``, else its subject, else its
+    id."""
+    return session.get("mri_id") or session.get("subject") or session["id"]
+
+
 def _name(stage) -> str:
     """A stage's name, given the stage or its name."""
     return stage if isinstance(stage, str) else stage.name
@@ -251,9 +257,11 @@ class Layout:
         return self.stage_dir(coreg) / "surfaces"
 
     def surfaces_dir(self, session, coreg="coreg") -> Path:
-        """The surfaces of the structural MRI of a session's subject:
-        ``<stage>/surfaces/<subject>``."""
-        return self.surfaces_root(coreg) / str(session.get("subject") or session["id"])
+        """The surfaces of a session's structural MRI:
+        ``<stage>/surfaces/<subject>``, or ``<stage>/surfaces/<mri_id>``
+        for a subject with several MRIs (see
+        :func:`~osl_ephys.pipeline.manifest.assign_mri_ids`)."""
+        return self.surfaces_root(coreg) / str(mri_id(session))
 
     def freesurfer_dir(self, coreg="coreg") -> Path:
         """FreeSurfer's ``SUBJECTS_DIR`` for a coreg stage on the FreeSurfer

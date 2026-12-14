@@ -189,7 +189,15 @@ def _as_session(session) -> dict:
 # The session columns its record keeps, so that a later run (or the ICA
 # review, or the report) given only its id still knows its subject, head model
 # and, for the BIDS layout, the parts of its BIDS name
-RECORDED_COLUMNS = ("subject", "head_model_id", "visit", "task", "acquisition", "run")
+RECORDED_COLUMNS = (
+    "subject",
+    "mri_id",
+    "head_model_id",
+    "visit",
+    "task",
+    "acquisition",
+    "run",
+)
 
 
 def recorded_session(layout, id) -> dict:

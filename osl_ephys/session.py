@@ -208,8 +208,11 @@ class Session:
                 forward_dir=paths.get("forward_dir"),
                 src_dir=paths.get("src_dir"),
             )
-            # The FreeSurfer subject is the manifest's subject (recon-all is per subject)
-            dataset["session_files"].subject = row.get("subject", row["id"])
+            # The FreeSurfer subject is the session's MRI (recon-all runs once
+            # per MRI): its subject, unless the subject has several MRIs
+            from osl_ephys.pipeline.layout import mri_id
+
+            dataset["session_files"].subject = mri_id(row)
             # FreeSurfer's SUBJECTS_DIR: the folder of every subject's surfaces
             dataset["session_files"].subjects_dir = str(paths["freesurfer_dir"])
         return dataset["session_files"]

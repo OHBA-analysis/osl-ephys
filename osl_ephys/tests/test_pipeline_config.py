@@ -362,3 +362,86 @@ def test_the_preprocessed_data_and_surfaces_can_be_elsewhere(tmp_path):
         layout.preproc_file(session, stats)
         == tmp_path / "stats" / "s1" / "s1_stats-raw.fif"
     )
+
+
+def test_a_subject_with_several_mris_has_surfaces_per_mri():
+    from osl_ephys.pipeline.bids import BIDSLayout
+    from osl_ephys.pipeline.layout import Layout
+
+    def session(id_, subject, mri, visit=None, **extra):
+        row = {"id": id_, "subject": subject, "smri_file": mri, **extra}
+        if visit:
+            row["visit"] = visit
+        return row
+
+    rows = manifest.assign_mri_ids(
+        [
+            # One MRI: the subject, as before
+            session("a1", "sub-01", "/d/sub-01/t1.nii.gz"),
+            session("a2", "sub-01", "/d/sub-01/t1.nii.gz"),
+            # An MRI per visit
+            session("b1", "sub-02", "/d/sub-02/ses-01/t1.nii.gz", visit="01"),
+            session("b2", "sub-02", "/d/sub-02/ses-01/t1.nii.gz", visit="01"),
+            session("b3", "sub-02", "/d/sub-02/ses-02/t1.nii.gz", visit="02"),
+            # Several MRIs, not by visit: named after the file
+            session("c1", "sub-03", "/d/sub-03/pre.nii.gz"),
+            session("c2", "sub-03", "/d/sub-03/post.nii"),
+            # No MRI (the MNI brain)
+            {"id": "d1", "subject": "sub-04"},
+        ]
+    )
+    ids = {r["id"]: r["mri_id"] for r in rows}
+    assert ids == {
+        "a1": "sub-01",
+        "a2": "sub-01",
+        "b1": "sub-02_ses-01",
+        "b2": "sub-02_ses-01",
+        "b3": "sub-02_ses-02",
+        "c1": "sub-03_pre",
+        "c2": "sub-03_post",
+        "d1": "sub-04",
+    }
+    # Surface extraction runs once per MRI
+    assert [g[0]["id"] for g in manifest.by_mri(rows).values()] == [
+        "a1",
+        "b1",
+        "b3",
+        "c1",
+        "c2",
+        "d1",
+    ]
+    layout = Layout("/o")
+    assert str(layout.surfaces_dir(rows[0])) == "/o/coreg/surfaces/sub-01"
+    assert str(layout.surfaces_dir(rows[4])) == "/o/coreg/surfaces/sub-02_ses-02"
+    bids = BIDSLayout("/o")
+    assert str(bids.surfaces_dir(rows[0])) == "/o/sub-01/anat/coreg"
+    assert str(bids.surfaces_dir(rows[4])) == "/o/sub-02/ses-02/anat/coreg"
+    assert str(bids.surfaces_dir(rows[5])) == "/o/sub-03/anat/coreg/pre"
+
+    # A later run of some of the sessions keeps the MRI an earlier run recorded
+    later = manifest.assign_mri_ids(
+        [session("b3", "sub-02", "/d/sub-02/ses-02/t1.nii.gz", visit="02")],
+        {"b3": "sub-02_ses-02"},
+    )
+    assert later[0]["mri_id"] == "sub-02_ses-02"
+
+
+def test_a_head_model_is_made_from_one_mri():
+    rows = [
+        {
+            "id": "b1",
+            "subject": "s",
+            "smri_file": "/a.nii",
+            "visit": "1",
+            "head_model_id": "s",
+        },
+        {
+            "id": "b2",
+            "subject": "s",
+            "smri_file": "/b.nii",
+            "visit": "2",
+            "head_model_id": "s",
+        },
+    ]
+    with pytest.raises(ValueError, match="different MRIs"):
+        manifest.assign_mri_ids(rows)

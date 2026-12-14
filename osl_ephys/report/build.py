@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from osl_ephys.pipeline import manifest
 from osl_ephys.pipeline.layout import make_layout
 from osl_ephys.report import content
 from osl_ephys.report.figures import read_json
@@ -188,7 +189,9 @@ def complete_sessions(sessions: list[dict], outdir: Path | None) -> list[dict]:
     out = []
     for session in sessions:
         session = dict(session)
-        if outdir is not None and not {"subject", "head_model_id"} <= set(session):
+        if outdir is not None and not {"subject", "head_model_id", "mri_id"} <= set(
+            session
+        ):
             from osl_ephys.pipeline.chain import recorded_session
 
             for key, value in recorded_session(
@@ -209,13 +212,14 @@ def copy_plots(sessions: list[dict], qc_dir: Path, outdir: Path) -> None:
     were last copied are skipped."""
     layout = make_layout(outdir)
     copies = []
-    for subject in sorted({s["subject"] for s in sessions}):
-        surfaces_dir = layout.surfaces_dir({"id": subject, "subject": subject})
+    # Once per MRI (a subject's, or each of a subject's several)
+    for mri, members in manifest.by_mri(sessions).items():
+        surfaces_dir = layout.surfaces_dir(members[0])
         for name in ("surfaces", "mni_registration"):
             copies.append(
                 (
                     surfaces_dir / f"{name}.png",
-                    qc_dir / "surfaces" / subject / f"{name}.webp",
+                    qc_dir / "surfaces" / mri / f"{name}.webp",
                 )
             )
     for head_model in sorted({s["head_model_id"] for s in sessions}):
@@ -547,12 +551,8 @@ def surfaces_view(stage, sessions, qc_dir, outdir):
     """The per-subject part of a coreg stage: the surfaces of each subject's
     MRI and their registration to MNI space."""
     rows = []
-    for subject, members in _group(sessions, ["subject"]).items():
-        surfaces_dir = (
-            make_layout(outdir).surfaces_dir({"id": subject, "subject": subject})
-            if outdir
-            else None
-        )
+    for subject, members in manifest.by_mri(sessions).items():
+        surfaces_dir = make_layout(outdir).surfaces_dir(members[0]) if outdir else None
         reg = (
             read_json(surfaces_dir / "mni_registration.json") if surfaces_dir else None
         ) or {}

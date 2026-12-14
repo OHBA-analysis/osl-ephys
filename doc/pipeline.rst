@@ -44,11 +44,19 @@ with one row per session:
     The recording.
 ``smri_file``
     The structural MRI, for source reconstruction. Without one, the MNI152
-    template brain is used.
+    template brain is used. A subject can have several, e.g. one per visit
+    in a longitudinal study: the surfaces are made once per MRI, and the
+    sessions that have the same ``smri_file`` share them.
+``mri_id`` (optional)
+    The name of a session's MRI, for its surfaces folder. By default it is
+    the subject; for a subject with several MRIs it is
+    ``<subject>_ses-<visit>`` when each MRI belongs to one ``visit``, else
+    ``<subject>_<MRI file name>``.
 ``head_model_id`` (optional)
     Sessions with the same value share one coregistration and forward
     model, e.g. when every session of a subject uses the same template
-    head shape. By default each session has its own.
+    head shape. By default each session has its own. Sessions that share a
+    head model must have the same MRI.
 
 Any other column is information about the session, e.g. age, group or
 condition. The GLM steps use these columns as covariates.
@@ -407,8 +415,9 @@ The rules behind it:
   folders, and they are made once. The beamformer filters are always the
   session's own: ``source_recon/<id>/``. With the default head model (the
   ``id``), the forward model and the filters are in the same folder.
-- The surfaces of a structural MRI are made once per subject, in the coreg
-  stage's ``surfaces/<subject>/`` folder. For the FreeSurfer route this
+- The surfaces of a structural MRI are made once per MRI, in the coreg
+  stage's ``surfaces/<subject>/`` folder (``surfaces/<mri_id>/`` for a
+  subject with several MRIs). For the FreeSurfer route this
   ``surfaces/`` folder is FreeSurfer's ``SUBJECTS_DIR``.
 - A group stage writes its results to its folder; with ``by``, a subfolder
   per unit (``<stage>/sub-01/``). The sign-flipped data is the exception: it

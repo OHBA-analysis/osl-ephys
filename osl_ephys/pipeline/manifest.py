@@ -8,6 +8,9 @@ A manifest is a list of dicts, one per session, with these columns:
   sessions.
 - ``raw_file``: the raw recording, for ``preproc``.
 - ``smri_file``: the structural MRI, for surface extraction.
+- ``mri_id``: which of a subject's MRIs a session uses, for the surfaces
+  (one folder per MRI); set by :func:`assign_mri_ids` (the subject, or for
+  a subject with several MRIs the subject and the MRI's visit or file name).
 - ``preproc_file``: the preprocessed file, when it is not at the standard
   location under ``outdir``.
 - ``epoch_file``, ``pos_file``, ``elc_file``, ``localizer_file``: optional
@@ -28,6 +31,8 @@ sessions.
 from __future__ import annotations
 
 import csv
+import os
+import re
 from collections import OrderedDict
 from pathlib import Path
 
@@ -254,6 +259,108 @@ def add_covariates(
 def columns(sessions: list[dict]) -> set:
     """The columns any session has."""
     return {key for row in sessions for key in row}
+
+
+def _plain_label(value) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", str(value))
+
+
+def _mri_stem(path) -> str:
+    name = Path(path).name
+    for suffix in (".nii.gz", ".nii", ".mgz"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+    return re.sub(r"[^A-Za-z0-9-]", "", name)
+
+
+def assign_mri_ids(sessions: list[dict], recorded=None) -> list[dict]:
+    """Give each session an ``mri_id``: which of its subject's structural
+    MRIs it uses. Surface extraction runs once per MRI, and the surfaces go
+    to a folder named after it.
+
+    - A subject with one MRI (the usual case): its subject, as before.
+    - A subject with several (e.g. a longitudinal study with an MRI per
+      visit): ``<subject>_ses-<visit>`` if each MRI belongs to one visit
+      (the ``visit`` column), else ``<subject>_<MRI file name>``. Sessions
+      with the same ``smri_file`` share it.
+
+    A session that already has an ``mri_id`` keeps it, and so does one
+    whose record has one (``recorded``: the ``mri_id`` an earlier run gave
+    each session id), when its subject has one MRI in this run: a later
+    run of some of the sessions then finds the same surfaces.
+
+    Parameters
+    ----------
+    sessions : list of dict
+        The sessions.
+    recorded : dict, optional
+        ``{id: mri_id}`` from earlier runs.
+
+    Returns
+    -------
+    sessions : list of dict
+        The sessions (changed in place), with ``mri_id``.
+
+    Raises
+    ------
+    ValueError
+        If sessions that share a head model (``head_model_id``) have
+        different MRIs.
+    """
+    recorded = recorded or {}
+    for subject, rows in by_subject(sessions).items():
+        mris = OrderedDict()
+        for row in rows:
+            if row.get("smri_file") and not row.get("mri_id"):
+                mris.setdefault(os.path.realpath(row["smri_file"]), []).append(row)
+        if len(mris) <= 1:
+            for row in rows:
+                row.setdefault("mri_id", recorded.get(row["id"]) or subject)
+            continue
+        visits = [{r.get("visit") for r in members} for members in mris.values()]
+        by_visit = all(len(v) == 1 and None not in v for v in visits) and len(
+            {next(iter(v)) for v in visits}
+        ) == len(mris)
+        names = {}
+        for i, (mri, members) in enumerate(mris.items()):
+            if by_visit:
+                visit = re.sub(r"^ses-", "", str(members[0]["visit"]))
+                name = f"{subject}_ses-{_plain_label(visit)}"
+            else:
+                name = f"{subject}_{_mri_stem(mri)}"
+                if name in names.values():
+                    name = f"{name}{i + 1}"
+            names[mri] = name
+            for row in members:
+                row["mri_id"] = name
+        for row in rows:
+            row.setdefault("mri_id", subject)
+    # A head model is made from one MRI
+    head_models = OrderedDict()
+    for row in sessions:
+        if row.get("head_model_id") and row.get("smri_file"):
+            head_models.setdefault(row["head_model_id"], set()).add(row["mri_id"])
+    shared = {h: sorted(m) for h, m in head_models.items() if len(m) > 1}
+    if shared:
+        head_model, mris = next(iter(shared.items()))
+        raise ValueError(
+            f"The sessions of head model '{head_model}' have different MRIs "
+            f"({', '.join(mris)}); a head model is made from one MRI. Give these "
+            "sessions different head_model_id values (e.g. per visit)."
+        )
+    return sessions
+
+
+def by_mri(sessions: list[dict]) -> OrderedDict:
+    """Sessions grouped by the MRI they use (``mri_id``, else the subject),
+    in order of first appearance: the units of the steps that run once per
+    subject's MRI (surface extraction)."""
+    groups = OrderedDict()
+    for row in sessions:
+        groups.setdefault(
+            row.get("mri_id") or row.get("subject", row["id"]), []
+        ).append(row)
+    return groups
 
 
 def by_subject(sessions: list[dict]) -> OrderedDict:
