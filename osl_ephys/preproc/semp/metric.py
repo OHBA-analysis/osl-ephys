@@ -23,9 +23,9 @@ EEG_BANDS = {
 class EEGTracer:
     """A class to trace the evolution of EEG signal statistics across preprocessing steps.
 
-    Attributes:
-        checkpoints (list): A list of dicts containing checkpoint names and computed statistics.
-        functions (dict): A mapping of statistic names to functions that compute them.
+    ``checkpoints`` is a list of dicts holding the checkpoint names and the
+    statistics computed there, and ``functions`` maps the names of the
+    statistics to the functions that compute them.
     """
 
     def __init__(self, **kwargs):
@@ -161,7 +161,8 @@ def psd_band_ratio(psd, band1, fn1, band2=None, fn2=None):
     Returns:
         np.ndarray: The ratio of the statistic in band1 to the statistic in band2.
 
-    Usage example for osl preprocess config:
+    Usage example for osl preprocess config::
+
         SLICE_FREQ = 1/0.07  # Hz, frequency for the first slice in init_tracer
         config = {'preproc': [{"init_tracer": {
             'psd_slice': partial(psd_band_ratio, band1=[SLICE_FREQ-1, SLICE_FREQ+1], band2='beta', fn1=np.mean),
@@ -217,7 +218,8 @@ def psd_band_stat(psd, band, fn=np.mean):
     for its tight slice-harmonic windows; the ``Spectrum``/``fn`` flexibility is
     why the tracer metrics use ``psd_band_stat``.
 
-    Usage example:
+    Usage example::
+
         config = {'preproc': [{"init_tracer": {
             'psd_alpha_mean': partial(psd_band_stat, band='alpha', fn=np.mean),
             'psd_kurtosis': partial(psd_band_stat, band=[1,40], fn=kurtosis)

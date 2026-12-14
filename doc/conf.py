@@ -13,7 +13,6 @@ import os
 import shutil
 import sys
 
-from sphinx_gallery.sorting import FileNameSortKey
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -61,7 +60,7 @@ sphinx_gallery_conf = {
     # The tutorials need datasets that are not available on the docs build
     # machine, so they are rendered without being executed
     "plot_gallery": "False",
-    "within_subsection_order": FileNameSortKey,  # Build in alphabetical order of the filenames
+    "within_subsection_order": "FileNameSortKey",  # Build in alphabetical order of the filenames
 }
 
 # The suffix of source filenames.

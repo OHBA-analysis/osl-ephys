@@ -10,16 +10,15 @@ automatic path.
 
 The one wrapper that remains inline is semp-specific:
 
-* ``slice_reject`` --- flags the components of the **already-fitted** ICA
-                       (``dataset['ica']`` from ``ica_raw``) that carry the
-                       residual slice-timing artifact, and applies. Needs the
-                       ``slice_interval`` / ``tr_interval`` keys that the
-                       project ``initialize`` extra_func adds to ``dataset``.
+* ``slice_reject`` flags the components of the **already-fitted** ICA
+  (``dataset['ica']`` from ``ica_raw``) that carry the residual slice-timing
+  artifact, and applies. It needs the ``slice_interval`` / ``tr_interval``
+  keys that the project ``initialize`` extra_func adds to ``dataset``.
 
 Two ICA paths, end to end
 -------------------------
 There are two ways an ICA solution gets fitted, its bad components chosen, and
-finally applied. They differ in *who fits* and *who chooses the bad ICs*:
+finally applied. They differ in *who fits* and *who chooses the bad ICs*::
 
     stage             | auto (sr_auto)                  | manual (sr_manual)
     ------------------|---------------------------------|---------------------------

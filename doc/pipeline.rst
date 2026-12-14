@@ -159,7 +159,7 @@ written in. ``meta`` holds the event codes (for finding events and
 epoching) and version checks.
 
 MaxFilter: licensed or MNE
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Signal space separation (SSS) of Elekta/MEGIN recordings is the
 ``maxfilter`` section, with its one step, ``maxfilter``. Its ``program``

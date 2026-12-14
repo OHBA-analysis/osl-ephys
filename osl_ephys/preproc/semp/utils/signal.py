@@ -1,11 +1,11 @@
 """EEG signal-level helpers the preprocessing wrappers stand on.
 
-- ``pearson_corr``    -- windowed correlation against a template (used by
-                         ``correct_trigger``).
-- ``correct_trigger`` -- de-jitter periodic triggers by aligning each to one
-                         template (``create_epoch`` fixed mode).
-- ``mne_epoch2raw``   -- write processed epochs back into a Raw without the
-                         epoch-overlap edge artifact (``epoch_aas`` / ``epoch_obs``).
+- ``pearson_corr``: windowed correlation against a template (used by
+  ``correct_trigger``).
+- ``correct_trigger``: de-jitter periodic triggers by aligning each to one
+  template (``create_epoch`` fixed mode).
+- ``mne_epoch2raw``: write processed epochs back into a Raw without the
+  epoch-overlap edge artifact (``epoch_aas`` / ``epoch_obs``).
 """
 
 import copy
@@ -27,7 +27,9 @@ def correct_trigger(
 ):
     """
     Correct all trigger event to **one template** using Pearson correlation.
+
     The aim is to prevent trigger jitter that can occur due to various factors, mainly asynchronous EEG-fMRI recording.
+
     Parameters
     ----------
     raw : mne.io.Raw
@@ -46,6 +48,7 @@ def correct_trigger(
         The channel to use for the correction. Default is 0.
     hwin : int, optional
         The half window size for the best trigger searching. Default is 30 (timepoints).
+
     Returns
     -------
     corrected_events : np.ndarray
@@ -96,8 +99,10 @@ def correct_trigger(
 
 def mne_epoch2raw(epoch, raw, ndarray=None, tmin=0, overwrite="new", picks="eeg"):
     """Convert an mne.Epochs object to an mne.RawArray object by overwriting the raw data.
+
     An easier way to realize this is to 1) use mne.Epochs.get_data() to get the data in ndarray format, 2) reshape, and then 3) use mne.io.RawArray to create a new Raw object. However, this approach is dangerous if the epoch data have overlapping time windows, which is common in BCG correction, or FASTER GA correction. In this case artifact would appear at the edge of concatenated epochs.
     Instead, this function directly overwrites the data in the raw object, which can avoid the edge artifact issue. The overwrite parameter specifies the behavior when overwriting the raw data. 'new' means the epoch with a larger index will overwrite the epoch with a smaller index, while 'even' means the datapoint closer to the event onset will be retained.
+
     Parameters
     ----------
     epoch : mne.Epochs
@@ -110,15 +115,18 @@ def mne_epoch2raw(epoch, raw, ndarray=None, tmin=0, overwrite="new", picks="eeg"
         The start time of the epoch relative to the event onset, in seconds. Default is 0.
     overwrite : str, optional
         Specifies the behavior when overwriting the raw data. Default is 'new'.
-        'new' : The epoch with a larger index will overwrite the epoch with a smaller index.
-        'even' : The datapoint closer to the event onset will be retained.
-        'obs' : early dirty epochs. for first 11 epochs, use new, for the rest, use even. This is following the OBS method in Niazy05.
+
+        - 'new': the epoch with a larger index overwrites the epoch with a smaller index.
+        - 'even': the datapoint closer to the event onset is retained.
+        - 'obs': for the first 11 (dirty) epochs as 'new', for the rest as 'even', following the OBS method in Niazy05.
     picks : str, optional
         The channels to include in the conversion. Default is 'eeg'. Would raise an AssertionError if the number of channels in the ndarray object does not match the number of channels in "picks" in the raw object.
+
     Returns
     -------
     raw : mne.io.Raw
         The mne.Raw object with the epoched data overwritten.
+
     Raises
     ------
     AssertionError

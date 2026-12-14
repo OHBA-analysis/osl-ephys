@@ -59,7 +59,7 @@ _STAGE_OPTIONS = ("steps", "name", "input", "by", "missing", "save")
 class Stage:
     """One visit to a section of the config.
 
-    Attributes
+    Parameters
     ----------
     section : str
         The section whose steps the stage runs.

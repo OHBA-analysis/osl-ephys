@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Tiny HTTP server for ICA review - serves files AND saves label.txt + bads.txt.
+"""Tiny HTTP server for ICA review: serves the review pages and saves
+``label.txt`` and ``bads.txt``.
 
-Usage (run from the ICA root folder, i.e. the folder containing subject dirs):
+In a pipeline run, ``osl-ephys ica review <outdir> --browser`` starts it.
+To serve review pages made outside a pipeline, run it from the folder that
+holds a folder of pages per subject::
 
-    osl-ica-review [port] [--host HOST]                     # console_script
     python -m osl_ephys.preproc.ica.manual.review_server [port] [--host HOST]
 
-By default the server binds to ``127.0.0.1`` so only browsers on the same
-machine can hit the save endpoints. Pass ``--host 0.0.0.0`` if you really
-want to expose the review page on the network (the save endpoints write
-files inside the cwd; see _safe_relpath below for the path-traversal guard
-that protects against ``POST /../etc/save_label`` style attacks).
+and open ``http://localhost:<port>/<subject>/single_ic.html``.
 
-Then open:  http://localhost:<port>/<subject>/single_ic.html
+By default the server binds to ``127.0.0.1``, so only browsers on the same
+machine can reach the save endpoints. Pass ``--host 0.0.0.0`` to expose the
+pages on the network (the save endpoints only write inside the served
+folder; ``_safe_relpath`` guards against path traversal such as
+``POST /../etc/save_label``).
 
-POST endpoints (per-subject):
-    /<subject>/save_label  -> writes /<subject>/label.txt
-    /<subject>/save_bads   -> writes /<subject>/bads.txt
-All other requests are served as static files (same as python -m http.server).
+The save endpoints, per subject: ``POST /<subject>/save_label`` writes
+``<subject>/label.txt`` and ``POST /<subject>/save_bads`` writes
+``<subject>/bads.txt``. All other requests are served as static files, as
+by ``python -m http.server``.
 
 The pipeline keeps the labels with the session's ICA rather than with the
 pages (``create_server(..., label_file=...)``): the pages still ask for

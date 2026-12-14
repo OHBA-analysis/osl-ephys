@@ -33,76 +33,57 @@ from .io import write_label_txt
 
 
 def manual_ica(dataset, userargs):
-    """Fit ICA on raw EEG/MEG data and save per-IC diagnostic SVGs for
+    """Fit ICA on raw EEG/MEG data and save per-IC diagnostic figures for
     manual review.
 
-    ``dataset`` keys
-    ----------------------------------------------------------
-    Required:
-      ``raw``     : ``mne.io.Raw``  --- the data to decompose.
-      ``subject`` : str             --- subject ID. Must be set by an
-                                        upstream extra_func; see the README
-                                        for the rationale (NB: passing
-                                        ``subject`` via userargs is
-                                        explicitly rejected).
+    Parameters
+    ----------
+    dataset : dict
+        Needs ``raw`` (the data to decompose) and ``subject`` (the session
+        id in a pipeline run; outside one it must be set by an earlier
+        step, not by userargs, as one userargs dict is shared by every
+        session of a batch). ``target_pth`` is where the review pages go
+        when ``outdir`` is not given (``target_pth/ica/<subject>/``).
+        With ``slice_interval`` and ``tr_interval`` (in seconds; EEG-fMRI
+        only), each component is also scored for residual gradient
+        artifact: a PSD peak at a slice harmonic, relative to its local
+        median and to the strongest other peak, with both thresholds to
+        pass. Without them the GA score is skipped.
+    userargs : dict
+        The options in
+        :data:`osl_ephys.preproc.ica.manual.config.DEFAULT_USERARGS` (any
+        other key raises a KeyError):
 
-    Optional:
-      ``target_pth`` : str | Path
-          Used as a fallback when ``userargs['outdir']`` is not given;
-          IC review pages land at ``target_pth / 'ica' / subject /``.
-      ``slice_interval`` : float (seconds, EEG-fMRI only)
-      ``tr_interval``    : float (seconds, EEG-fMRI only)
-          Together these enable an *additional* per-IC residual gradient-
-          artifact (GA) score: a PSD peak at a slice harmonic
-          (1/slice_interval and multiples) relative to its local median and
-          the strongest non-harmonic peak. One harmonic must pass both
-          thresholds to trigger the GA review flag.
-          Only useful for EEG-fMRI data --- if either key is absent the GA
-          score is silently skipped (no ``GA L/G`` in the scores
-          bar; the GA threshold userargs have no effect).
+        - ``n_components``, ``method``, ``max_iter``, ``seed``,
+          ``l_freq``, ``picks``: the ICA fit.
+        - ``ecg_ch``, ``eog_ch``: the ECG and EOG channels (picked from
+          ``raw.info`` if not given).
+        - ``ecg_threshold``: the CTPS threshold for ECG (0.3, as MNE;
+          the EEG-fMRI examples use 0.1). ``eog_threshold``: the
+          absolute Pearson correlation for EOG (0.35).
+        - ``ga_local_threshold``, ``ga_dominance_threshold``: the two
+          gradient-artifact thresholds.
+        - ``seg_len``, ``spec_type``, ``spec_freq_max``,
+          ``psd_resolution``, ``zoom_window``, ``latex_mode``: the
+          figures.
+        - ``outdir``: the root of the review pages (a folder per session
+          underneath). In a pipeline run they go in
+          ``qc/ica_review/<id>/``.
 
-    Outputs written into ``dataset``:
-      ``ica`` : ``mne.preprocessing.ICA``  --- the fitted decomposition.
-                the pipeline saves it with the session's data
-                (``preproc/<id>/<id>_ica.fif``).
+    Returns
+    -------
+    dataset : dict
+        With ``ica``, the fitted decomposition, which the pipeline saves
+        with the session's data (``preproc/<id>/<id>_ica.fif``).
 
-    ``userargs`` schema
-    -------------------
-    The full schema lives in ``osl_ephys.preproc.ica.manual.config.DEFAULT_USERARGS``;
-    it is enforced strict --- any unknown key raises a clear KeyError.
-    Highlights:
-
-      n_components, method, max_iter, seed, l_freq, picks  --- ICA fit.
-      ecg_ch, eog_ch                                       --- channel selectors
-                                                               (auto-pick from
-                                                               ``raw.info`` if
-                                                               not given).
-      ecg_threshold, eog_threshold                         --- physiological thresholds.
-          ECG uses a fixed CTPS threshold of 0.3, matching current MNE.
-          EEG-fMRI examples explicitly use 0.1.
-          EOG uses absolute Pearson correlation (default 0.35), not a z-score.
-      ga_local_threshold, ga_dominance_threshold           --- two-gate GA thresholds.
-      seg_len, spec_type, spec_freq_max,
-        psd_resolution, zoom_window, latex_mode            --- plotting knobs.
-      outdir                                               --- IC review root
-                                                               (per-subject
-                                                               subdirs created
-                                                               underneath).
-
-    Output layout
-    -------------
-    Per-IC SVG (3 rows in the main 12x5 figure):
-      Row 1: topomap | segment image + ERP/ERF
-      Row 2: spectrum | variance scatter + KDE histogram
-      Row 3: full IC timecourse
-
-    Plus a 12x1 zoom-window SVG per IC per ``zoom_window``-s chunk, an
-    axisless "clean" strip used by the between-IC compare view, a square
-    topomap SVG (also for the compare view), and clean strips per
-    supplementary channel (ECG / EOG / EMG). ECG / EOG / GA scores are
-    embedded in the review HTML's color-coded scores bar (the GA part
-    is omitted entirely if ``slice_interval`` / ``tr_interval`` were not
-    in ``dataset``).
+    Notes
+    -----
+    Each component gets a figure with its topography and ERP/ERF, its
+    spectrum and variance, and its time course; zoomed time courses of
+    ``zoom_window`` seconds; and a clean strip and square topography for
+    the page that compares components, with clean strips of the ECG, EOG
+    and EMG channels. The ECG, EOG and GA scores are shown in each
+    component's color-coded scores bar.
     """
     userargs = proc_userargs(userargs, DEFAULT_USERARGS)
     ecg_threshold = userargs["ecg_threshold"]
@@ -541,11 +522,19 @@ def apply_ica(dataset, userargs):
     must carry ``subject`` and ``target_pth`` (set by the project's
     ``initialize``), and ``bad_ics`` is needed.
 
-    Userargs:
-      - bad_ics (list[int]): the components to remove, instead of the
-        review's labels.
-      - load_from_disk (bool): force a reload of the saved ICA even if one is
-        already on ``dataset['ica']`` (default False).
+    Parameters
+    ----------
+    dataset : dict
+        The session's data.
+    userargs : dict
+        ``bad_ics`` (list of int): the components to remove, instead of
+        the review's labels. ``load_from_disk`` (bool): reload the saved
+        ICA even if ``dataset['ica']`` has one (default False).
+
+    Returns
+    -------
+    dataset : dict
+        With the components removed from ``raw``.
     """
     from osl_ephys.preproc.ica.manual.apply import record_review
 
