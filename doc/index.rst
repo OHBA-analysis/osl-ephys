@@ -45,6 +45,7 @@ Contents
    Documentation <documentation>
    How the pipeline works <pipeline>
    FAQ <faq>
+   Coming from osl-ephys 2 <coming_from_v2>
    API Reference <autoapi/osl_ephys/index>
 
 

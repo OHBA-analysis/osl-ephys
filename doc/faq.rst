@@ -6,6 +6,8 @@ Frequently Asked Questions (FAQ)
 
 If you have a question that's not listed here, please submit an issue to the `GitHub repository <https://github.com/OHBA-analysis/osl-ephys/issues>`_.
 
+Used osl-ephys version 2 before? See :doc:`coming_from_v2` for what changed and how to move an analysis to version 3.
+
 Installation
 ------------
 
