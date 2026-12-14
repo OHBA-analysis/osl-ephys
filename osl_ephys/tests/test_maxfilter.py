@@ -66,3 +66,54 @@ def test_the_step_in_a_dry_run(tmp_path, capsys):
     assert dataset["maxfilter_file"].endswith("_proc-tsss.fif")
     printed = capsys.readouterr().out
     assert "-autobad on" in printed and "-st 10" in printed
+
+
+def test_the_maxfilter_output_in_the_bids_layout(tmp_path):
+    # MaxFilter's output goes in the session's data folder with BIDS's proc
+    # entity (computed without running MaxFilter)
+    from osl_ephys.pipeline.bids import BIDSLayout
+
+    raw_file = "/raw/sub-01/ses-meg/meg/sub-01_ses-meg_task-rest_run-01_meg.fif"
+    session = {
+        "id": "sub-01_ses-meg_task-rest_run-01",
+        "subject": "sub-01",
+        "visit": "meg",
+        "task": "rest",
+        "run": "01",
+        "raw_file": raw_file,
+    }
+    stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
+    folder = BIDSLayout(tmp_path).stage_paths(session, stage)["session_dir"]
+    assert folder == tmp_path / "sub-01" / "ses-meg" / "meg"
+    assert output_file(raw_file, str(folder), tsss=True) == str(
+        folder / "sub-01_ses-meg_task-rest_run-01_proc-tsss_meg.fif"
+    )
+
+
+def test_the_mne_maxwell_filter_step():
+    import mne
+    import pytest
+
+    from osl_ephys.maxfilter.mne_maxwell import calibration_files
+    from osl_ephys.preproc.steps import maxwell_filter
+
+    raw = mne.io.read_raw_fif(files.test_data.elekta, verbose=False)
+    dataset = maxwell_filter({"raw": raw}, {"tsss": True, "st": 4})
+    out = dataset["raw"]
+    # MNE records the SSS in the data, as MaxFilter does
+    assert out.info["proc_history"][0]["max_info"]["sss_info"]
+    assert out.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
+    assert len(out.ch_names) == len(raw.ch_names)
+    with pytest.raises(ValueError, match="Unknown scanner"):
+        calibration_files("Triux")
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        calibration_files(cal="/no/sss_cal.dat")
+    # The OHBA presets are the maxfilter step's (only on the OHBA computers)
+    assert calibration_files("VectorView") == (None, None)
+    # MNE's names for the options
+    out = maxwell_filter({"raw": raw}, {"st_duration": 4, "autobad": False})["raw"]
+    assert out.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
+    # The step of a config is this one
+    from osl_ephys.pipeline import registry
+
+    assert registry.registered("preproc")["maxwell_filter"].func is maxwell_filter

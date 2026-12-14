@@ -108,7 +108,10 @@ The config
 The pipeline has six **sections**, one for each kind of processing:
 
 ``maxfilter``
-    MaxFilter, for Elekta/MEGIN recordings.
+    MaxFilter, for Elekta/MEGIN recordings, on the computer with the
+    MaxFilter licence. Without a licence, the ``maxwell_filter`` step of
+    ``preproc`` does the same with MNE-Python and takes the same options
+    (``scanner: Neo``, ``tsss``, ``movecomp``, ...).
 ``preproc``
     Preprocessing: filtering, bad segment and channel detection, ICA,
     epoching, and first-level GLMs.
