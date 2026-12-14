@@ -152,6 +152,44 @@ The sections always run in the order above, whatever order they are
 written in. ``meta`` holds the event codes (for finding events and
 epoching) and version checks.
 
+MaxFilter: licensed or MNE
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Signal space separation (SSS) of Elekta/MEGIN recordings can run with
+either program; which one is chosen by where the config puts it:
+
+- **MEGIN's MaxFilter** (licensed): the ``maxfilter`` step of the
+  ``maxfilter`` section. It runs the ``maxfilter`` program on the
+  recording's file, so it must run on the computer that has the licence,
+  and writes a new file in ``maxfilter/<id>/`` (named with BIDS's
+  ``proc`` entity: ``sub-01_task-rest_meg.fif`` becomes
+  ``sub-01_task-rest_proc-tsss_meg.fif``) that the ``preproc`` section then
+  reads.
+- **MNE-Python** (no licence needed): the ``maxwell_filter`` step, as the
+  first step of the ``preproc`` section. It works on the data in memory,
+  before any filtering, and its result is part of the preprocessed file.
+
+They take the same options, with the same names and defaults:
+
+.. code-block:: yaml
+
+   # MaxFilter, on the computer with the licence
+   maxfilter:
+     - maxfilter: {scanner: Neo, mode: multistage, tsss: true, movecomp: true}
+
+   # The same with MNE
+   preproc:
+     - maxwell_filter: {scanner: Neo, tsss: true, movecomp: true}
+     - filter: {l_freq: 1, h_freq: 45}
+
+``scanner`` picks the fine-calibration and cross-talk files of an OHBA
+scanner (``VectorView2`` or ``Neo``); elsewhere, give them as ``cal`` and
+``ctc``. ``maxwell_filter`` finds the bad channels first (``autobad``, on
+by default, as MaxFilter's ``mode: multistage``), and takes MNE's other
+options too (see :func:`osl_ephys.maxfilter.mne_maxwell.maxwell_filter`).
+The two give close but not identical results, so use one for a whole
+study.
+
 
 Running a section more than once: stages
 ----------------------------------------
