@@ -2,22 +2,21 @@
 
 Layout
 ------
-- top level (this package) --- the preprocessing wrappers that slot into
-  osl-ephys's ``run_proc_chain`` / ``run_proc_batch`` (``epoch_aas``,
-  ``epoch_obs``, ``slice_reject`` ...), plus ``metric`` (EEGTracer / psd
-  bands). (``garbage.py`` is dead scratch, never imported.)
+- top level (this package) --- the preprocessing steps that slot into
+  an osl-ephys config (``epoch_aas``, ``epoch_obs``, ``slice_reject`` ...),
+  run by :func:`osl_ephys.pipeline.run_chain` and
+  :func:`osl_ephys.pipeline.run_batch`, plus ``metric`` (EEGTracer / psd
+  bands).
 - ``vis`` --- user-facing plotting you call directly: ``psd_plot`` /
   ``temp_plot`` / ``temp_plot_diff`` / ``pcs_plot``.
 - ``utils`` --- the internal support layer the wrappers stand on, split by
   concern: ``util`` (config / dataset schema), ``io`` (pickle + raw loaders),
   ``signal`` (``correct_trigger`` / ``mne_epoch2raw`` / ``pearson_corr``),
-  and re-exports of ``metric`` / ``log_or_print``. (File *lookup* is handled by
-  the standalone ``osl_pathfinder.Pathfinder``.)
+  and re-exports of ``metric`` / ``log_or_print``.
 
-There is no ``batch`` re-export any more: every wrapper is registered as
-a step in ``osl_ephys.preproc.steps``, so the plain
-``osl_ephys.preproc.run_proc_batch`` resolves them by name -- import it
-from there directly.
+Every wrapper is registered as a step of the ``preproc`` section (see
+``osl_ephys.preproc.steps``), so a config names them like any other step
+and :func:`osl_ephys.pipeline.run_batch` runs them.
 
 Group-level / source-space figure and statistics code (the old ``visualize``
 subpackage: power maps, GLM cluster stats, parcel PSD, and the ``parcel_plot``
@@ -25,9 +24,6 @@ nibabel/nilearn surface helpers) no longer lives here --- it is project-level
 analysis code, not part of the preprocessing package, and pulled heavy deps
 (seaborn / glmtools / nilearn) into every ``import semp``.
 
-The original ``semp`` package detected ``osl-ephys`` as an optional dep.
-That guard is gone here --- this *is* osl-ephys --- so the import path is
-unconditional and the legacy ``HAS_OSLE`` flag is no longer exported.
 """
 
 from . import utils
@@ -43,8 +39,6 @@ from .utils import (
     SingletonEEG,
 )
 from .metric import EEGTracer, psd_band_ratio, psd_band_stat, mean_psd_in_band
-
-# garbage.py is dead scratch code (never imported); not part of the package API.
 
 # The project ``initialize`` extra_func is NOT provided by semp -- copy the
 # template from the semp EEG-fMRI tutorial and adapt it to your acquisition.

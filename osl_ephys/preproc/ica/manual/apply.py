@@ -13,7 +13,12 @@ two runs.
 Command line
 ------------
 
-    osl-ica-apply <ica_root> <raw_root> [subject ...] [--overwrite]
+``osl-ephys ica apply`` (:mod:`osl_ephys.preproc.ica.apply`) applies the
+labels of a pipeline run, finding each session's files from its records.
+The paths below are those of :func:`main`, for a folder of review pages
+and preprocessed files outside a pipeline run::
+
+    python -m osl_ephys.preproc.ica.manual.apply <ica_root> <raw_root> [subject ...] [--overwrite]
 
 Paths
 -----
@@ -233,9 +238,9 @@ def main():
     subjects = args.subjects or sorted(
         d.name for d in ica_root.iterdir() if d.is_dir() and (d / "label.txt").exists()
     )
-    print(f"[osl-ica-apply] {len(subjects)} subject(s)")
+    print(f"[ica apply] {len(subjects)} subject(s)")
     if not subjects:
-        print("[osl-ica-apply] no subjects to process")
+        print("[ica apply] no subjects to process")
         return 1
 
     n_done = n_skip = 0
@@ -257,7 +262,7 @@ def main():
         else:
             n_skip += 1
     print(
-        f"[osl-ica-apply] {n_done} processed, {n_skip} skipped "
+        f"[ica apply] {n_done} processed, {n_skip} skipped "
         f"in {time.time() - t0:.1f} s"
     )
     return 1 if n_skip else 0

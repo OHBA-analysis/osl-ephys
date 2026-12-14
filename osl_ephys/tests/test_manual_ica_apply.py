@@ -160,7 +160,7 @@ def test_cli_exits_nonzero_when_requested_subject_is_skipped(
         sys,
         "argv",
         [
-            "osl-ica-apply",
+            "apply.py",
             str(tmp_path),
             str(tmp_path),
             "missing",

@@ -335,8 +335,8 @@ def _resolve_subject_and_outdir(dataset, userargs):
     """Pick (subject, ica_outdir) from ``dataset['subject']`` and userargs.
 
     The subject ID **must** come from ``dataset['subject']`` --- never from
-    userargs and never auto-derived. Rationale: osl-ephys's
-    ``run_proc_batch`` shares a single config (and therefore a single
+    userargs. In a pipeline run it is the session id. Rationale: osl-ephys's
+    ``run_batch`` shares a single config (and therefore a single
     ``userargs`` dict) across every subject in the batch, so a userargs
     ``subject`` would silently overwrite every subject's review folder
     with the first subject's ID. The caller is expected to add
@@ -356,7 +356,7 @@ def _resolve_subject_and_outdir(dataset, userargs):
             "manual_ica needs dataset['subject'] to be set by an upstream "
             "extra_func. Do not pass 'subject' via userargs --- the same "
             "userargs dict is shared across every subject in a "
-            "run_proc_batch, so a userargs subject would clobber every "
+            "run_batch, so a userargs subject would clobber every "
             "subject's review folder."
         )
 

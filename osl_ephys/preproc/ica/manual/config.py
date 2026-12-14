@@ -48,7 +48,7 @@ DEFAULT_USERARGS = {
     # set in batch userargs because it's the *root*, not subject-keyed. If
     # None, falls back to dataset['target_pth']/'ica', then cwd.
     # NB: 'subject' is *deliberately* NOT a userarg (proc_userargs strict
-    # mode will reject it) --- run_proc_batch shares one userargs dict
+    # mode will reject it) --- run_batch shares one userargs dict
     # across all subjects, so a userargs subject would clobber every
     # subject's review folder. Set dataset['subject'] in an upstream
     # extra_func instead.

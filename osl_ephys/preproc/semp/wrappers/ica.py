@@ -29,8 +29,8 @@ finally applied. They differ in *who fits* and *who chooses the bad ICs*:
                       |   (EOG/ECG) + slice_reject      |   browser (label.txt)
                       |   (slice harmonics), unioned    |
                       |   into ica.exclude              |
-    apply             | slice_reject (apply=True)       | apply_ica / osl-ica-apply
-                      |   -- in-batch, this run's fit   |   (in manual_ica) --
+    apply             | slice_reject (apply=True)       | osl-ephys ica apply, or the
+                      |   -- in-batch, this run's fit   |   apply_manual_ica step --
                       |                                 |   reloads the saved ICA
     ICA lives in      | dataset['ica'] (memory)         | <subject>_ica.fif (disk)
 
