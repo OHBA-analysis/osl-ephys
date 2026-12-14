@@ -49,8 +49,8 @@ def test_output_names_follow_bids():
     )
     assert output_file(
         "x.fif", "out", mode="multistage", tsss=True, trans="default"
-    ) == out("x_proc-tsss+trans.fif")
-    assert output_file("x.fif", "out", mode="cbu") == out("x_proc-tsss+trans.fif")
+    ) == out("x_proc-tsssTrans.fif")
+    assert output_file("x.fif", "out", mode="cbu") == out("x_proc-tsssTrans.fif")
 
 
 def test_the_step_in_a_dry_run(tmp_path, capsys):
@@ -91,23 +91,23 @@ def test_the_maxfilter_output_in_the_bids_layout(tmp_path):
     )
 
 
-def test_the_mne_maxwell_filter_step(tmp_path):
+def test_the_mne_maxwell_filter(tmp_path):
     import mne
     import pytest
 
     from osl_ephys.maxfilter.mne_maxwell import calibration_files
-    from osl_ephys.maxfilter.steps import maxwell_filter
+    from osl_ephys.maxfilter.steps import _mne_options
     from osl_ephys.pipeline import registry
 
     session = {"id": "elekta", "raw_file": str(files.test_data.elekta)}
-    stage = load_config({"maxfilter": ["maxwell_filter"]})["stages"][0]
+    stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
 
     def run(options):
         dataset = {
             "session": session,
             "paths": Layout(tmp_path).stage_paths(session, stage),
         }
-        return maxwell_filter(dataset, options)
+        return maxfilter_step(dataset, {"program": "mne", **options})
 
     # Written to the stage's folder, named as MaxFilter's output
     dataset = run({"tsss": True, "st": 4})
@@ -119,35 +119,57 @@ def test_the_mne_maxwell_filter_step(tmp_path):
     # MNE records the SSS in the data, as MaxFilter does
     assert raw.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
     # MNE's names for the options
-    dataset = run({"st_duration": 4, "autobad": False})
+    dataset = run({"st_duration": 4})
     assert dataset["maxfilter_file"].endswith("_proc-tsss.fif")
+    with pytest.raises(ValueError, match="program must be one of"):
+        run({"program": "elekta"})
+
+    # MaxFilter's options as MNE's: those it has, converted; the others dropped
+    options = _mne_options(
+        {
+            "mode": "multistage",
+            "maxpath": "/neuro/bin/util/maxfilter",
+            "inorder": 7,
+            "origin": [0, 0, 40],
+            "bads": "2233 2312",
+            "headpos": True,
+        }
+    )
+    assert options == {
+        "autobad": True,
+        "int_order": 7,
+        "origin": [0.0, 0.0, 0.04],
+        "bads": ["MEG2233", "MEG2312"],
+        "headpos": True,
+    }
+    assert _mne_options({})["autobad"] is False
+    assert _mne_options({"mode": "cbu"})["trans"] == "default"
+
     with pytest.raises(ValueError, match="Unknown scanner"):
         calibration_files("Triux")
     with pytest.raises(FileNotFoundError, match="does not exist"):
         calibration_files(cal="/no/sss_cal.dat")
-    # The OHBA presets are the maxfilter step's (only on the OHBA computers)
+    # The OHBA presets are the licensed MaxFilter's (only on the OHBA computers)
     assert calibration_files("VectorView") == (None, None)
-    # Both programs are steps of the maxfilter section, and not of preproc
-    assert {"maxfilter", "maxwell_filter"} <= set(registry.registered("maxfilter"))
+    # One step for both programs
+    assert set(registry.registered("maxfilter")) == {"maxfilter"}
     assert "maxwell_filter" not in registry.registered("preproc")
 
 
 def test_save_with_raw_puts_the_file_next_to_the_recording(tmp_path):
     import shutil
 
-    from osl_ephys.maxfilter.steps import maxwell_filter
-
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     raw_file = raw_dir / "sub-01_task-rest_meg.fif"
     shutil.copy(files.test_data.elekta, raw_file)
     session = {"id": "s1", "raw_file": str(raw_file)}
-    stage = load_config({"maxfilter": ["maxwell_filter"]})["stages"][0]
+    stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
     dataset = {
         "session": session,
         "paths": Layout(tmp_path / "out").stage_paths(session, stage),
     }
-    dataset = maxwell_filter(dataset, {"save_with_raw": True, "autobad": False})
+    dataset = maxfilter_step(dataset, {"program": "mne", "save_with_raw": True})
     assert dataset["maxfilter_file"] == str(
         raw_dir / "sub-01_task-rest_proc-sss_meg.fif"
     )

@@ -355,7 +355,7 @@ What can version 3 do that version 2 could not?
   outdir)``), and write a BIDS derivatives dataset (``layout="bids"``),
   with the optional ``mne-bids`` (``pip install osl-ephys[bids]``).
 - **MaxFilter in the config** (the ``maxfilter`` section), with MEGIN's
-  MaxFilter or, without a license, MNE's (the ``maxwell_filter`` step). See
+  MaxFilter or, without a license, MNE's (``program: mne``). See
   "MaxFilter: licensed or MNE" in :doc:`pipeline`.
 - **Simultaneous EEG-fMRI** preprocessing (the SEMP steps) and a browser
   review of ICA components.

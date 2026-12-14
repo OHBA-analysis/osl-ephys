@@ -104,7 +104,8 @@ def _func(args):
 
 
 def _maxfilter(args):
-    """MaxFilter the files, as the config ``maxfilter: [{maxfilter: options}]``."""
+    """MaxFilter the files, as the config ``maxfilter: [{maxfilter: options}]``
+    (with ``--program mne``, MNE's Maxwell filter)."""
     from osl_ephys.pipeline import run_batch
 
     with open(args.files) as f:
@@ -215,6 +216,12 @@ def main(argv=None) -> int:
     mf.add_argument("outdir", help="output directory (files go to outdir/maxfilter)")
     mf.add_argument(
         "--n-workers", type=int, default=1, help="files processed at the same time"
+    )
+    mf.add_argument(
+        "--program",
+        choices=["maxfilter", "mne"],
+        help="MEGIN's MaxFilter (the default; needs the license) or MNE's "
+        "Maxwell filter (no license needed)",
     )
     mf.add_argument("--maxpath", help="the maxfilter command")
     mf.add_argument("--mode", choices=["standard", "multistage", "cbu"])

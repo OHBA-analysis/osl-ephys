@@ -162,14 +162,16 @@ MaxFilter: licensed or MNE
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Signal space separation (SSS) of Elekta/MEGIN recordings is the
-``maxfilter`` section, with one of two steps:
+``maxfilter`` section, with its one step, ``maxfilter``. Its ``program``
+option chooses the program:
 
-- ``maxfilter``: MEGIN's MaxFilter program. It needs the license, so this
-  section must run on the computer that has it, often as a config of its
-  own before the rest of the pipeline.
-- ``maxwell_filter``: MNE-Python's Maxwell filter, which needs no license.
+- ``program: maxfilter`` (the default): MEGIN's MaxFilter. It needs the
+  license, so the section must run on the computer that has it, often as a
+  config of its own before the rest of the pipeline.
+- ``program: mne``: MNE-Python's Maxwell filter, which needs no license.
 
-They take the same options, with the same names and defaults:
+The other options are MaxFilter's, with the same names and defaults for
+both programs:
 
 .. code-block:: yaml
 
@@ -179,24 +181,28 @@ They take the same options, with the same names and defaults:
 
    # The same with MNE
    maxfilter:
-     - maxwell_filter: {scanner: Neo, tsss: true, movecomp: true}
+     - maxfilter: {program: mne, scanner: Neo, mode: multistage, tsss: true, movecomp: true}
 
-Either writes the maxfiltered recording to ``maxfilter/<id>/``, named with
-BIDS's ``proc`` entity (``sub-01_task-rest_meg.fif`` becomes
-``sub-01_task-rest_proc-tsss_meg.fif``), and the ``preproc`` section reads
-it instead of the raw recording. With ``save_with_raw: true`` the file goes
-next to the raw recording instead, e.g. to share it with the raw data: in
-a BIDS dataset, with its ``_meg.json`` and ``_channels.tsv``
+With ``program: mne``, the options MNE has work the same way (``scanner``
+or ``cal`` and ``ctc``, ``tsss`` with ``st`` and ``corr``, ``movecomp``,
+``headpos``, ``trans``, ``origin``, ``bads``, ``inorder`` and
+``outorder``; ``mode: multistage`` finds the bad channels first, as
+``autobad: true`` does); MaxFilter's other options (e.g. ``maxpath``,
+``hpie``) are ignored with a warning, and MNE's own can be added (see
+:func:`osl_ephys.maxfilter.mne_maxwell.maxwell_filter`). The two give
+close but not identical results, so use one for a whole study.
+
+Either program writes the maxfiltered recording to the same place,
+``maxfilter/<id>/``, named with BIDS's ``proc`` entity
+(``sub-01_task-rest_meg.fif`` becomes ``sub-01_task-rest_proc-tsss_meg.fif``,
+or ``..._proc-tsssTrans_meg.fif`` when moved to another head position), and
+the ``preproc`` section reads it instead of the raw recording. To keep the
+results of both programs, give one stage another name (``name:``). With
+``save_with_raw: true`` the file goes next to the raw recording instead,
+e.g. to share it with the raw data: in a BIDS dataset, with its
+``_meg.json`` and ``_channels.tsv``
 (:func:`~osl_ephys.pipeline.bids.load_bids` reads the raw recordings by
 default, and these with ``processing="sss"``).
-
-``scanner`` picks the fine-calibration and cross-talk files of an OHBA
-scanner (``VectorView2`` or ``Neo``); elsewhere, give them as ``cal`` and
-``ctc``. ``maxwell_filter`` finds the bad channels first (``autobad``, on
-by default, as MaxFilter's ``mode: multistage``), and takes MNE's other
-options too (see :func:`osl_ephys.maxfilter.mne_maxwell.maxwell_filter`).
-The two give close but not identical results, so use one for a whole
-study.
 
 
 Running a section more than once: stages

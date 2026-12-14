@@ -64,7 +64,8 @@ def maxwell_filter(
     scanner=None,
     cal=None,
     ctc=None,
-    autobad=True,
+    autobad=False,
+    bads=None,
     tsss=False,
     st=10.0,
     corr=0.98,
@@ -73,6 +74,7 @@ def maxwell_filter(
     origin="auto",
     int_order=8,
     ext_order=3,
+    head_pos_file=None,
     **kwargs,
 ):
     """SSS or tSSS of a recording with MNE.
@@ -90,7 +92,9 @@ def maxwell_filter(
     autobad : bool, optional
         Find the noisy and flat channels first
         (:func:`mne.preprocessing.find_bad_channels_maxwell`) and mark them
-        bad, as MaxFilter's ``-autobad``.
+        bad, as MaxFilter's ``-autobad`` (and its ``mode: multistage``).
+    bads : list of str, optional
+        Channels to mark bad first, as MaxFilter's ``-bad``.
     tsss : bool, optional
         Temporal SSS, with a buffer of ``st`` seconds and a subspace
         correlation limit of ``corr`` (MaxFilter's ``-st`` and ``-corr``).
@@ -98,12 +102,16 @@ def maxwell_filter(
         Compensate the head movements, estimated from the continuous HPI.
     trans : str, optional
         Move the data to the head position of this recording (a fif file),
-        as MaxFilter's ``-trans``.
+        as MaxFilter's ``-trans``; ``"default"`` moves it to MaxFilter's
+        default head position (the origin 40 mm above the device origin).
     origin : "auto" or array_like, optional
         The origin of the expansion, in meters in the head frame; ``auto``
         fits a sphere to the head shape points.
     int_order, ext_order : int, optional
         The orders of the internal and external expansions.
+    head_pos_file : str, optional
+        Save the head positions from the continuous HPI here (MNE's ``.pos``
+        format), as MaxFilter's ``-hp``.
     **kwargs
         Other options of :func:`mne.preprocessing.maxwell_filter`.
 
@@ -114,6 +122,8 @@ def maxwell_filter(
     """
     cal, ctc = calibration_files(scanner, cal, ctc)
     raw = raw.copy().load_data()
+    if bads:
+        raw.info["bads"] = sorted(set(raw.info["bads"]) | set(bads))
     if autobad:
         noisy, flat = mne.preprocessing.find_bad_channels_maxwell(
             raw,
@@ -131,12 +141,19 @@ def maxwell_filter(
         )
         raw.info["bads"] = list(raw.info["bads"]) + found
     head_pos = None
-    if movecomp:
+    if movecomp or head_pos_file:
         head_pos = head_positions(raw)
         if head_pos is None or len(head_pos) == 0:
             raise ValueError(
-                "movecomp needs continuous HPI, which this recording does not have."
+                "movecomp and headpos need continuous HPI, which this recording "
+                "does not have."
             )
+        if head_pos_file:
+            mne.chpi.write_head_pos(head_pos_file, head_pos)
+        if not movecomp:
+            head_pos = None
+    if isinstance(trans, str) and trans == "default":
+        trans = (0.0, 0.0, 0.04)
     raw = mne.preprocessing.maxwell_filter(
         raw,
         origin=origin,

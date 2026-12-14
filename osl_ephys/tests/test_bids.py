@@ -306,7 +306,7 @@ def test_maxfiltered_data_saved_with_the_bids_recording(dataset, tmp_path):
 
     root = tmp_path / "ds"
     shutil.copytree(dataset[0], root)
-    config = "maxfilter:\n  - maxwell_filter: {autobad: false, save_with_raw: true}"
+    config = "maxfilter:\n  - maxfilter: {program: mne, save_with_raw: true}"
     sessions = load_bids(root, runs="01")
     results = run_batch(config, sessions, tmp_path / "out", n_workers=1, qc_dir=False)
     assert {s for _, s, _, _ in results} == {"ok"}, results

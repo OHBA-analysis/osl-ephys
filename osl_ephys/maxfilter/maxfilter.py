@@ -230,8 +230,9 @@ _BIDS_DATA_SUFFIXES = ("_meg", "_eeg", "_ieeg", "_nirs")
 def _output_name(input_file: str, outdir: str, *labels: str) -> str:
     """Build a BIDS-MEG output filename using the ``proc-`` entity.
 
-    Multiple processing labels are joined with ``+`` and inserted into
-    the ``proc-`` entity before the ``_meg`` suffix.
+    Multiple processing labels are joined in camelCase (``tsssTrans``; BIDS
+    labels are letters and digits only) and inserted into the ``proc-``
+    entity before the ``_meg`` suffix.
 
     For non-BIDS inputs (no recognized data-type suffix), the ``proc-``
     entity is appended at the end of the basename instead.
@@ -242,12 +243,14 @@ def _output_name(input_file: str, outdir: str, *labels: str) -> str:
     'out/sub-01_task-rest_proc-tsss_meg.fif'
 
     >>> _output_name("sub-01_task-rest_meg.fif", "out", "tsss", "trans")
-    'out/sub-01_task-rest_proc-tsss+trans_meg.fif'
+    'out/sub-01_task-rest_proc-tsssTrans_meg.fif'
     """
     if not labels:
         raise ValueError("_output_name requires at least one label")
     basename = os.path.splitext(os.path.basename(input_file))[0]
-    proc = "proc-" + "+".join(labels)
+    proc = (
+        "proc-" + labels[0] + "".join(lab[:1].upper() + lab[1:] for lab in labels[1:])
+    )
     for suffix in _BIDS_DATA_SUFFIXES:
         if basename.endswith(suffix):
             stem = basename[: -len(suffix)]
@@ -1346,7 +1349,7 @@ def run_maxfilter(
 
         sub-01_task-rest_proc-sss_meg.fif          # SSS
         sub-01_task-rest_proc-tsss_meg.fif         # tSSS
-        sub-01_task-rest_proc-tsss+trans_meg.fif   # tSSS + trans
+        sub-01_task-rest_proc-tsssTrans_meg.fif    # tSSS + trans
     """
     # Build options dict from all parameters
     options = {k: v for k, v in locals().items() if k != "files"}
