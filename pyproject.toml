@@ -119,6 +119,11 @@ include-package-data = true
 skip = '.git*,*.pdf,*.gii,*.scene,*.html,*.yml,*.tree'
 check-hidden = true
 ignore-words-list = 'fo,fro,commun,nd,ser,ans,aas'
+# American spelling (see CONTRIBUTING.md): British spellings are errors too,
+# except in names (the Oxford Centre for Human Brain Activity), SPM's own
+# event type and the old names kept as aliases
+builtin = 'clear,rare,en-GB_to_en-US'
+ignore-regex = 'Centre for|"artefact"|digitisation'
 
 [tool.pytest.ini_options]
 markers = [
