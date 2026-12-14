@@ -100,9 +100,13 @@ def plot_raw_data(raw, filename=None):
 def plot_sum_square(raw, filename=None, exclude_bads=False):
     """The sum of squares across channels over time, per channel type.
 
-    Bad segments are shaded; with ``exclude_bads`` the bad channels are left
-    out and the bad segments are flattened to the mean of the good data.
+    Bad segments are shaded red. With ``exclude_bads`` the bad channels are
+    left out, and the signal in the bad segments is replaced by the mean of
+    the rest, so that the scale shows the good data.
     """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     groups = _channel_types(raw, exclude="bads" if exclude_bads else [])
     if not groups:
         return None
@@ -110,24 +114,49 @@ def plot_sum_square(raw, filename=None, exclude_bads=False):
     x = raw.get_data()
     spans = _bad_segment_spans(raw)
 
-    fig, axes = plt.subplots(nrows=len(groups), ncols=1, figsize=(16, 4))
+    fig, axes = plt.subplots(
+        nrows=len(groups),
+        ncols=1,
+        figsize=(16, 1.6 * len(groups) + 1),
+        sharex=True,
+        layout="constrained",
+    )
     axes = np.atleast_1d(axes)
     for ax, (name, picks) in zip(axes, groups.items()):
         ss = np.sum(x[picks] ** 2, axis=0)
         if exclude_bads:
-            good = raw.get_data(picks=picks, reject_by_annotation="NaN")
-            fill = np.mean(ss[~np.isnan(good[0])])
+            # The samples in a bad segment, with a sample's tolerance: a
+            # segment that runs to the end of the recording otherwise misses
+            # its last sample, which after filtering can be huge
+            tol = 1 / raw.info["sfreq"]
+            in_bad = np.zeros(len(t), dtype=bool)
             for start, end in spans:
-                ss[(t >= start) & (t <= end)] = fill
+                in_bad |= (t >= start - tol) & (t <= end + tol)
+            ss[in_bad] = np.mean(ss[~in_bad])
         ss = uniform_filter1d(ss, int(raw.info["sfreq"]))
-        ax.plot(t, ss)
-        ax.legend([name], frameon=False, fontsize=16)
+        ax.plot(t, ss, color="tab:blue", lw=1)
         ax.set_xlim(t[0], t[-1])
         for start, end in spans:
-            ax.axvspan(start, end, color="red", alpha=0.8)
-    axes[0].set_title("Sum-square across channels")
+            ax.axvspan(start, end, color="red", alpha=0.6, lw=0)
+        # The channel type above its panel, on the left, clear of the data
+        ax.set_title(f"{name} ({len(picks)} channels)", loc="left", fontsize=10)
+    title = "Sum of squares across channels (1 s moving average)"
+    if exclude_bads:
+        title += ", without the bad channels; bad segments set to the mean"
+    handles = [
+        Line2D([], [], color="tab:blue", lw=1, label="Sum of squares"),
+        Patch(color="red", alpha=0.6, label="Bad segments"),
+    ]
+    # The title and the legend above the plot, so they never cover the data
+    fig.suptitle(title, x=0.01, ha="left", fontsize=11)
+    fig.legend(
+        handles=handles,
+        loc="outside upper right",
+        ncols=2,
+        frameon=False,
+        fontsize=9,
+    )
     axes[-1].set_xlabel("Time (seconds)")
-    fig.tight_layout()
     if filename is not None:
         save_figure(fig, filename)
     return fig
@@ -136,25 +165,41 @@ def plot_sum_square(raw, filename=None, exclude_bads=False):
 def plot_channel_stds(raw, filename=None, exclude_bad_segments=True):
     """The distribution of the channels' standard deviations, per channel type.
 
-    The bad channels are marked with dashed lines.
+    The bad channels are marked with dashed lines, and the number of them is
+    in each panel's title: a channel type with none marked may not have been
+    checked (the ``bad_channels`` step only checks the types it is given).
     """
+    from matplotlib.lines import Line2D
+
     groups = _channel_types(raw, exclude=[])
     if not groups:
         return None
     x = raw.get_data(reject_by_annotation="omit" if exclude_bad_segments else None)
     bad = [raw.ch_names.index(ch) for ch in raw.info["bads"]]
 
-    fig, axes = plt.subplots(nrows=1, ncols=len(groups), figsize=(9, 3.5))
+    fig, axes = plt.subplots(
+        nrows=1,
+        ncols=len(groups),
+        figsize=(3.2 * len(groups), 3.6),
+        layout="constrained",
+    )
     axes = np.atleast_1d(axes)
     for ax, (name, picks) in zip(axes, groups.items()):
         stds = x[picks].std(axis=1)
-        ax.hist(stds, bins=24, histtype="step")
-        for i in np.intersect1d(picks, bad):
+        ax.hist(stds, bins=24, histtype="step", color="tab:blue")
+        marked = np.intersect1d(picks, bad)
+        for i in marked:
             ax.axvline(x[i].std(), linestyle="--", color="tab:red")
         ax.set_xlabel("Standard deviation")
         ax.set_ylabel("Channel count")
-        ax.set_title(name)
-    fig.tight_layout()
+        ax.set_title(f"{name}: {len(marked)} of {len(picks)} bad", fontsize=10)
+    handles = [
+        Line2D([], [], color="tab:blue", label="All channels"),
+        Line2D([], [], color="tab:red", ls="--", label="A channel marked bad"),
+    ]
+    fig.legend(
+        handles=handles, loc="outside upper right", ncols=2, frameon=False, fontsize=9
+    )
     if filename is not None:
         save_figure(fig, filename)
     return fig

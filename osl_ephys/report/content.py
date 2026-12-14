@@ -280,18 +280,18 @@ PLOTS = {
     ),
     "sum_square": (
         "Signal power over time",
-        "The summed squared signal of each channel type over the recording. Shaded red: the segments marked bad.",
-        "Large peaks outside the shaded segments (artefacts that were missed), or long shaded stretches (much data lost).",
+        "The summed squared signal of each channel type over the recording (1 s moving average), with every channel. Red: the bad segments.",
+        "Large peaks outside the red segments (artefacts that were missed), or long red stretches (much data lost).",
     ),
     "sum_square_exclude_bads": (
         "Signal power over time, without the bad channels",
-        "As above, leaving out the channels marked bad.",
+        "As above, leaving out the channels marked bad, with the signal in the bad segments (red) set to the mean of the rest, so that the scale shows the data that is kept.",
         "Peaks that remain once the bad channels are left out come from the brain, or from artefacts that affect all channels.",
     ),
     "channel_stds": (
         "Spread of the channels' signal",
-        "A histogram of the standard deviation of each channel, per channel type. Red dashed lines: the channels marked bad.",
-        "Channels far from the rest that are not marked (missed bad channels), or marked channels in the middle of the distribution.",
+        "A histogram of the standard deviation of each channel (outside the bad segments), per channel type. Red dashed lines: the channels marked bad; each title says how many. A type with none marked may not have been checked: the bad_channels step only checks the channel types it is given.",
+        "Channels far from the rest that are not marked (missed bad channels), marked channels in the middle of the distribution, or a channel type that was not checked.",
     ),
     "sensors": (
         "Bad channels on the sensor layout",

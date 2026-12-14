@@ -63,7 +63,8 @@ def plot_rank(eigenvalues, used, estimated, filename=None):
     ax.set_xlabel("Eigenvalue (largest first)", fontsize=9)
     ax.set_ylabel("Relative to the largest", fontsize=9)
     ax.set_title("Eigenvalues of the data covariance", loc="left", fontsize=10)
-    ax.legend(frameon=False, fontsize=9)
+    # Above the plot, so it never covers the eigenvalues
+    fig.legend(loc="outside upper right", ncols=2, frameon=False, fontsize=9)
     ax.spines[["top", "right"]].set_visible(False)
     if filename is not None:
         save_figure(fig, filename)
