@@ -116,10 +116,8 @@ The config
 The pipeline has six **sections**, one for each kind of processing:
 
 ``maxfilter``
-    MaxFilter, for Elekta/MEGIN recordings, on the computer with the
-    MaxFilter licence. Without a licence, the ``maxwell_filter`` step of
-    ``preproc`` does the same with MNE-Python and takes the same options
-    (``scanner: Neo``, ``tsss``, ``movecomp``, ...).
+    Signal space separation (SSS) of Elekta/MEGIN recordings, with MEGIN's
+    MaxFilter or MNE-Python's Maxwell filter.
 ``preproc``
     Preprocessing: filtering, bad segment and channel detection, ICA,
     epoching, and first-level GLMs.
@@ -163,32 +161,34 @@ epoching) and version checks.
 MaxFilter: licensed or MNE
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Signal space separation (SSS) of Elekta/MEGIN recordings can run with
-either program; which one is chosen by where the config puts it:
+Signal space separation (SSS) of Elekta/MEGIN recordings is the
+``maxfilter`` section, with one of two steps:
 
-- **MEGIN's MaxFilter** (licensed): the ``maxfilter`` step of the
-  ``maxfilter`` section. It runs the ``maxfilter`` program on the
-  recording's file, so it must run on the computer that has the licence,
-  and writes a new file in ``maxfilter/<id>/`` (named with BIDS's
-  ``proc`` entity: ``sub-01_task-rest_meg.fif`` becomes
-  ``sub-01_task-rest_proc-tsss_meg.fif``) that the ``preproc`` section then
-  reads.
-- **MNE-Python** (no licence needed): the ``maxwell_filter`` step, as the
-  first step of the ``preproc`` section. It works on the data in memory,
-  before any filtering, and its result is part of the preprocessed file.
+- ``maxfilter``: MEGIN's MaxFilter program. It needs the licence, so this
+  section must run on the computer that has it, often as a config of its
+  own before the rest of the pipeline.
+- ``maxwell_filter``: MNE-Python's Maxwell filter, which needs no licence.
 
 They take the same options, with the same names and defaults:
 
 .. code-block:: yaml
 
-   # MaxFilter, on the computer with the licence
+   # MEGIN's MaxFilter, on the computer with the licence
    maxfilter:
      - maxfilter: {scanner: Neo, mode: multistage, tsss: true, movecomp: true}
 
    # The same with MNE
-   preproc:
+   maxfilter:
      - maxwell_filter: {scanner: Neo, tsss: true, movecomp: true}
-     - filter: {l_freq: 1, h_freq: 45}
+
+Either writes the maxfiltered recording to ``maxfilter/<id>/``, named with
+BIDS's ``proc`` entity (``sub-01_task-rest_meg.fif`` becomes
+``sub-01_task-rest_proc-tsss_meg.fif``), and the ``preproc`` section reads
+it instead of the raw recording. With ``save_with_raw: true`` the file goes
+next to the raw recording instead, e.g. to share it with the raw data: in
+a BIDS dataset, with its ``_meg.json`` and ``_channels.tsv``
+(:func:`~osl_ephys.pipeline.bids.load_bids` reads the raw recordings by
+default, and these with ``processing="sss"``).
 
 ``scanner`` picks the fine-calibration and cross-talk files of an OHBA
 scanner (``VectorView2`` or ``Neo``); elsewhere, give them as ``cal`` and

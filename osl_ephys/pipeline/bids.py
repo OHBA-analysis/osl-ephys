@@ -80,6 +80,7 @@ def load_bids(
     runs=None,
     acquisitions=None,
     datatype="meg",
+    processing=None,
 ) -> list[dict]:
     """The sessions of a BIDS dataset: one per recording.
 
@@ -93,6 +94,11 @@ def load_bids(
         sessions (``ses-``).
     datatype : {"meg", "eeg"}, optional
         The recordings to take.
+    processing : str, optional
+        Take the processed recordings with this ``proc`` label instead of the
+        raw ones, e.g. ``"sss"`` for MaxFilter's output saved with the raw
+        data (``..._proc-sss_meg.fif``). By default the recordings without
+        a ``proc`` label.
 
     Returns
     -------
@@ -147,6 +153,8 @@ def load_bids(
         # The empty-room recordings are not sessions; a recording split over
         # several files is read from its first
         if path.subject == "emptyroom" or path.split not in (None, "01"):
+            continue
+        if path.processing != processing:
             continue
         path = path.copy().update(split=None)
         session = {

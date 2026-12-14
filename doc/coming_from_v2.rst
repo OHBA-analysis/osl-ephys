@@ -331,12 +331,10 @@ What can version 3 do that version 2 could not?
 - **BIDS**: read a BIDS dataset directly (``run_batch(config, "ds000117",
   outdir)``), and write a BIDS derivatives dataset (``layout="bids"``),
   with the optional ``mne-bids`` (``pip install osl-ephys[bids]``).
-- **MaxFilter in the config**, with Elekta's MaxFilter or, without a
-  licence, MNE's (the ``maxwell_filter`` step). See
+- **MaxFilter in the config** (the ``maxfilter`` section), with MEGIN's
+  MaxFilter or, without a licence, MNE's (the ``maxwell_filter`` step). See
   "MaxFilter: licensed or MNE" in :doc:`pipeline`.
 - **Simultaneous EEG-fMRI** preprocessing (the SEMP steps) and a browser
   review of ICA components.
 - **OPM-MEG**: AMM interference rejection (``amm``).
 - **Records** of what made every file, and a QC report for the whole run.
-- **FreeSurfer** surfaces and minimum-norm estimates as an alternative to
-  FSL and the beamformer.

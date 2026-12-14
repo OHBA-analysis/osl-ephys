@@ -282,48 +282,6 @@ def find_bad_channels_maxwell(dataset, userargs):
     return dataset
 
 
-# MNE's names for the options of maxwell_filter that have MaxFilter's names
-_MNE_MAXWELL_NAMES = {
-    "calibration": "cal",
-    "cross_talk": "ctc",
-    "st_correlation": "corr",
-    "destination": "trans",
-}
-
-
-@step("preproc")
-def maxwell_filter(dataset, userargs):
-    """SSS or tSSS with MNE-Python instead of Elekta's MaxFilter (no
-    licence needed), as the first step of a preproc stage, before any
-    filtering (:func:`~osl_ephys.maxfilter.mne_maxwell.maxwell_filter`).
-
-    The options are those of the ``maxfilter`` step where MNE has them:
-    ``scanner`` (the OHBA fine-calibration and cross-talk files, as the
-    ``maxfilter`` step uses) or ``cal`` and ``ctc``; ``autobad`` (default
-    true, as ``mode: multistage``); ``tsss`` with ``st`` (default 10 s)
-    and ``corr`` (default 0.98); ``movecomp``; ``trans``; ``origin``; and
-    MNE's other options, e.g. ``int_order``. MNE's own names
-    (``calibration``, ``cross_talk``, ``st_duration``, ...) work too. For
-    example::
-
-        preproc:
-          - maxwell_filter: {scanner: Neo, tsss: true, movecomp: true}
-          - filter: {l_freq: 1, h_freq: 45}
-    """
-    from osl_ephys.maxfilter.mne_maxwell import maxwell_filter as run
-
-    target, obj = _target(dataset, userargs)
-    for mne_name, name in _MNE_MAXWELL_NAMES.items():
-        if mne_name in userargs:
-            userargs[name] = userargs.pop(mne_name)
-    if userargs.get("st_duration") is not None:
-        userargs["tsss"] = True
-        userargs["st"] = userargs.pop("st_duration")
-    userargs.pop("st_duration", None)
-    dataset[target] = run(obj, **userargs)
-    return dataset
-
-
 @step("preproc")
 def compute_current_source_density(dataset, userargs):
     """:func:`mne.preprocessing.compute_current_source_density`."""

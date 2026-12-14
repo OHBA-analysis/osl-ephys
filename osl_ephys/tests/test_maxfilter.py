@@ -1,6 +1,7 @@
 """The MaxFilter commands, built without running MaxFilter."""
 
 import os
+from pathlib import Path
 
 from osl_ephys import files
 from osl_ephys.maxfilter import maxfilter, output_file
@@ -90,30 +91,65 @@ def test_the_maxfilter_output_in_the_bids_layout(tmp_path):
     )
 
 
-def test_the_mne_maxwell_filter_step():
+def test_the_mne_maxwell_filter_step(tmp_path):
     import mne
     import pytest
 
     from osl_ephys.maxfilter.mne_maxwell import calibration_files
-    from osl_ephys.preproc.steps import maxwell_filter
+    from osl_ephys.maxfilter.steps import maxwell_filter
+    from osl_ephys.pipeline import registry
 
-    raw = mne.io.read_raw_fif(files.test_data.elekta, verbose=False)
-    dataset = maxwell_filter({"raw": raw}, {"tsss": True, "st": 4})
-    out = dataset["raw"]
+    session = {"id": "elekta", "raw_file": str(files.test_data.elekta)}
+    stage = load_config({"maxfilter": ["maxwell_filter"]})["stages"][0]
+
+    def run(options):
+        dataset = {
+            "session": session,
+            "paths": Layout(tmp_path).stage_paths(session, stage),
+        }
+        return maxwell_filter(dataset, options)
+
+    # Written to the stage's folder, named as MaxFilter's output
+    dataset = run({"tsss": True, "st": 4})
+    out = Path(dataset["maxfilter_file"])
+    assert out.parent == tmp_path / "maxfilter" / "elekta"
+    assert out.name.endswith("_proc-tsss.fif")
+    assert dataset["outputs"]["raw"] == str(out)
+    raw = mne.io.read_raw_fif(out, verbose=False)
     # MNE records the SSS in the data, as MaxFilter does
-    assert out.info["proc_history"][0]["max_info"]["sss_info"]
-    assert out.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
-    assert len(out.ch_names) == len(raw.ch_names)
+    assert raw.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
+    # MNE's names for the options
+    dataset = run({"st_duration": 4, "autobad": False})
+    assert dataset["maxfilter_file"].endswith("_proc-tsss.fif")
     with pytest.raises(ValueError, match="Unknown scanner"):
         calibration_files("Triux")
     with pytest.raises(FileNotFoundError, match="does not exist"):
         calibration_files(cal="/no/sss_cal.dat")
     # The OHBA presets are the maxfilter step's (only on the OHBA computers)
     assert calibration_files("VectorView") == (None, None)
-    # MNE's names for the options
-    out = maxwell_filter({"raw": raw}, {"st_duration": 4, "autobad": False})["raw"]
-    assert out.info["proc_history"][0]["max_info"]["max_st"]["buflen"] == 4
-    # The step of a config is this one
-    from osl_ephys.pipeline import registry
+    # Both programs are steps of the maxfilter section, and not of preproc
+    assert {"maxfilter", "maxwell_filter"} <= set(registry.registered("maxfilter"))
+    assert "maxwell_filter" not in registry.registered("preproc")
 
-    assert registry.registered("preproc")["maxwell_filter"].func is maxwell_filter
+
+def test_save_with_raw_puts_the_file_next_to_the_recording(tmp_path):
+    import shutil
+
+    from osl_ephys.maxfilter.steps import maxwell_filter
+
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    raw_file = raw_dir / "sub-01_task-rest_meg.fif"
+    shutil.copy(files.test_data.elekta, raw_file)
+    session = {"id": "s1", "raw_file": str(raw_file)}
+    stage = load_config({"maxfilter": ["maxwell_filter"]})["stages"][0]
+    dataset = {
+        "session": session,
+        "paths": Layout(tmp_path / "out").stage_paths(session, stage),
+    }
+    dataset = maxwell_filter(dataset, {"save_with_raw": True, "autobad": False})
+    assert dataset["maxfilter_file"] == str(
+        raw_dir / "sub-01_task-rest_proc-sss_meg.fif"
+    )
+    assert Path(dataset["maxfilter_file"]).exists()
+    assert not list((tmp_path / "out").rglob("*.fif"))

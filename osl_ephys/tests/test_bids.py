@@ -295,3 +295,33 @@ def test_the_data_type_of_a_file_and_of_data():
     eeg = raw.copy().set_channel_types({"EOG061": "eeg"}).pick("eeg")
     assert data_datatype(eeg.info) == "eeg"
     assert data_datatype(raw.copy().pick("stim").info) is None
+
+
+def test_maxfiltered_data_saved_with_the_bids_recording(dataset, tmp_path):
+    import json
+    import shutil
+
+    from osl_ephys.pipeline import run_batch
+    from osl_ephys.pipeline.bids import load_bids
+
+    root = tmp_path / "ds"
+    shutil.copytree(dataset[0], root)
+    config = "maxfilter:\n  - maxwell_filter: {autobad: false, save_with_raw: true}"
+    sessions = load_bids(root, runs="01")
+    results = run_batch(config, sessions, tmp_path / "out", n_workers=1, qc_dir=False)
+    assert {s for _, s, _, _ in results} == {"ok"}, results
+    meg = root / "sub-01" / "ses-meg" / "meg"
+    base = "sub-01_ses-meg_task-test_run-01_proc-sss"
+    assert (meg / f"{base}_meg.fif").exists()
+    sidecar = json.loads((meg / f"{base}_meg.json").read_text())
+    assert sidecar["SamplingFrequency"] and sidecar["Sources"]
+    assert (meg / f"{base}_channels.tsv").exists()
+    # Reading the dataset gives the raw recordings, or with processing the
+    # maxfiltered ones
+    assert [s["id"] for s in load_bids(root)] == [
+        "sub-01_ses-meg_task-test_run-01",
+        "sub-01_ses-meg_task-test_run-02",
+    ]
+    assert [s["id"] for s in load_bids(root, processing="sss")] == [
+        "sub-01_ses-meg_task-test_run-01_proc-sss"
+    ]
