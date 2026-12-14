@@ -429,7 +429,10 @@ The rules behind it:
   they save are the session's, next to its ICA: the labels of the
   components (``<id>_ica-labels.txt``) and the bad segments marked during
   the review (``<id>_bad-segments.txt``). ``osl-ephys ica apply`` reads
-  them, so keep them when cleaning up the QC.
+  them, and so does the ``apply_manual_ica`` step, which applies each
+  session's reviewed labels at the start of a later config (e.g. one that
+  goes on with interpolation and the source reconstruction); keep them when
+  cleaning up the QC.
 
 Parcel time courses are named after how they were made:
 

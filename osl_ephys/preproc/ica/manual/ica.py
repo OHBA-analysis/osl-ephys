@@ -470,33 +470,89 @@ def manual_ica(dataset, userargs):
     return dataset
 
 
+def _review_files(dataset, ica_path):
+    """The browser review's labels and bad segments of the ICA a pipeline
+    stage applies: next to that ICA, in the folder of the stage that fitted
+    it (found from the session's records), or this stage's if it was fitted
+    in this stage."""
+    from osl_ephys.pipeline import provenance
+    from osl_ephys.pipeline.layout import make_layout
+
+    paths = dataset["paths"]
+    if ica_path is None:
+        return Path(paths["ica_label_file"]), Path(paths["bad_segments_file"])
+    layout = make_layout(paths["outdir"])
+    session = dataset["session"]
+    for entry in reversed(provenance.read_records(paths["record_file"])):
+        if str((entry.get("outputs") or {}).get("ica")) == str(ica_path):
+            stage = provenance.stage_of(entry)
+            labels, bads = layout.ica_label_files(session, stage)
+            return Path(labels), Path(bads)
+    labels, bads = layout.ica_label_files(session, "preproc")
+    return Path(labels), Path(bads)
+
+
+def _reviewed_components(dataset, ica, ica_path):
+    """The components the browser review labeled bad, and its bad segments
+    (seconds from the start of the recording, with durations)."""
+    from .io import parse_bads_txt, parse_label_txt
+
+    label_path, bads_path = _review_files(dataset, ica_path)
+    if not label_path.exists():
+        raise FileNotFoundError(
+            f"[apply_ica] The ICA of session '{dataset['session']['id']}' has not "
+            f"been reviewed: there is no {label_path}. Review it in the browser "
+            "(osl-ephys ica review <outdir> --browser), or give bad_ics."
+        )
+    bad_ics, _, n_unlabeled, problems = parse_label_txt(
+        label_path, expected_components=ica.n_components_
+    )
+    if problems:
+        raise ValueError(
+            f"[apply_ica] {label_path} has {len(problems)} lines that cannot be "
+            "read: " + " | ".join(problems[:3])
+        )
+    if n_unlabeled:
+        raise ValueError(
+            f"[apply_ica] The review of session '{dataset['session']['id']}' is "
+            f"not finished: {n_unlabeled} components have no label ({label_path})."
+        )
+    bad_segments = parse_bads_txt(bads_path) if bads_path.exists() else []
+    log_or_print(f"[apply_ica] The review's labels: {label_path}")
+    return list(bad_ics), bad_segments
+
+
 def apply_ica(dataset, userargs):
-    """Apply a saved ICA solution, removing user-specified bad components.
+    """Apply a saved ICA, removing the components labeled bad.
 
-    The in-pipeline counterpart to ``osl-ephys ica apply``: pass the bad
-    ICs decided during the manual browser review as ``bad_ics`` and this sets
-    ``ica.exclude`` and applies the ICA to ``dataset['raw']``. Lives with the
-    manual ICA pipeline (rather than the automatic semp path) because that is
-    where a human hands back a list of components to remove.
+    The in-pipeline counterpart to ``osl-ephys ica apply``. In a pipeline
+    run, the components are those the browser review (``manual_ica`` and
+    ``osl-ephys ica review <outdir> --browser``) labeled bad for each
+    session, and its bad segments are annotated ``BAD_manual``; a session
+    whose review is missing or unfinished fails with a message saying so.
+    ``bad_ics`` gives the components instead (the same for every session,
+    so mostly for one session).
 
-    In a pipeline run the ICA is the one in ``dataset['ica']`` (fitted
-    earlier in the stage), else the one the stages before it wrote for the
-    session (found from its records, as ``osl-ephys ica apply`` does), and
-    the stage saves the applied ICA with its other files. Outside a
-    pipeline run it is loaded from, and saved back to,
+    The ICA is the one in ``dataset['ica']`` (fitted earlier in the stage),
+    else the one the stages before it wrote for the session (found from its
+    records), and the stage saves the applied ICA with its other files.
+    Outside a pipeline run the ICA is loaded from, and saved back to,
     ``dataset['target_pth']/<subject>/<subject>_ica.fif``, so ``dataset``
     must carry ``subject`` and ``target_pth`` (set by the project's
-    ``initialize``).
+    ``initialize``), and ``bad_ics`` is needed.
 
     Userargs:
-      - bad_ics (list[int]): components to exclude (default ``[]``).
+      - bad_ics (list[int]): the components to remove, instead of the
+        review's labels.
       - load_from_disk (bool): force a reload of the saved ICA even if one is
         already on ``dataset['ica']`` (default False).
     """
+    from osl_ephys.preproc.ica.manual.apply import record_review
+
     userargs = proc_userargs(
         userargs,
         {
-            "bad_ics": [],
+            "bad_ics": None,
             "load_from_disk": False,
         },
     )
@@ -528,16 +584,33 @@ def apply_ica(dataset, userargs):
     else:
         ica = dataset["ica"]
 
-    bad_ics = list(userargs["bad_ics"])
+    bad_segments = []
+    if userargs["bad_ics"] is not None:
+        bad_ics = list(userargs["bad_ics"])
+    elif in_pipeline:
+        bad_ics, bad_segments = _reviewed_components(dataset, ica, ica_path)
+    else:
+        bad_ics = []
     ica.exclude = bad_ics
     log_or_print(f"[apply_ica] Excluding ICs {bad_ics} and applying to raw.")
 
     ica.labels_["manual"] = [int(c) for c in bad_ics]
     from osl_ephys.preproc.functions import keep_ica_qc
 
-    keep_ica_qc(ica, dataset["raw"])
-    dataset["raw"] = ica.apply(dataset["raw"].copy())
-    if not in_pipeline:
+    raw = dataset["raw"]
+    if bad_segments:
+        # The review's times are from the start of the recording; MNE's
+        # annotations from its time origin (with first_samp)
+        raw.annotations.append(
+            [start + raw.first_time for start, _ in bad_segments],
+            [duration for _, duration in bad_segments],
+            ["BAD_manual"] * len(bad_segments),
+        )
+    keep_ica_qc(ica, raw)
+    dataset["raw"] = ica.apply(raw.copy())
+    if in_pipeline:
+        record_review(dataset["raw"].info, bad_ics, len(bad_segments))
+    else:
         # (In a pipeline run the stage saves it with the session's files)
         ica.save(str(ica_path), overwrite=True)
     return dataset

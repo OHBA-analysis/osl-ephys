@@ -790,8 +790,10 @@ def manual_ica(dataset, userargs):
 
 @step("preproc")
 def apply_manual_ica(dataset, userargs):
-    """Apply a saved ICA excluding ``bad_ics``, the in-pipeline counterpart
-    of the ``osl-ephys ica apply`` command."""
+    """Remove the components each session's browser review labeled bad
+    (and annotate its bad segments), the in-pipeline counterpart of the
+    ``osl-ephys ica apply`` command; ``bad_ics`` gives the components
+    instead (see :func:`osl_ephys.preproc.ica.manual.apply_ica`)."""
     from osl_ephys.preproc.ica.manual import apply_ica as run
 
     _seed_manual_ica(dataset)

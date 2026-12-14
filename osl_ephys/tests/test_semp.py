@@ -977,29 +977,47 @@ def test_apply_manual_ica_in_a_later_stage(tmp_path):
 
     from osl_ephys import files
     from osl_ephys.pipeline import run_batch
+    from osl_ephys.pipeline.layout import Layout
+    from osl_ephys.preproc.ica.manual.io import write_label_txt
 
-    # The ICA of the first stage, applied by the second: found from the
-    # session's records, without an initialize function
-    config = [
+    fit = [
         {
             "preproc": [
                 {"resample": {"sfreq": 100}},
                 {"ica_raw": {"n_components": 5, "picks": "meg", "random_state": 0}},
             ]
-        },
-        {
-            "preproc": {
-                "name": "clean",
-                "steps": [{"apply_manual_ica": {"bad_ics": [0]}}],
-            }
-        },
+        }
     ]
-    session = {"id": "s1", "raw_file": str(files.test_data.elekta)}
-    results = run_batch(config, [session], tmp_path, n_workers=1, qc_dir=False)
+    clean = {"preproc": {"name": "clean", "steps": [{"apply_manual_ica": {}}]}}
+    sessions = [
+        {"id": s, "raw_file": str(files.test_data.elekta)} for s in ("s1", "s2")
+    ]
+    results = run_batch(fit, sessions, tmp_path, n_workers=1, qc_dir=False)
     assert {s for _, s, _, _ in results} == {"ok"}, results
+
+    # s1 was reviewed (components 0 and 3 bad, and a bad segment); s2 not
+    labels, bads = Layout(tmp_path).ica_label_files({"id": "s1"}, "preproc")
+    write_label_txt(labels, "s1", 5, [0, 3])
+    bads.write_text("2.0 3.5\n")
+    results = run_batch(fit + [clean], sessions, tmp_path, n_workers=1, qc_dir=False)
+    status = {id_: (s, message) for id_, s, _, message in results}
+    assert status["s1"][0] == "ok", status
+    assert status["s2"][0] == "failed" and "has not been reviewed" in str(
+        status["s2"][1]
+    )
+    # The review's components, removed in the later stage, and its bad segment
     ica = mne.preprocessing.read_ica(tmp_path / "clean" / "s1" / "s1_ica.fif")
-    assert ica.exclude == [0]
+    assert ica.exclude == [0, 3]
+    raw = mne.io.read_raw_fif(tmp_path / "clean" / "s1" / "s1_clean-raw.fif")
+    assert "BAD_manual" in raw.annotations.description
     # The first stage's ICA is left as it was
     first = mne.preprocessing.read_ica(tmp_path / "preproc" / "s1" / "s1_ica.fif")
     assert first.exclude == []
-    assert not (tmp_path / "preproc" / "s1" / "s1").exists()
+
+    # bad_ics instead of the review
+    given = {
+        "preproc": {"name": "given", "steps": [{"apply_manual_ica": {"bad_ics": [1]}}]}
+    }
+    run_batch(fit + [given], sessions[1:], tmp_path, n_workers=1, qc_dir=False)
+    ica = mne.preprocessing.read_ica(tmp_path / "given" / "s2" / "s2_ica.fif")
+    assert ica.exclude == [1]
