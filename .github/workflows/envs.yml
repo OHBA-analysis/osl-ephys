@@ -38,7 +38,7 @@ jobs:
         # Activates the conda environment in every step
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history and tags are needed by setuptools_scm
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
           sed 's|^\([[:space:]]*- \)osl-ephys$|\1-e .[dev]|' envs/${{ matrix.platform }}.yml > environment-ci.yml
           grep -q -- "-e .\[dev\]" environment-ci.yml
 
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: conda-incubator/setup-miniconda@v4
         with:
           miniforge-version: latest
           environment-file: environment-ci.yml
@@ -88,7 +88,7 @@ jobs:
 
       # The test recordings and parcellations from osl-files, fetched once
       - name: Cache the osl-files data
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/osl-files
