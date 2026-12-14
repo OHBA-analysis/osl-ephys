@@ -15,6 +15,7 @@ from osl_ephys.preproc.semp.utils import (
     resolve_channel_names,
 )
 from ..metric import EEGTracer, psd_band_ratio, psd_band_stat
+from pathlib import Path
 from ..vis import psd_plot, temp_plot, temp_plot_diff, pcs_plot
 
 
@@ -54,17 +55,39 @@ def init_tracer(dataset, userargs):
     return dataset
 
 
+def checkpoint_dir(dataset):
+    """Where the checkpoint figures of a recording go.
+
+    In a pipeline run they are QC: ``<qc_dir>/<stage>/<id>/checkpoints``
+    next to the stage's other QC (``qc/preproc/<id>/checkpoints``), or the
+    session's folder of the stage if the run has no QC directory. Outside
+    a pipeline run: ``<target_pth>/ckpt/<subject>``, as set by the project's
+    ``initialize``.
+    """
+    session = dataset.get("session")
+    stage = dataset.get("stage")
+    if session is not None and stage is not None:
+        if dataset.get("qc_dir") is not None:
+            from osl_ephys.pipeline.layout import qc_folder
+
+            return (
+                Path(dataset["qc_dir"])
+                / qc_folder(stage, "preproc")
+                / session["id"]
+                / "checkpoints"
+            )
+        if dataset.get("paths"):
+            return Path(dataset["paths"]["session_dir"]) / "checkpoints"
+    require_keys(dataset, ["subject", "target_pth"], "the checkpoint figures")
+    return Path(dataset["target_pth"]) / "ckpt" / dataset["subject"]
+
+
 def summary(dataset, userargs):
     """Generates a summary of the dataset, including basic statistics and channel information.
     Currently only plot the tracer checkpoints."""
     proc_userargs(userargs, {})  # takes no args; reject typos
-    require_keys(dataset, ["subject", "target_pth"], "summary")
-
-    subject = dataset["subject"]
     if "tracer" in dataset:
-        dataset["tracer"].plot(
-            save_pth=dataset["target_pth"] / "ckpt" / subject, show=False
-        )
+        dataset["tracer"].plot(save_pth=checkpoint_dir(dataset), show=False)
 
     # dataset.pop('tracer', None)  # Remove tracer from dataset after plotting
     return dataset
@@ -231,9 +254,7 @@ def _select_artifact_channels(channel_to_print, channel_names, info):
 
 def _print_pcs(dataset, userargs, subject, channel_to_print, channel_names):
     """Render the AAS/OBS principal-component templates (``pc_<key_to_print>``)."""
-    pc_fdr_name = (
-        dataset["target_pth"] / "ckpt" / subject / f"pc_{userargs['key_to_print']}"
-    )
+    pc_fdr_name = checkpoint_dir(dataset) / f"pc_{userargs['key_to_print']}"
     ensure_dir(pc_fdr_name)
     pcs_plot(
         dataset[f"pc_{userargs['key_to_print']}"],
@@ -249,9 +270,7 @@ def _print_pcs(dataset, userargs, subject, channel_to_print, channel_names):
 def _print_noise(dataset, userargs, subject, channel_to_print, fs):
     """Render the removed-noise raw (``noise_<key_to_print>``): per-channel PSD
     + time plots, plus a combined eeg PSD."""
-    noise_fdr_name = (
-        dataset["target_pth"] / "ckpt" / subject / f"noise_{userargs['key_to_print']}"
-    )
+    noise_fdr_name = checkpoint_dir(dataset) / f"noise_{userargs['key_to_print']}"
     ensure_dir(noise_fdr_name)
     for ch_name in channel_to_print:
         psd_plot(
@@ -341,11 +360,11 @@ def ckpt_report(dataset, userargs):
         "store_raw_for_diff": True,
     }
     userargs = proc_userargs(userargs, default_args)
-    require_keys(dataset, ["subject", "target_pth"], "ckpt_report")
+    require_keys(dataset, ["subject"], "ckpt_report")
 
     fs = dataset["raw"].info["sfreq"]
     subject = dataset["subject"]
-    save_fdr = dataset["target_pth"] / "ckpt" / subject / userargs["ckpt_name"]
+    save_fdr = checkpoint_dir(dataset) / userargs["ckpt_name"]
     ensure_dir(save_fdr)
 
     if userargs["key_to_print"] is None:

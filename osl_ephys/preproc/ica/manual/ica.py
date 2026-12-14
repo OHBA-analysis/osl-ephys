@@ -1,8 +1,8 @@
 """Orchestration: fit ICA, score it, render diagnostics, write the HTML
 review pages. The actual signal helpers / matplotlib rendering /
 HTML-template substitution live in sibling modules; this file is
-deliberately *just* the ``manual_ica`` extra_func that osl-ephys's
-``run_proc_chain`` calls.
+deliberately *just* the ``manual_ica`` step (registered in
+``osl_ephys.preproc.steps``).
 """
 
 import math
@@ -36,7 +36,7 @@ def manual_ica(dataset, userargs):
     """Fit ICA on raw EEG/MEG data and save per-IC diagnostic SVGs for
     manual review.
 
-    ``dataset`` keys (osl-ephys ``run_proc_chain`` convention)
+    ``dataset`` keys
     ----------------------------------------------------------
     Required:
       ``raw``     : ``mne.io.Raw``  --- the data to decompose.
@@ -63,7 +63,8 @@ def manual_ica(dataset, userargs):
 
     Outputs written into ``dataset``:
       ``ica`` : ``mne.preprocessing.ICA``  --- the fitted decomposition.
-                osl-ephys's batch.py persists this as ``<subject>_ica.fif``.
+                the pipeline saves it with the session's data
+                (``preproc/<id>/<id>_ica.fif``).
 
     ``userargs`` schema
     -------------------
@@ -472,16 +473,20 @@ def manual_ica(dataset, userargs):
 def apply_ica(dataset, userargs):
     """Apply a saved ICA solution, removing user-specified bad components.
 
-    The in-pipeline counterpart to the ``osl-ica-apply`` CLI: pass the bad
+    The in-pipeline counterpart to ``osl-ephys ica apply``: pass the bad
     ICs decided during the manual browser review as ``bad_ics`` and this sets
     ``ica.exclude`` and applies the ICA to ``dataset['raw']``. Lives with the
     manual ICA pipeline (rather than the automatic semp path) because that is
     where a human hands back a list of components to remove.
 
-    Loads / re-saves the ICA at the conventional per-subject path
-    ``dataset['target_pth']/<subject>/<subject>_ica.fif`` (the same layout
-    ``manual_ica`` writes), so ``dataset`` must carry ``subject`` and
-    ``target_pth`` -- seed them in your project ``initialize`` extra_func.
+    In a pipeline run the ICA is the one in ``dataset['ica']`` (fitted
+    earlier in the stage), else the one the stages before it wrote for the
+    session (found from its records, as ``osl-ephys ica apply`` does), and
+    the stage saves the applied ICA with its other files. Outside a
+    pipeline run it is loaded from, and saved back to,
+    ``dataset['target_pth']/<subject>/<subject>_ica.fif``, so ``dataset``
+    must carry ``subject`` and ``target_pth`` (set by the project's
+    ``initialize``).
 
     Userargs:
       - bad_ics (list[int]): components to exclude (default ``[]``).
@@ -496,18 +501,27 @@ def apply_ica(dataset, userargs):
         },
     )
 
-    missing = [k for k in ("subject", "target_pth") if dataset.get(k) is None]
-    if missing:
-        raise KeyError(
-            f"apply_ica needs dataset{missing} -- set them in your project "
-            f"'initialize' extra_func (subject names the ICA folder, "
-            f"target_pth is its root)."
-        )
+    in_pipeline = bool(dataset.get("paths"))
+    if in_pipeline:
+        # The session's ICA from the stages before (None: fitted in this stage)
+        ica_path = (dataset.get("inputs") or {}).get("ica")
+    else:
+        missing = [k for k in ("subject", "target_pth") if dataset.get(k) is None]
+        if missing:
+            raise KeyError(
+                f"apply_ica needs dataset{missing} -- set them in your project "
+                f"'initialize' extra_func (subject names the ICA folder, "
+                f"target_pth is its root)."
+            )
+        subject = dataset["subject"]
+        ica_path = Path(dataset["target_pth"]) / subject / f"{subject}_ica.fif"
 
-    subject = dataset["subject"]
-    ica_path = dataset["target_pth"] / subject / f"{subject}_ica.fif"
-
-    if userargs["load_from_disk"] or "ica" not in dataset:
+    if userargs["load_from_disk"] or dataset.get("ica") is None:
+        if ica_path is None:
+            raise ValueError(
+                "[apply_ica] There is no ICA to apply: fit one earlier in the "
+                "stage (ica_raw or manual_ica), or in a stage before it."
+            )
         log_or_print(f"[apply_ica] Loading ICA from {ica_path}")
         ica = mne.preprocessing.read_ica(str(ica_path))
         dataset["ica"] = ica
@@ -523,5 +537,7 @@ def apply_ica(dataset, userargs):
 
     keep_ica_qc(ica, dataset["raw"])
     dataset["raw"] = ica.apply(dataset["raw"].copy())
-    ica.save(str(ica_path), overwrite=True)
+    if not in_pipeline:
+        # (In a pipeline run the stage saves it with the session's files)
+        ica.save(str(ica_path), overwrite=True)
     return dataset

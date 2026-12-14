@@ -43,6 +43,7 @@ RUNNER_KEYS = (
     "stage",
     "outputs",
     "session_files",
+    "inputs",
 )
 
 
@@ -293,6 +294,8 @@ def _run_stage(stage, dataset, layout, pipeline, meta, qc_dir, extra_funcs, over
     inputs = session_inputs(layout, session, pipeline, stage) if layout else {}
     context = record.contexts(pipeline).get(stage.name, {})
     dataset["stage"] = stage
+    # The files the stage reads, by kind (raw, ica, glm, ...)
+    dataset["inputs"] = {k: str(v) for k, v in inputs.items()}
     dataset["outputs"] = {}
     dataset["paths"] = (
         layout.stage_paths(session, stage, context, inputs.get("raw")) if layout else {}

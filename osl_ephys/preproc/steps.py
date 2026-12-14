@@ -841,10 +841,12 @@ def apply_manual_ica(dataset, userargs):
 
 
 def _seed_manual_ica(dataset):
-    """The manual ICA package names its files by ``subject`` under
-    ``target_pth``: the session id and the stage's folder (so the ICA is
-    ``<stage>/<id>/<id>_ica.fif``). Its review pages go to the stage's
-    ``ica_review`` folder."""
+    """The manual ICA and SEMP steps, written for runs where a project's
+    ``initialize`` function set them, name their files by
+    ``dataset["subject"]`` under ``dataset["target_pth"]``. In a pipeline
+    run these are the session id and the stage's folder; the steps take
+    their files from the layout instead where it has them (the review
+    pages, labels, ICA and checkpoint figures)."""
     if dataset.get("subject") is None and "session" in dataset:
         dataset["subject"] = dataset["session"]["id"]
     if dataset.get("target_pth") is None and dataset.get("paths"):
@@ -878,6 +880,7 @@ _SEMP_STEPS = (
 def _semp_step(name):
     def run(dataset, userargs):
         wrappers = importlib.import_module("osl_ephys.preproc.semp.wrappers")
+        _seed_manual_ica(dataset)
         return getattr(wrappers, name)(dataset, userargs)
 
     run.__name__ = name

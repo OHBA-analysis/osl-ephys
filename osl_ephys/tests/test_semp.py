@@ -83,7 +83,7 @@ def _dataset():
         "manual_ica",
         "apply_manual_ica",
     ],
-)  # these two live in preproc.manual_ica
+)  # these two live in preproc.ica.manual
 def test_wrappers_resolve_by_name(name):
     assert registry.find_function(name, "preproc").func.__name__ == name
 
@@ -936,3 +936,70 @@ def test_epoch_obs_removes_low_rank_artifact():
     assert post_var < 0.05 * pre_var
     # the removed-noise raw is stashed for the report
     assert isinstance(ds["noise_tr_ep"], mne.io.RawArray)
+
+
+def test_checkpoint_figures_go_to_the_qc_of_a_pipeline_run(tmp_path):
+    from pathlib import Path
+
+    from osl_ephys.pipeline.config import load_config
+    from osl_ephys.pipeline.layout import Layout
+    from osl_ephys.preproc.semp.wrappers.report import checkpoint_dir
+
+    stages = load_config(
+        [
+            {"preproc": ["resample"]},
+            {"preproc": {"name": "fmri", "steps": ["resample"]}},
+        ]
+    )["stages"]
+    session = {"id": "s1"}
+    for stage, folder in zip(stages, ("preproc", "fmri")):
+        dataset = {
+            "session": session,
+            "stage": stage,
+            "qc_dir": tmp_path / "qc",
+            "paths": Layout(tmp_path).stage_paths(session, stage),
+        }
+        assert (
+            checkpoint_dir(dataset) == tmp_path / "qc" / folder / "s1" / "checkpoints"
+        )
+        # Without QC: in the session's folder of the stage
+        dataset["qc_dir"] = None
+        assert checkpoint_dir(dataset) == tmp_path / folder / "s1" / "checkpoints"
+    # Outside a pipeline run, where the project's initialize says
+    standalone = {"subject": "s1", "target_pth": Path("/out")}
+    assert checkpoint_dir(standalone) == Path("/out/ckpt/s1")
+    with pytest.raises(KeyError, match="target_pth"):
+        checkpoint_dir({"subject": "s1"})
+
+
+def test_apply_manual_ica_in_a_later_stage(tmp_path):
+    import mne
+
+    from osl_ephys import files
+    from osl_ephys.pipeline import run_batch
+
+    # The ICA of the first stage, applied by the second: found from the
+    # session's records, without an initialize function
+    config = [
+        {
+            "preproc": [
+                {"resample": {"sfreq": 100}},
+                {"ica_raw": {"n_components": 5, "picks": "meg", "random_state": 0}},
+            ]
+        },
+        {
+            "preproc": {
+                "name": "clean",
+                "steps": [{"apply_manual_ica": {"bad_ics": [0]}}],
+            }
+        },
+    ]
+    session = {"id": "s1", "raw_file": str(files.test_data.elekta)}
+    results = run_batch(config, [session], tmp_path, n_workers=1, qc_dir=False)
+    assert {s for _, s, _, _ in results} == {"ok"}, results
+    ica = mne.preprocessing.read_ica(tmp_path / "clean" / "s1" / "s1_ica.fif")
+    assert ica.exclude == [0]
+    # The first stage's ICA is left as it was
+    first = mne.preprocessing.read_ica(tmp_path / "preproc" / "s1" / "s1_ica.fif")
+    assert first.exclude == []
+    assert not (tmp_path / "preproc" / "s1" / "s1").exists()
