@@ -126,6 +126,14 @@ def _name(stage) -> str:
     return stage if isinstance(stage, str) else stage.name
 
 
+def review_folder(stage="preproc") -> str:
+    """The folder in ``qc`` of the ICA review pages of a preproc stage:
+    ``ica_review``, or ``ica_review_<stage>`` for a stage not named
+    preproc."""
+    name = _name(stage)
+    return "ica_review" if name == "preproc" else f"ica_review_{name}"
+
+
 # Options renamed in version 3 (see osl_ephys.pipeline.config.RENAMED_OPTIONS)
 RENAMED = {"orthogonalisation": "orthogonalization"}
 
@@ -295,12 +303,7 @@ class Layout:
         and all sessions' pages are under one folder, so that the review can
         go from one session to the next. The labels the review saves are
         kept with the session's ICA (:meth:`ica_label_files`)."""
-        name = _name(stage)
-        return (
-            self.outdir
-            / "qc"
-            / ("ica_review" if name == "preproc" else f"ica_review_{name}")
-        )
+        return self.outdir / "qc" / review_folder(stage)
 
     def ica_label_files(self, session, stage="preproc") -> tuple[Path, Path]:
         """The ICA review's decisions for a session, next to its ICA: the

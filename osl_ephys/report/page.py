@@ -395,8 +395,12 @@ function cardHtml(kind, r, v) {
             + '</div>';
     }
     if (kind === 'ica') {
-        if (!d.ica_rejected) return '';
-        return '<div class="panel"><h4>Why each component was rejected</h4>'
+        const review = d.ica_review ? '<div class="panel"><h4>Review pages</h4>'
+            + `<p><a href="${esc(d.ica_review)}" target="_blank">Open this session's ICA review pages</a>: every component, `
+            + 'with its topography, spectrum and time course. To label components or mark bad segments, serve the pages with '
+            + '<code>osl-ephys ica review &lt;outdir&gt; --browser</code>, which saves what you change; opened from here they only show the components.</p></div>' : '';
+        if (!d.ica_rejected) return review;
+        return review + '<div class="panel"><h4>Why each component was rejected</h4>'
             + kv(d.ica_rejected.map(c => [esc(c.component), esc(c.reasons.join('; '))])) + '</div>';
     }
     if (kind === 'log') {

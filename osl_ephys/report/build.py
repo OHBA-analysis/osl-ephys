@@ -444,7 +444,7 @@ def _keep_present(columns: list[dict], rows: list[dict]) -> list[dict]:
 
 def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
     """A preproc (or maxfilter) stage: a table of sessions and their plots."""
-    from osl_ephys.pipeline.layout import qc_folder
+    from osl_ephys.pipeline.layout import qc_folder, review_folder
 
     class _S:
         name, section = stage["name"], stage["section"]
@@ -483,6 +483,13 @@ def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
                 _log_tail(outdir, stage, session["id"]),
             )
         )
+    # The ICA review pages of each session (made by manual_ica), to open from
+    # the Artifacts tab
+    review = qc_dir / review_folder(stage["name"])
+    for row in rows:
+        page = review / row["id"] / "single_ic.html"
+        if page.exists():
+            row["details"]["ica_review"] = page.relative_to(qc_dir).as_posix()
     # The manifest's and the caller's own columns, after the stage's
     extra = list(
         OrderedDict.fromkeys(
@@ -609,7 +616,7 @@ def _source_values(summary: dict) -> dict:
 
 def source_recon_view(stage, sessions, qc_dir, outdir):
     """A source_recon stage: the beamformer's rank, dipoles and power."""
-    from osl_ephys.pipeline.layout import qc_folder
+    from osl_ephys.pipeline.layout import qc_folder, review_folder
 
     class _S:
         name, section = stage["name"], stage["section"]
@@ -643,7 +650,7 @@ def source_recon_view(stage, sessions, qc_dir, outdir):
 def parcellation_view(stage, sessions, qc_dir, outdir):
     """A parcellation stage: the parcels of each session."""
     from osl_ephys.pipeline import provenance
-    from osl_ephys.pipeline.layout import qc_folder
+    from osl_ephys.pipeline.layout import qc_folder, review_folder
 
     class _S:
         name, section = stage["name"], stage["section"]

@@ -233,6 +233,18 @@ def test_plots_no_session_saved_are_not_offered(tmp_path):
     assert spectra["title"] == "Power spectra" and "alpha peak" in spectra["look"]
 
 
+def test_the_artifacts_tab_links_to_the_ica_review_pages(tmp_path):
+    _touch(
+        tmp_path,
+        ["preproc/s1/ica.webp", "preproc/s2/ica.webp", "ica_review/s1/single_ic.html"],
+    )
+    (stage,), _, _ = _views(tmp_path, [{"id": "s1"}, {"id": "s2"}])
+    details = {r["id"]: r["details"] for r in stage["rows"]}
+    # Relative to the report (in the qc folder), and only where there are pages
+    assert details["s1"]["ica_review"] == "ica_review/s1/single_ic.html"
+    assert "ica_review" not in details["s2"]
+
+
 def test_the_report_script_is_valid_javascript(tmp_path):
     import shutil
     import subprocess
