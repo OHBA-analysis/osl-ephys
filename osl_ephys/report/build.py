@@ -318,7 +318,8 @@ def _custom_plots(qc_dir: Path, stage_name: str, folder: str | None) -> list[str
 def _split_design(plots: list[str]) -> dict:
     """A preproc stage's custom figures by tab: the GLM's design in its own
     tabs, any other figure under Custom."""
-    out = {}
+    # The design before its checks
+    out = {"Design": [], "Design checks": [], "Custom": []}
     for p in plots:
         name = Path(p).stem
         if name.endswith("glmdesign_summary"):
@@ -327,7 +328,7 @@ def _split_design(plots: list[str]) -> dict:
             out.setdefault("Design checks", []).append(p)
         else:
             out.setdefault("Custom", []).append(p)
-    return out
+    return {k: v for k, v in out.items() if v}
 
 
 # ---- The views of the stages -----------------------------------------------------------
