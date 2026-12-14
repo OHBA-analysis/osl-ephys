@@ -122,7 +122,6 @@ def test_unrecorded_parcel_data_is_guessed():
     )
 
 
-
 def test_a_record_without_the_parcellation_file_is_guessed():
     # osl-dynamics records the channels and how the data was made, but not
     # always the parcellation file
@@ -140,6 +139,7 @@ def test_a_record_without_the_parcellation_file_is_guessed():
     assert record["parcellation_file"] == PARCELLATION and record["guessed"]
     assert record["source_method"] == "lcmv"  # kept
     assert len(data_picks(info)) == 52  # not the response channel
+
 
 @pytest.mark.parametrize(
     "info",
