@@ -1,5 +1,6 @@
 """The QC of the beamformer: the rank of the data it was made from, the
-dipole grid in the head, and the beamformed power."""
+data and noise covariances, the dipole grid in the head, and the
+beamformed power."""
 
 from __future__ import annotations
 
@@ -69,6 +70,90 @@ def plot_rank(eigenvalues, used, estimated, filename=None):
     if filename is not None:
         save_figure(fig, filename)
     return fig
+
+
+def plot_covariances(data_cov, noise_cov, info, filename=None):
+    """The data and noise covariances the beamformer used, per channel type.
+
+    The data covariance is drawn as an image (symmetric colour scale). The
+    noise covariance is drawn as an image too, unless it is diagonal (the
+    default: each channel type's mean variance), when its diagonal is drawn
+    with the data's variances for comparison.
+    """
+    names = [c for c in data_cov.ch_names if c in info.ch_names]
+    types = {}
+    for name in names:
+        types.setdefault(info.get_channel_types([name])[0], []).append(name)
+    if not types:
+        return None
+    noise_index = {c: i for i, c in enumerate(noise_cov.ch_names)}
+    fig, axes = plt.subplots(
+        len(types), 2, figsize=(10, 4 * len(types)), squeeze=False, layout="constrained"
+    )
+    for row, (kind, chans) in zip(axes, types.items()):
+        scale = _SCALINGS.get(kind, 1.0) ** 2
+        unit = {"mag": "fT²", "grad": "(fT/cm)²", "eeg": "µV²"}.get(kind, "")
+        idx = [data_cov.ch_names.index(c) for c in chans]
+        data = data_cov.data[np.ix_(idx, idx)] * scale
+        limit = np.percentile(np.abs(data), 99)
+        shown = row[0].imshow(data, cmap="RdBu_r", vmin=-limit, vmax=limit)
+        fig.colorbar(shown, ax=row[0], shrink=0.8).ax.set_title(unit, fontsize=8)
+        row[0].set_title(
+            f"Data covariance, {kind} ({len(chans)} channels)", loc="left", fontsize=10
+        )
+        row[0].set_xlabel("Channel")
+        row[0].set_ylabel("Channel")
+        nidx = [noise_index[c] for c in chans if c in noise_index]
+        if noise_cov["diag"]:
+            noise = noise_cov.data[nidx] * scale
+            row[1].plot(np.diag(data), color="0.6", lw=1, label="Data variance")
+            row[1].plot(
+                noise, color="tab:red", lw=1.5, label="Noise covariance (diagonal)"
+            )
+            row[1].set_xlabel("Channel")
+            row[1].set_ylabel(unit)
+            row[1].set_title(
+                f"Noise covariance, {kind}: diagonal"
+                + (
+                    " (the mean variance)"
+                    if np.ptp(noise) <= 1e-6 * np.max(noise)
+                    else ""
+                ),
+                loc="left",
+                fontsize=10,
+            )
+            row[1].spines[["top", "right"]].set_visible(False)
+        else:
+            noise = noise_cov.data[np.ix_(nidx, nidx)] * scale
+            limit = np.percentile(np.abs(noise), 99)
+            shown = row[1].imshow(noise, cmap="RdBu_r", vmin=-limit, vmax=limit)
+            fig.colorbar(shown, ax=row[1], shrink=0.8).ax.set_title(unit, fontsize=8)
+            row[1].set_title(f"Noise covariance, {kind}", loc="left", fontsize=10)
+            row[1].set_xlabel("Channel")
+    if noise_cov["diag"]:
+        # One legend, above the plots
+        fig.legend(
+            *axes[0][1].get_legend_handles_labels(),
+            loc="outside upper right",
+            ncols=2,
+            frameon=False,
+            fontsize=9,
+        )
+    if filename is not None:
+        save_figure(fig, filename)
+    return fig
+
+
+def save_covariance_qc(session, qc_dir, folder):
+    """Save the covariance plot of a session's beamformer (from its filters
+    file, which keeps the covariances it was made with)."""
+    out = Path(qc_dir) / folder / session.id
+    filters = mne.beamformer.read_beamformer(session.filters_file)
+    info = mne.io.read_info(session.preproc_file, verbose=False)
+    with headless():
+        plot_covariances(
+            filters["data_cov"], filters["noise_cov"], info, out / "covariance.webp"
+        )
 
 
 def plot_sources(grid, skull, power=None, filename=None):
@@ -174,6 +259,13 @@ def save_qc(session, qc_dir, folder, chantypes, frequency_range=None, rank=None)
             }
         )
         plot_rank(eigenvalues, used, estimated, out / "rank.webp")
+        if filters.get("data_cov") is not None and filters.get("noise_cov") is not None:
+            plot_covariances(
+                filters["data_cov"],
+                filters["noise_cov"],
+                raw.info,
+                out / "covariance.webp",
+            )
 
         fwd = mne.read_forward_solution(session.fwd_model_file, verbose=False)
         src = fwd["src"][0]

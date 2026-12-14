@@ -251,6 +251,7 @@ PARCELLATION_TABS = [
 ]
 SOURCE_RECON_TABS = [
     ("Rank", None, ["{folder}/{id}/rank.webp"]),
+    ("Covariance", None, ["{folder}/{id}/covariance.webp"]),
     ("Sources", None, ["{folder}/{id}/sources.webp"]),
     ("Log", "log", []),
 ]
@@ -367,6 +368,11 @@ PLOTS = {
         "Rank of the data",
         "The eigenvalues of the data covariance the beamformer was made from (channel types scaled to a common size), with the rank the beamformer used and the rank estimated for the data.",
         "The rank used at or below the rank of the data: above it, the beamformer inverts noise. After MaxFilter the data has far fewer dimensions than channels (about 64).",
+    ),
+    "covariance": (
+        "Data and noise covariance",
+        "The covariances the beamformer was made with, per channel type. Left: the data covariance. Right: the noise covariance, which whitens the data and the lead fields; by default it is diagonal, each channel type's mean variance (red), drawn over the data's variance per channel (grey). A noise covariance that was given (e.g. from an empty-room recording) is drawn as a matrix.",
+        "A data covariance dominated by a few channels (stripes: bad channels that were missed), or a noise covariance far from the data's variances.",
     ),
     "sources": (
         "Dipoles and beamformed power",
