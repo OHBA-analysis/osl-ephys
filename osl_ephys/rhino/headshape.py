@@ -20,7 +20,7 @@ def extract_fiducials_and_headshape_from_fif(
 ) -> None:
     """Extract the fiducials and headshape points from a FIF file.
 
-    The digitised points in session.preproc_file are saved (in mm) to the
+    The digitized points in session.preproc_file are saved (in mm) to the
     files RHINO uses for coregistration. For CTF data, the points are
     converted to the CTF head frame, which RHINO uses for CTF data.
 
@@ -30,12 +30,12 @@ def extract_fiducials_and_headshape_from_fif(
         Files of the session.
     include_eeg_as_headshape : bool, optional
         Should we include EEG locations as headshape points? Only use this if
-        the EEG locations were digitised (not a template montage).
+        the EEG locations were digitized (not a template montage).
     include_hpi_as_headshape : bool, optional
         Should we include HPI locations as headshape points?
     include_extra_as_headshape : bool, optional
         Should we include the extra locations as headshape points?
-        These are the unnamed points digitised over the scalp.
+        These are the unnamed points digitized over the scalp.
     """
     print()
     print("Extracting fiducials/headshape points from fif info")
@@ -98,8 +98,8 @@ def extract_fiducials_and_headshape_from_pos(session: Session) -> None:
     """Saves fiducials/headshape from a pos file.
 
     Two layouts are supported. Either the headshape points are the first rows
-    (the header gives how many) and the fiducials are labelled ``nasion``,
-    ``left`` and ``right``, or the headshape points are labelled ``EXTRA`` and
+    (the header gives how many) and the fiducials are labeled ``nasion``,
+    ``left`` and ``right``, or the headshape points are labeled ``EXTRA`` and
     the fiducials ``nasion``, ``lpa`` and ``rpa``. Labels are case-insensitive.
 
     Parameters
@@ -310,12 +310,12 @@ def remove_stray_headshape_points(
 
     # Project everything into the fiducial coordinate system
     def _project(pts: np.ndarray) -> np.ndarray:
-        centred = pts - origin[:, np.newaxis]
+        centered = pts - origin[:, np.newaxis]
         return np.array(
             [
-                ax_lr @ centred,
-                ax_ant @ centred,
-                ax_sup @ centred,
+                ax_lr @ centered,
+                ax_ant @ centered,
+                ax_sup @ centered,
             ]
         )
 
@@ -424,7 +424,7 @@ def _read_fiducials_and_headshape(
     fif_file : str
         Path to FIF file.
     extra : bool, optional
-        Include the extra points (digitised over the scalp) as headshape points?
+        Include the extra points (digitized over the scalp) as headshape points?
     eeg : bool, optional
         Include the EEG electrode positions as headshape points?
     hpi : bool, optional
@@ -444,7 +444,7 @@ def _read_fiducials_and_headshape(
     """
     pos = mne.channels.read_dig_fif(fif_file, verbose="error").get_positions()
     if pos["coord_frame"] != "head":
-        raise ValueError(f"The digitised points in {fif_file} are not in HEAD space.")
+        raise ValueError(f"The digitized points in {fif_file} are not in HEAD space.")
     if any(pos[f] is None for f in ("nasion", "rpa", "lpa")):
         raise ValueError(f"Fiducials (nasion, LPA, RPA) not found in {fif_file}.")
     points = []

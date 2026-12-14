@@ -26,7 +26,7 @@ if __name__ == "__main__":
     parcellation:
       - parcellate:
           parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
-          orthogonalisation: symmetric
+          orthogonalization: symmetric
     """
 
   # The structural MRI of each subject

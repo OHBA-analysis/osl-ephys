@@ -4,6 +4,8 @@ from pathlib import Path
 from itertools import compress
 
 import mne
+
+from osl_ephys.utils.misc import renamed_arguments
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
@@ -49,7 +51,7 @@ class SensorGLMSpectrum(GLMBaseResult):
         super().__init__(glmsp.model, glmsp.design, info, data=glmsp.data)
 
     def plot_joint_spectrum(self, contrast=0, metric="copes", **kwargs):
-        """Plot a GLM-Spectrum contrast with spatial line colouring and topograpies.
+        """Plot a GLM-Spectrum contrast with spatial line coloring and topograpies.
 
         Parameters
         ----------
@@ -62,7 +64,7 @@ class SensorGLMSpectrum(GLMBaseResult):
         ax : {None or axis handle}
              Axis to plot into (Default value = None)
         topo_scale : {'joint' or None}
-             Whether to fix topomap colour scales across all topos ('joint') or
+             Whether to fix topomap color scales across all topos ('joint') or
              leave them individual (Default value = 'joint')
         lw : flot
              Line width(Default value = 0.5)
@@ -95,7 +97,7 @@ class SensorGLMSpectrum(GLMBaseResult):
                 "t-statistics" if kwargs.get("ylabel") is None else kwargs.get("ylabel")
             )
         else:
-            raise ValueError("Metric '{}' not recognised".format(metric))
+            raise ValueError("Metric '{}' not recognized".format(metric))
 
         if kwargs.get("title") is None:
             kwargs["title"] = "C {} : {}".format(
@@ -105,14 +107,14 @@ class SensorGLMSpectrum(GLMBaseResult):
         plot_joint_spectrum(self.f, spec, self.info, **kwargs)
 
     def plot_sensor_spectrum(self, contrast=0, metric="copes", **kwargs):
-        """Plot a GLM-Spectrum contrast with spatial line colouring.
+        """Plot a GLM-Spectrum contrast with spatial line coloring.
 
         Parameters
         ----------
         contrast : int
             Contrast to plot
         sensor_proj : bool
-            Whether to plot an inset topo showing spatial colours (Default
+            Whether to plot an inset topo showing spatial colors (Default
             value = False)
         xticks : array_like of float
             xtick positions (Default value = None)
@@ -152,7 +154,7 @@ class SensorGLMSpectrum(GLMBaseResult):
                 "t-statistics" if kwargs.get("ylabel") is None else kwargs.get("ylabel")
             )
         else:
-            raise ValueError("Metric '{}' not recognised".format(metric))
+            raise ValueError("Metric '{}' not recognized".format(metric))
 
         if kwargs.get("title") is None:
             kwargs["title"] = "C {} : {}".format(
@@ -243,7 +245,7 @@ class GroupSensorGLMSpectrum(GroupGLMBaseResult):
             self.data = dd
 
     def plot_joint_spectrum(self, gcontrast=0, fcontrast=0, metric="copes", **kwargs):
-        """Plot a GLM-Spectrum contrast with spatial line colouring and topograpies.
+        """Plot a GLM-Spectrum contrast with spatial line coloring and topograpies.
 
         Parameters
         ----------
@@ -258,7 +260,7 @@ class GroupSensorGLMSpectrum(GroupGLMBaseResult):
         ax : {None or axis handle}
              Axis to plot into (Default value = None)
         topo_scale : {'joint' or None}
-             Whether to fix topomap colour scales across all topos ('joint') or
+             Whether to fix topomap color scales across all topos ('joint') or
              leave them individual (Default value = 'joint')
         lw : flot
              Line width(Default value = 0.5)
@@ -291,7 +293,7 @@ class GroupSensorGLMSpectrum(GroupGLMBaseResult):
                 "t-statistics" if kwargs.get("ylabel") is None else kwargs.get("ylabel")
             )
         else:
-            raise ValueError("Metric '{}' not recognised".format(metric))
+            raise ValueError("Metric '{}' not recognized".format(metric))
 
         if kwargs.get("title") is None:
             gtitle = "group con : {}".format(self.contrast_names[gcontrast])
@@ -481,7 +483,7 @@ def group_glm_spectrum(inspectra, design_config=None, datainfo=None, metric="cop
     ----------
     Quinn, A. J., Atkinson, L., Gohil, C., Kohl, O., Pitt, J., Zich, C., Nobre,
        A. C., & Woolrich, M. W. (2022). The GLM-Spectrum: A multilevel framework
-       for spectrum analysis with covariate and confound modelling. Cold Spring
+       for spectrum analysis with covariate and confound modeling. Cold Spring
        Harbor Laboratory. https://doi.org/10.1101/2022.11.14.516449
     """
     datainfo = {} if datainfo is None else datainfo
@@ -518,6 +520,7 @@ def group_glm_spectrum(inspectra, design_config=None, datainfo=None, metric="cop
     )
 
 
+@renamed_arguments(standardise_data="standardize_data")
 def glm_spectrum(
     XX,
     reg_categorical=None,
@@ -525,7 +528,7 @@ def glm_spectrum(
     reg_unitmax=None,
     contrasts=None,
     fit_intercept=True,
-    standardise_data=False,
+    standardize_data=False,
     window_type="hann",
     nperseg=None,
     noverlap=None,
@@ -546,12 +549,12 @@ def glm_spectrum(
     ----------
     XX : {MNE Raw object, or data array}
         Data to compute GLM-Spectrum from
-    standardise_data : bool
+    standardize_data : bool
         Flag indicating whether to z-transform input data (Default value = False)
     reg_categorical : dict or None
         Dictionary of covariate time series to be added as binary regessors. (Default value = None)
     reg_ztrans : dict or None
-        Dictionary of covariate time series to be added as z-standardised regessors. (Default value = None)
+        Dictionary of covariate time series to be added as z-standardized regessors. (Default value = None)
     reg_unitmax : dict or None
         Dictionary of confound time series to be added as positive-valued unitmax regessors. (Default value = None)
     contrasts : dict or None
@@ -615,7 +618,7 @@ def glm_spectrum(
     ----------
     Quinn, A. J., Atkinson, L., Gohil, C., Kohl, O., Pitt, J., Zich, C., Nobre,
        A. C., & Woolrich, M. W. (2022). The GLM-Spectrum: A multilevel framework
-       for spectrum analysis with covariate and confound modelling. Cold Spring
+       for spectrum analysis with covariate and confound modeling. Cold Spring
        Harbor Laboratory. https://doi.org/10.1101/2022.11.14.516449
     """
     if isinstance(XX, mne.io.base.BaseRaw):
@@ -626,7 +629,7 @@ def glm_spectrum(
     else:
         YY = XX
 
-    if standardise_data:
+    if standardize_data:
         YY = stats.zscore(YY, axis=axis)
 
     # sails.sftf.config freqvals isn't right when frange is trimmed!
@@ -694,7 +697,7 @@ def plot_joint_spectrum_clusters(
     topo_cmap=None,
     topomap_args=None,
 ):
-    """Plot a GLM-Spectrum contrast from cluster objects, with spatial line colouring and topograpies.
+    """Plot a GLM-Spectrum contrast from cluster objects, with spatial line coloring and topograpies.
 
     Parameters
     ----------
@@ -713,7 +716,7 @@ def plot_joint_spectrum_clusters(
     base : float
         The x-axis scaling, set to 0.5 for sqrt freq axis (Default value = 1)
     topo_scale : {'joint' or None}
-        Whether to fix topomap colour scales across all topos ('joint') or
+        Whether to fix topomap color scales across all topos ('joint') or
         leave them individual (Default value = 'joint')
     lw : float
         Line width(Default value = 0.5)
@@ -786,10 +789,10 @@ def plot_joint_spectrum_clusters(
     table_template = "{0:<12d}{1:<16.3f}{2:<12.2f}{3:<12.2f}{4:<14d}"
 
     if type(freqs) == str and freqs == "auto":
-        topo_centres = np.linspace(0, 1, len(clusters) + 2)[1:-1]
+        topo_centers = np.linspace(0, 1, len(clusters) + 2)[1:-1]
         freqs_topo = freqs
     else:
-        topo_centres = np.linspace(0, 1, len(freqs) + 2)[1:-1]
+        topo_centers = np.linspace(0, 1, len(freqs) + 2)[1:-1]
         freqs_topo = list(np.sort(freqs.copy()))
     topo_width = 0.4
     topos = []
@@ -834,7 +837,7 @@ def plot_joint_spectrum_clusters(
             fmid = int(np.floor(finds.mean()))
             # Create topomap axis
             topo_pos = [
-                topo_centres[idx] - 0.2,
+                topo_centers[idx] - 0.2,
                 1 - title_prop - topo_prop,
                 0.4,
                 topo_prop,
@@ -850,7 +853,7 @@ def plot_joint_spectrum_clusters(
                 fmid = np.argmin(np.abs(xvect - freqs_topo[fmid_tmp[0]]))
                 # Create topomap axis
                 topo_pos = [
-                    topo_centres[len(topo_centres) - len(freqs_topo)] - 0.2,
+                    topo_centers[len(topo_centers) - len(freqs_topo)] - 0.2,
                     1 - title_prop - topo_prop,
                     0.4,
                     topo_prop,
@@ -939,7 +942,7 @@ def plot_joint_spectrum(
     topo_cmap=None,
     topomap_args=None,
 ):
-    """Plot a GLM-Spectrum contrast with spatial line colouring and topograpies.
+    """Plot a GLM-Spectrum contrast with spatial line coloring and topograpies.
 
     Parameters
     ----------
@@ -956,7 +959,7 @@ def plot_joint_spectrum(
     base : float
          The x-axis scaling, set to 0.5 for sqrt freq axis (Default value = 1)
     topo_scale : {'joint' or None}
-         Whether to fix topomap colour scales across all topos ('joint') or
+         Whether to fix topomap color scales across all topos ('joint') or
          leave them individual (Default value = 'joint')
     lw : flot
          Line width(Default value = 0.5)
@@ -1043,13 +1046,13 @@ def plot_joint_spectrum(
         else:
             topo_cmap = "Blues_r"
 
-    topo_centres = np.linspace(0, 1, len(freqs) + 2)[1:-1]
+    topo_centers = np.linspace(0, 1, len(freqs) + 2)[1:-1]
     topo_width = 0.4
     topos = []
     dats = []
     for idx in range(len(freqs)):
         # Create topomap axis
-        topo_pos = [topo_centres[idx] - 0.2, 1 - title_prop - topo_prop, 0.4, topo_prop]
+        topo_pos = [topo_centers[idx] - 0.2, 1 - title_prop - topo_prop, 0.4, topo_prop]
         topo_ax = ax.inset_axes(topo_pos)
 
         topo_idx = fx[0][topo_freq_inds[idx]]
@@ -1113,7 +1116,7 @@ def plot_sensor_spectrum(
     ylabel=None,
     xtick_skip=1,
 ):
-    """Plot a GLM-Spectrum contrast with spatial line colouring.
+    """Plot a GLM-Spectrum contrast with spatial line coloring.
 
     Parameters
     ----------
@@ -1136,7 +1139,7 @@ def plot_sensor_spectrum(
     title: str
             Plot title(Default value = None)
     sensor_cols: bool
-            Whether to colour lines by sensor (Default value = True)
+            Whether to color lines by sensor (Default value = True)
     base: float
             The x-axis scaling, set to 0.5 for sqrt freq axis (Default value = 1)
     ylabel: str
@@ -1215,7 +1218,7 @@ def plot_sensor_data(
     base=1,
     xtick_skip=1,
 ):
-    """Plot sensor data with spatial line colouring."""
+    """Plot sensor data with spatial line coloring."""
 
     if ax is None:
         fig = plt.figure()
@@ -1299,7 +1302,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
 
 
 def get_mne_sensor_cols(info):
-    """Get sensor colours from MNE info object.
+    """Get sensor colors from MNE info object.
 
     Parameters
     ----------
@@ -1353,7 +1356,7 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):
-    """Plot data with spatial line colouring.
+    """Plot data with spatial line coloring.
 
     Parameters
     ----------

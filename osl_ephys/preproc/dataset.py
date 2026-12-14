@@ -296,7 +296,7 @@ def plot_preproc_flowchart(
     show : bool, optional
         Show the figure.
     stagecol, startcol : str, optional
-        Colours of the step and section boxes.
+        Colors of the step and section boxes.
     fig, ax : optional
         Figure and axes to draw on.
     title : str, optional

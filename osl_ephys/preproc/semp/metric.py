@@ -207,7 +207,7 @@ def psd_band_stat(psd, band, fn=np.mean):
     aspect        ``psd_band_stat`` (this)          ``mean_psd_in_band``
     ============  ================================  ==============================
     input         an ``mne`` ``Spectrum`` object    a plain numpy PSD row + freqs
-    band spec     ``[fmin, fmax]`` / EEG_BANDS key  centre +/- half_width
+    band spec     ``[fmin, fmax]`` / EEG_BANDS key  center +/- half_width
     reducer       any ``fn`` (mean, kurtosis, ...)  always the mean
     empty band    ``fn`` over an empty slice        falls back to nearest bin
     used by       tracer metrics (init_tracer)      slice_reject harmonic scoring

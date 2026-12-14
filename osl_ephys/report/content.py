@@ -8,13 +8,13 @@ the code that builds the report.
 
 from __future__ import annotations
 
-# ---- Colours ------------------------------------------------------------------
+# ---- Colors ------------------------------------------------------------------
 
-# Fixed colours for the usual groupings, so that a lane has the same colour
+# Fixed colors for the usual groupings, so that a lane has the same color
 # in every report. "all" is the lane of the group stages on all sessions;
 # "group" the lane of a stage by a column named group (e.g. patients and
-# controls). Any other grouping gets a colour from OTHER_COLOURS.
-LANE_COLOURS = {
+# controls). Any other grouping gets a color from OTHER_COLORS.
+LANE_COLORS = {
     "session": "#4e79a7",
     "subject": "#59a14f",
     "visit": "#76b7b2",
@@ -23,7 +23,7 @@ LANE_COLOURS = {
     "group": "#e15759",
     "all": "#f28e2b",
 }
-OTHER_COLOURS = ["#9c755f", "#edc948", "#bab0ac", "#ff9da7"]
+OTHER_COLORS = ["#9c755f", "#edc948", "#bab0ac", "#ff9da7"]
 
 # ---- What a stage does ---------------------------------------------------------
 
@@ -85,26 +85,26 @@ METRICS = {
         min_diff=5,
     ),
     "ica_total": metric(
-        "ICA rejected", "high", None, "Artefacts", "rejected components", min_diff=3
+        "ICA rejected", "high", None, "Artifacts", "rejected components", min_diff=3
     ),
     "ica_ecg": metric("ICA heart"),
     "ica_eog": metric(
-        "ICA eye", "high", None, "Artefacts", "eye components", min_diff=3
+        "ICA eye", "high", None, "Artifacts", "eye components", min_diff=3
     ),
     "heart_rate": metric(
         "Heart rate (bpm)",
         "both",
         [40, 120],
-        "Artefacts",
+        "Artifacts",
         "heart rate from the ECG",
         " bpm",
         rel=False,
     ),
     "blink_rate": metric(
-        "Blinks / min", "low", 2, "Artefacts", "blinks detected", "/min", rel=False
+        "Blinks / min", "low", 2, "Artifacts", "blinks detected", "/min", rel=False
     ),
     "head_movement": metric(
-        "Head movement (mm)", "high", 5, "Artefacts", "head movement", " mm", min_diff=2
+        "Head movement (mm)", "high", 5, "Artifacts", "head movement", " mm", min_diff=2
     ),
     "n_epochs": metric("Epochs"),
     "min_condition": metric(
@@ -218,7 +218,7 @@ PREPROC_TABS = [
         ],
     ),
     (
-        "Artefacts",
+        "Artifacts",
         "ica",
         [
             "{folder}/{id}/ica_scores.webp",
@@ -229,12 +229,20 @@ PREPROC_TABS = [
         ],
     ),
     ("Epochs", None, ["{folder}/{id}/evoked.webp"]),
-    ("Head shape", None, ["{folder}/{id}/digitisation.webp"]),
+    (
+        "Head shape",
+        None,
+        ["{folder}/{id}/digitization.webp", "{folder}/{id}/digitisation.webp"],
+    ),
     ("Log", "log", []),
 ]
 COREG_TABS = [
     ("Coregistration", None, ["coreg/{head_model}/coreg.webp"]),
-    ("Head shape", None, ["preproc/{id}/digitisation.webp"]),
+    (
+        "Head shape",
+        None,
+        ["preproc/{id}/digitization.webp", "preproc/{id}/digitisation.webp"],
+    ),
     ("Log", "log", []),
 ]
 SURFACES_TABS = [
@@ -276,18 +284,18 @@ PLOTS = {
     ),
     "data_overview": (
         "Data over time",
-        "Every channel (rows) over the recording, coloured by the size of its signal per second (log scale), per sensor type. The strip on top marks the bad segments; red ticks mark the bad channels.",
-        "Blank stretches (data nulled, e.g. by MaxFilter), channels that stand out over the whole recording (missed bad channels), and stripes across all channels (artefacts, e.g. blinks in the EEG) outside the bad segments.",
+        "Every channel (rows) over the recording, colored by the size of its signal per second (log scale), per sensor type. The strip on top marks the bad segments; red ticks mark the bad channels.",
+        "Blank stretches (data nulled, e.g. by MaxFilter), channels that stand out over the whole recording (missed bad channels), and stripes across all channels (artifacts, e.g. blinks in the EEG) outside the bad segments.",
     ),
     "sum_square": (
         "Signal power over time",
         "The summed squared signal of each channel type over the recording (1 s moving average), with every channel. Red: the bad segments.",
-        "Large peaks outside the red segments (artefacts that were missed), or long red stretches (much data lost).",
+        "Large peaks outside the red segments (artifacts that were missed), or long red stretches (much data lost).",
     ),
     "sum_square_exclude_bads": (
         "Signal power over time, without the bad channels",
         "As above, leaving out the channels marked bad, with the signal in the bad segments (red) set to the mean of the rest, so that the scale shows the data that is kept.",
-        "Peaks that remain once the bad channels are left out come from the brain, or from artefacts that affect all channels.",
+        "Peaks that remain once the bad channels are left out come from the brain, or from artifacts that affect all channels.",
     ),
     "channel_stds": (
         "Spread of the channels' signal",
@@ -317,7 +325,7 @@ PLOTS = {
     "ica_scores": (
         "Correlation of every component with the ECG and EOG",
         "For each ICA component, its correlation with the ECG and EOG channels, with the rejection threshold.",
-        "Components just below the threshold that look like artefacts, and rejected components only just above it.",
+        "Components just below the threshold that look like artifacts, and rejected components only just above it.",
     ),
     "ica": (
         "Rejected ICA components",
@@ -337,21 +345,27 @@ PLOTS = {
     "head_movement": (
         "Head movement",
         "The position of the head in the scanner over the recording.",
-        "Movements of more than a few millimetres, and sudden jumps.",
+        "Movements of more than a few millimeters, and sudden jumps.",
     ),
     "evoked": (
         "Evoked responses",
         "The average over the epochs of each condition.",
         "A clear response after the stimulus, and a flat baseline before it.",
     ),
+    "digitization": (
+        "Head shape and fiducials",
+        "The digitized head shape points, fiducials (nasion, left and right ear) and HPI coils.",
+        "Points away from the head surface (they mislead the coregistration); missing fiducials.",
+    ),
+    # The same plot, saved under its old name by a run before version 3
     "digitisation": (
         "Head shape and fiducials",
-        "The digitised head shape points, fiducials (nasion, left and right ear) and HPI coils.",
+        "The digitized head shape points, fiducials (nasion, left and right ear) and HPI coils.",
         "Points away from the head surface (they mislead the coregistration); missing fiducials.",
     ),
     "coreg": (
         "Coregistration",
-        "The sensors, the digitised head shape and the scalp from the MRI, after coregistration.",
+        "The sensors, the digitized head shape and the scalp from the MRI, after coregistration.",
         "The head shape points on the scalp, and the sensors around the head, not inside it.",
     ),
     "surfaces": (
@@ -371,22 +385,22 @@ PLOTS = {
     ),
     "covariance": (
         "Data and noise covariance",
-        "The covariances the beamformer was made with, per channel type. Left: the data covariance. Right: the noise covariance, which whitens the data and the lead fields; by default it is diagonal, each channel type's mean variance (red), drawn over the data's variance per channel (grey). A noise covariance that was given (e.g. from an empty-room recording) is drawn as a matrix.",
+        "The covariances the beamformer was made with, per channel type. Left: the data covariance. Right: the noise covariance, which whitens the data and the lead fields; by default it is diagonal, each channel type's mean variance (red), drawn over the data's variance per channel (gray). A noise covariance that was given (e.g. from an empty-room recording) is drawn as a matrix.",
         "A data covariance dominated by a few channels (stripes: bad channels that were missed), or a noise covariance far from the data's variances.",
     ),
     "sources": (
         "Dipoles and beamformed power",
-        "Top: the dipole grid (black) inside the inner skull (grey) from three sides. Bottom: the beamformed power of each dipole (log scale).",
-        "Dipoles filling the inner skull without any outside it; power highest inside the brain, not concentrated at its edge or in one spot (which can point to a bad coregistration or an artefact).",
+        "Top: the dipole grid (black) inside the inner skull (gray) from three sides. Bottom: the beamformed power of each dipole (log scale).",
+        "Dipoles filling the inner skull without any outside it; power highest inside the brain, not concentrated at its edge or in one spot (which can point to a bad coregistration or an artifact).",
     ),
     "psd_topo": (
         "Power spectra of the parcels",
-        "The power spectrum of each parcel, coloured by the parcel's position (see the inset brain).",
+        "The power spectrum of each parcel, colored by the parcel's position (see the inset brain).",
         "An alpha peak in the occipital (back) parcels; parcels far above the others can point to leakage or a bad coregistration.",
     ),
     "power_maps": (
         "Power in the frequency bands, per parcel",
-        "Glass brains (from the side, the front and the top) of each parcel's relative power in the canonical bands: the band's share of the power from 1 to 45 Hz, each band with its own colour scale.",
+        "Glass brains (from the side, the front and the top) of each parcel's relative power in the canonical bands: the band's share of the power from 1 to 45 Hz, each band with its own color scale.",
         "Alpha strongest at the back and beta around the central sulcus; one parcel standing out in every band is suspect.",
     ),
     "sign_flip": (

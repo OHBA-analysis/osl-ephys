@@ -131,7 +131,7 @@ def test_separate_runs_give_what_one_config_gives(sessions, tmp_path):
     assert _names(outdir) == ["preproc", "group", "preproc2", "group2"]
     _check_outputs(outdir, sessions)
 
-    # Run again, the stages are recognised and the preprocessing skipped
+    # Run again, the stages are recognized and the preprocessing skipped
     run_batch(
         [META, {"preproc": STATS}, {"group": GROUP_STATS}],
         sessions,

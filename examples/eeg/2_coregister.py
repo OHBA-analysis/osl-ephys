@@ -1,6 +1,6 @@
 """Coregister with the electrodes as headshape points.
 
-Without digitised electrode positions the montage's template positions are
+Without digitized electrode positions the montage's template positions are
 used as the headshape. Check in the coregistration tab of the report that
 the electrodes sit on the scalp.
 """

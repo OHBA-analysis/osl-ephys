@@ -1,6 +1,6 @@
 """Preprocess the recordings.
 
-The ICA components flagged by the EOG and ECG correlation are labelled but
+The ICA components flagged by the EOG and ECG correlation are labeled but
 not removed (apply: false), so the labels can be refined by hand before
 they are applied. In the paper the following sessions were refined with
 osl-ephys ica review data <id> --reject all:

@@ -26,7 +26,7 @@ def parcellate(dataset, userargs):
     is ``lcmv``, or the inverse method of the minimum norm: ``mne``,
     ``dspm``, ``sloreta`` or ``eloreta``.
 
-    Options: ``parcellation_file``, ``orthogonalisation`` (``symmetric`` or
+    Options: ``parcellation_file``, ``orthogonalization`` (``symmetric`` or
     none), ``extra_chans`` (channels copied from the preprocessed data,
     ``stim`` by default), ``qc`` (save the QC plots, on by default), and
     ``source_method``: ``lcmv`` (default) uses the beamformer filters from
@@ -42,7 +42,7 @@ def parcellate(dataset, userargs):
     source_method = str(userargs.pop("source_method", "lcmv")).lower()
     extra_chans = userargs.pop("extra_chans", "stim")
     qc = userargs.pop("qc", True)
-    orthogonalisation = userargs.pop("orthogonalisation", None)
+    orthogonalization = userargs.pop("orthogonalization", None)
     parcellation_file = userargs.pop("parcellation_file")
     fs_route = freesurfer.is_freesurfer_route(dataset, userargs)
 
@@ -50,7 +50,7 @@ def parcellate(dataset, userargs):
         for name in ("method", "morph", "inverse_method", "lambda2", "pick_ori"):
             userargs.pop(name, None)
         parcel_data = parcellation.parcellate_lcmv(
-            session, parcellation_file, orthogonalisation=orthogonalisation, **userargs
+            session, parcellation_file, orthogonalization=orthogonalization, **userargs
         )
         names = None
         data = mne.io.read_raw_fif(session.preproc_file, preload=True, verbose=False)
@@ -71,16 +71,16 @@ def parcellate(dataset, userargs):
             fwd = mne.read_forward_solution(session.fwd_model_file, verbose=False)
             coords = grid._get_source_coords_mni(session, fwd)
             parcel_data = parcellation.parcellate(
-                ts, coords, parcellation_file, method="pca", orthogonalisation=None
+                ts, coords, parcellation_file, method="pca", orthogonalization=None
             )
             names = None
             data = mne.io.read_raw_fif(
                 session.preproc_file, preload=True, verbose=False
             )
-        if orthogonalisation == "symmetric":
-            parcel_data = parcellation._symmetric_orthogonalisation(parcel_data)
-        elif orthogonalisation not in (None, "none", "None"):
-            raise NotImplementedError(f"orthogonalisation '{orthogonalisation}'")
+        if orthogonalization == "symmetric":
+            parcel_data = parcellation._symmetric_orthogonalization(parcel_data)
+        elif orthogonalization not in (None, "none", "None"):
+            raise NotImplementedError(f"orthogonalization '{orthogonalization}'")
     else:
         raise ValueError("source_method must be 'lcmv' or 'minimum_norm'.")
 
@@ -102,7 +102,7 @@ def parcellate(dataset, userargs):
         channels=parc_raw.ch_names[: parcel_data.shape[0]],
         n_parcels=int(parcel_data.shape[0]),
         source_method=source_method,
-        orthogonalisation=orthogonalisation,
+        orthogonalization=orthogonalization,
     )
     parc_raw.save(str(parc_file), overwrite=True, verbose=False)
     # The data of the stages that follow

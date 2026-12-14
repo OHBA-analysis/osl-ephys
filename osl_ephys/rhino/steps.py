@@ -39,7 +39,7 @@ def extract_surfaces(dataset, userargs):
 
 @step("coreg")
 def extract_fiducials_and_headshape(dataset, userargs):
-    """Fiducials and headshape points from the preprocessed file's digitisation.
+    """Fiducials and headshape points from the preprocessed file's digitization.
 
     Options: ``include_eeg_as_headshape``, ``include_hpi_as_headshape``,
     ``include_extra_as_headshape``.

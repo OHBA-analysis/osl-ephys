@@ -22,7 +22,7 @@ if __name__ == "__main__":
   # (FastICA with a random start): FastICA did not converge for about a third
   # of the sessions, and its result then changed from run to run even with
   # the same data and seed. Picard converges, and gives the same components
-  # every time, so that the analysis (and any list of components labelled
+  # every time, so that the analysis (and any list of components labeled
   # by hand) can be reproduced.
   config = """
     - meta:
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     - parcellation:
       - parcellate:
           parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
-          orthogonalisation: symmetric
+          orthogonalization: symmetric
     - group:
       - sign_flip: {n_embeddings: 15, standardize: True}
     - preproc:
@@ -90,7 +90,7 @@ if __name__ == "__main__":
   raw = Study(os.path.join(basedir, "sub{sub_id}/MEG/run_{run_id}_raw.fif"))
   smri = Study(os.path.join(basedir, "sub{sub_id}/anatomy/highres001.nii.gz"))
 
-  # Sessions whose ICA components were labelled by hand (see the README) keep
+  # Sessions whose ICA components were labeled by hand (see the README) keep
   # that cleaned data: their preproc_file is the preprocessed data of
   # 1_preprocessing.py after the review, which the preprocessing then skips
   # because it exists. Leave the list empty to clean every session

@@ -92,7 +92,7 @@ def _force_svg_stretch(path):
         )
     attrs = m.group(1)
     if b"preserveAspectRatio" in attrs:
-        # Caller (or a future matplotlib release) already set it; honour
+        # Caller (or a future matplotlib release) already set it; honor
         # their choice. Worth knowing because it means our CSS-stretch
         # assumption may no longer hold --- log so the symptom is visible.
         log_or_print(

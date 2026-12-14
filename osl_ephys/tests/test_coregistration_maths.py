@@ -1,4 +1,4 @@
-"""Coregistration maths on known inputs: the fiducial transform."""
+"""Coregistration math on known inputs: the fiducial transform."""
 
 import numpy as np
 import pytest

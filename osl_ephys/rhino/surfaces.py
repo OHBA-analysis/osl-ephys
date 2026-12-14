@@ -93,7 +93,7 @@ def extract_surfaces(
           headshape points in native MRI space, which can be used in the
           headshape points registration later.
        b) The scalp surface (outer skin), inner skull and brain surface, these
-          can be used for forward modelling later. Note that due to the unusual
+          can be used for forward modeling later. Note that due to the unusual
           naming conventions used by BET:
 
           - bet_inskull_mesh_file is actually the brain surface
@@ -134,7 +134,7 @@ def extract_surfaces(
         surface includes non-brain tissue.
     nonlinear_registration : bool, optional
         Should we nonlinearly register the MRI to MNI space with FSL's FNIRT
-        (initialised with the FLIRT affine registration)? The registration
+        (initialized with the FLIRT affine registration)? The registration
         is used to transform MNI coordinates into the subject's MRI space,
         e.g. to place the dipoles of the MNI grid in rhino.forward_model and
         in source_recon.virtual_electrodes. A nonlinear registration follows
@@ -261,8 +261,8 @@ def extract_surfaces(
         # Most of the head is outside the MNI FOV. The sform is valid but its
         # origin is a long way from the head, e.g. the subject was lying low
         # in the scanner. Move the head into the FOV and try again.
-        print("Head is outside the MNI FOV, centring it...")
-        flirt_mri2mniaxes_xform = _centre_head_in_fov(
+        print("Head is outside the MNI FOV, centering it...")
+        flirt_mri2mniaxes_xform = _center_head_in_fov(
             surfaces.mri_file, surfaces.std_brain_file, flirt_mri2mniaxes_xform
         )
         img_latest_density = _apply_mri2mniaxes_xform()
@@ -358,7 +358,7 @@ def extract_surfaces(
     #    headshape points in native MRI space, which can be used in the
     #    headshape points registration later.
     # b) The scalp surface (outer skin), inner skull and brain surface, these
-    #    can be used for forward modelling later. Note that due to the unusual
+    #    can be used for forward modeling later. Note that due to the unusual
     #    naming conventions used by BET:
     #    - bet_inskull_mesh_file is actually the brain surface
     #    - bet_outskull_mesh_file is actually the inner skull surface
@@ -460,7 +460,7 @@ def extract_surfaces(
         vol = nib.load(f"{flirt_mri_mni_bigfov_file}.nii.gz")
         vol_data = vol.get_fdata()
 
-        # Normalise vol data
+        # Normalize vol data
         vol_data = vol_data / np.max(vol_data.flatten())
 
         # Estimate observation model params of 2 class GMM with diagonal
@@ -690,14 +690,14 @@ def plot_surfaces(outdir: str, include_nose: bool = True) -> None:
     # Surfaces to plot. Note the names BET gives the files: inskull is the
     # brain surface and outskull is the inner skull
     scalp = "outskin_plus_nose" if include_nose else "outskin"
-    colours = {
+    colors = {
         "Brain": ("inskull", "#FFD400"),
         "Inner skull": ("outskull", "#00C8FF"),
         "Scalp": (scalp, "#FF4FD8"),
     }
 
     # Check surfaces exist
-    for name, _ in colours.values():
+    for name, _ in colors.values():
         file = Path(getattr(surfaces, f"bet_{name}_mesh_file"))
         if not file.exists():
             raise ValueError(f"{file} does not exist")
@@ -714,19 +714,19 @@ def plot_surfaces(outdir: str, include_nose: bool = True) -> None:
             draw_cross=False,
             colorbar=False,
         )
-        for name, colour in colours.values():
+        for name, color in colors.values():
             display.add_overlay(
                 getattr(surfaces, f"bet_{name}_mesh_file"),
-                cmap=ListedColormap([colour]),
+                cmap=ListedColormap([color]),
                 threshold=0.5,
             )
     display.frame_axes.legend(
         handles=[
-            Line2D([], [], color=colour, label=label)
-            for label, (_, colour) in colours.items()
+            Line2D([], [], color=color, label=label)
+            for label, (_, color) in colors.items()
         ],
         loc="lower center",
-        ncol=len(colours),
+        ncol=len(colors),
         frameon=False,
         labelcolor="white",
     )
@@ -745,7 +745,7 @@ def repair_bem_surfaces(session: Session, max_iter: int = 50) -> None:
     model at all. This only matters for the multi-layer models, i.e. EEG - a
     single layer model uses one surface, so nothing can intersect.
 
-    Each offending vertex is replaced by the mean of its neighbours in the
+    Each offending vertex is replaced by the mean of its neighbors in the
     mesh, repeated until the surfaces nest. The vertices that are already
     inside are left untouched, so the repair is local to the spikes: it is
     fixing a defect in the segmentation, not reshaping the head.
@@ -788,7 +788,7 @@ def repair_bem_surfaces(session: Session, max_iter: int = 50) -> None:
 
         # The test mne.make_bem_model applies: a point is inside a closed
         # surface if the solid angle it subtends is 4*pi. Scale invariant, so
-        # it doesn't matter that these surfaces are in mm rather than metres.
+        # it doesn't matter that these surfaces are in mm rather than meters.
         outer_surf = {"rr": outer_verts, "tris": outer_tris}
 
         def _outside(points):
@@ -798,13 +798,13 @@ def repair_bem_surfaces(session: Session, max_iter: int = 50) -> None:
         if not stray.any():
             continue
 
-        # Neighbours of each vertex in the mesh
-        neighbours = [[] for _ in range(len(verts))]
+        # Neighbors of each vertex in the mesh
+        neighbors = [[] for _ in range(len(verts))]
         for a, b, c in tris:
-            neighbours[a] += [b, c]
-            neighbours[b] += [a, c]
-            neighbours[c] += [a, b]
-        neighbours = [np.unique(n) for n in neighbours]
+            neighbors[a] += [b, c]
+            neighbors[b] += [a, c]
+            neighbors[c] += [a, b]
+        neighbors = [np.unique(n) for n in neighbors]
 
         original = verts.copy()
         n_stray = int(stray.sum())
@@ -813,7 +813,7 @@ def repair_bem_surfaces(session: Session, max_iter: int = 50) -> None:
             if not len(indices):
                 break
             for index in indices:
-                verts[index] = verts[neighbours[index]].mean(axis=0)
+                verts[index] = verts[neighbors[index]].mean(axis=0)
             stray = _outside(verts)
 
         if stray.any():
@@ -846,7 +846,7 @@ def _nonlinear_registration(surfaces: SurfaceFilenames) -> None:
     """
     print("Running FNIRT...")
 
-    # FLIRT affine from MRI to MNI to initialise FNIRT with
+    # FLIRT affine from MRI to MNI to initialize FNIRT with
     mri2mni_flirt_xform = np.linalg.inv(np.loadtxt(surfaces.mni2mri_flirt_xform_file))
 
     # Command: fnirt --in=<mri_file> --aff=<mri2mni_flirt_xform> \
@@ -1030,7 +1030,7 @@ def _create_freesurfer_meshes_from_bet_surfaces(
 ) -> None:
     """
     Create sMRI-derived freesurfer surfaces in native/mri space in mm,
-    for use by forward modelling
+    for use by forward modeling
     """
     _create_freesurfer_mesh_from_bet_surface(
         infile=session.bet_inskull_mesh_vtk_file,
@@ -1186,14 +1186,14 @@ def _binary_majority3d(img: np.ndarray) -> np.ndarray:
     ).astype(int)
 
 
-def _centre_head_in_fov(
+def _center_head_in_fov(
     from_nii: str, target_nii: str, flirt_xform: np.ndarray
 ) -> np.ndarray:
     """
     Translates a flirt xform so that the head in from_nii lands inside the FOV
     of target_nii.
 
-    The head is centred left-right and front-back and its top is put just below
+    The head is centered left-right and front-back and its top is put just below
     the top of the FOV, which is where the head is in the MNI template.
 
     flirt_xform must put from_nii on the same axes as target_nii, with the last
@@ -1220,10 +1220,10 @@ def _centre_head_in_fov(
     top = np.percentile(coords[:, 2], 99)
     head = coords[coords[:, 2] > top - 120]
 
-    centred_xform = flirt_xform.copy()
-    centred_xform[:2, 3] += fov[:2] / 2 - head[:, :2].mean(axis=0)
-    centred_xform[2, 3] += fov[2] - 15 - top
-    return centred_xform
+    centered_xform = flirt_xform.copy()
+    centered_xform[:2, 3] += fov[:2] / 2 - head[:, :2].mean(axis=0)
+    centered_xform[2, 3] += fov[2] - 15 - top
+    return centered_xform
 
 
 def _check_nii_for_nan(filename: str) -> bool:

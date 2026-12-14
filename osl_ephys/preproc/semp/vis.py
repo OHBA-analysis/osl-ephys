@@ -11,7 +11,7 @@ The public functions in this module deliberately keep plotting code explicit:
 * :func:`pcs_plot` writes time-domain and PSD panels for PCA components.
 
 The helpers below each implement one small plotting step.  Keeping input
-normalisation, axis formatting, and file output separate makes this module
+normalization, axis formatting, and file output separate makes this module
 easier to inspect and maintain than one large plotting block per function.
 """
 
@@ -26,7 +26,7 @@ from scipy.signal import welch
 # Shared plotting configuration
 
 # MNE accepts these channel-type names in ``pick`` and ``create_info``.  The
-# set is used only to recognise an ndarray's requested channel type; Raw input
+# set is used only to recognize an ndarray's requested channel type; Raw input
 # keeps its channel metadata unchanged.
 ALL_CHANNEL_LIST = frozenset(
     {
@@ -82,7 +82,7 @@ def _unpack_plot(plot_out):
     """Return ``(figure, axes)`` for both MNE Spectrum plot return styles."""
 
     # MNE versions differ: some return a Figure, while others return
-    # ``(Figure, axes)``.  Normalising here keeps the rest of psd_plot simple.
+    # ``(Figure, axes)``.  Normalizing here keeps the rest of psd_plot simple.
     if isinstance(plot_out, tuple):
         return plot_out
     return plot_out, plot_out.axes
@@ -160,7 +160,7 @@ def _make_finite_contiguous_raw(raw):
     plots, but it makes Welch split the recording into every good span.  Short
     spans then produce repeated ``nperseg is greater than input length``
     warnings.  PSD is insensitive to the original time gaps, so for this
-    function we remove all columns containing a NaN/Inf and analyse the
+    function we remove all columns containing a NaN/Inf and analyze the
     remaining samples as one contiguous signal.
     """
 
@@ -256,7 +256,7 @@ def _set_figure_title(fig, axes, name):
         fig.suptitle(str(name))
         return
 
-    # The montage inset can make the full-figure centre look off.  Centre over
+    # The montage inset can make the full-figure center look off.  Center over
     # the union of MNE's plotted axes instead.
     positions = [axis.get_position() for axis in plot_axes]
     left = min(position.x0 for position in positions)
@@ -321,7 +321,7 @@ def psd_plot(
     debug : bool
         Print the number of removed samples and any compatibility retry.
     dB : bool
-        Plot in decibels. The spectral y-axis is labelled ``dB``.
+        Plot in decibels. The spectral y-axis is labeled ``dB``.
     rc : dict, optional
         Temporary Matplotlib rc parameters.
     """
@@ -381,12 +381,12 @@ def _amplitude_yticks(seg, ylim=None, candidate_tick_counts=(7, 9, 11)):
     """Return readable, symmetric amplitude ticks for a signal segment.
 
     The signal is displayed after factoring out a power of ten.  For example,
-    values around ``3e-5`` are labelled ``-3.00 ... 3.00`` with a y-axis label
+    values around ``3e-5`` are labeled ``-3.00 ... 3.00`` with a y-axis label
     containing ``x 10^-5 V``.  The helper is kept independent of Matplotlib so
     it can be unit-tested directly.
     """
 
-    # Step 1: determine finite data limits (or honour an explicit ylim).
+    # Step 1: determine finite data limits (or honor an explicit ylim).
     segment = np.asarray(seg, dtype=float)
     finite = segment[np.isfinite(segment)]
     if ylim is None:
@@ -423,7 +423,7 @@ def _amplitude_yticks(seg, ylim=None, candidate_tick_counts=(7, 9, 11)):
     factor = 10**exponent
     raw_min_scaled = raw_min / factor
     raw_max_scaled = raw_max / factor
-    centre_scaled = round(0.5 * (raw_min_scaled + raw_max_scaled), 2)
+    center_scaled = round(0.5 * (raw_min_scaled + raw_max_scaled), 2)
 
     def round_step_up(value):
         return np.ceil(value * 100.0) / 100.0
@@ -434,13 +434,13 @@ def _amplitude_yticks(seg, ylim=None, candidate_tick_counts=(7, 9, 11)):
             raise ValueError("candidate_tick_counts must contain odd values >= 3.")
         half = (n_ticks - 1) / 2.0
         needed = max(
-            (centre_scaled - raw_min_scaled) / half,
-            (raw_max_scaled - centre_scaled) / half,
+            (center_scaled - raw_min_scaled) / half,
+            (raw_max_scaled - center_scaled) / half,
             0.0,
         )
         step = round_step_up(max(needed, 0.01))
-        tick_min = centre_scaled - half * step
-        tick_max = centre_scaled + half * step
+        tick_min = center_scaled - half * step
+        tick_max = center_scaled + half * step
         covers = tick_min <= raw_min_scaled + 1e-12
         covers = covers and tick_max >= raw_max_scaled - 1e-12
         covers = covers and tick_min > -10.0 and tick_max < 10.0
@@ -542,7 +542,7 @@ def _plot_window(start, length, n_samples):
     return start, stop
 
 
-def _normalise_event_series(events, event_id, event_name):
+def _normalize_event_series(events, event_id, event_name):
     """Convert single or multiple event inputs into parallel lists."""
 
     if events is None:
@@ -622,8 +622,8 @@ def _draw_event_raster(
 ):
     """Draw event markers in rows below a time-domain trace."""
 
-    # Step 1: normalise single/list event inputs and select the current axes.
-    event_list, id_list, name_list = _normalise_event_series(
+    # Step 1: normalize single/list event inputs and select the current axes.
+    event_list, id_list, name_list = _normalize_event_series(
         events, event_id, event_name
     )
     if ax is None:

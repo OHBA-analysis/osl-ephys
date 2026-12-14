@@ -1,4 +1,4 @@
-"""Signal space separation with MNE-Python (no MaxFilter licence needed).
+"""Signal space separation with MNE-Python (no MaxFilter license needed).
 
 :func:`maxwell_filter` does what the ``maxfilter`` step does with Elekta's
 MaxFilter, on data in memory: it finds the bad channels (like MaxFilter's
@@ -100,7 +100,7 @@ def maxwell_filter(
         Move the data to the head position of this recording (a fif file),
         as MaxFilter's ``-trans``.
     origin : "auto" or array_like, optional
-        The origin of the expansion, in metres in the head frame; ``auto``
+        The origin of the expansion, in meters in the head frame; ``auto``
         fits a sphere to the head shape points.
     int_order, ext_order : int, optional
         The orders of the internal and external expansions.

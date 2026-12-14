@@ -1,5 +1,5 @@
 """Signal-space projection (SSP) instead of ICA for the eye and heart
-artefacts.
+artifacts.
 
 One projector per sensor type is computed from the ECG and from the EOG
 epochs of the preprocessed data, applied, and the cleaned data written back

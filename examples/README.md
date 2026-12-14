@@ -7,7 +7,7 @@ same columns) and a config at the top, then `run_batch`, which runs the
 config on every session in parallel, writes a log per session and the QC
 report (`data/qc/report.html`). The stages are separate scripts so the
 report can be checked between them: MaxFilter (on the computer with the
-licence; the preprocessing script carries the same section, which is
+license; the preprocessing script carries the same section, which is
 skipped once the output exists), preprocessing, coregistration (surfaces
 and coregistration, the stage to rerun when it looks off in the report),
 source reconstruction (forward model, beamforming and parcellation), and

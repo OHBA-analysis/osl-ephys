@@ -8,7 +8,7 @@ Extract the archives into a directory called `ds117` next to the scripts,
 and install FSL. The scripts run in the order they appear in the paper:
 
 1. `1_preprocess.py`: events, filtering, downsampling, bad segments and
-   channels, and an ICA whose components are labelled by the EOG and ECG
+   channels, and an ICA whose components are labeled by the EOG and ECG
    correlation but not yet removed. In the paper the labels of eight
    sessions were refined by hand (`osl-ephys ica review data <id> --reject
    all`, for the ids listed in the script); every other session is then

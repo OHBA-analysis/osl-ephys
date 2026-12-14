@@ -513,8 +513,8 @@ def test_slice_reject_contribution_gate_is_opt_in(monkeypatch):
 
 
 def test_epoch_aas_removes_a_stationary_template():
-    """A perfectly repeated per-volume artefact should be almost fully removed
-    by average artefact subtraction (identical epochs -> windowed mean ~ epoch)."""
+    """A perfectly repeated per-volume artifact should be almost fully removed
+    by average artifact subtraction (identical epochs -> windowed mean ~ epoch)."""
     sfreq, TR, n_vol = 100.0, 1.0, 24
     tmpl = np.sin(2 * np.pi * 12 * np.arange(int(TR * sfreq)) / sfreq) * 1e-4
     sig = (
@@ -858,7 +858,7 @@ def test_mne_epoch2raw_does_not_modify_input_epochs():
 
 def test_mne_epoch2raw_even_seam_at_midpoint():
     # 'even' keeps the datapoint closer to its event onset -> seam at the
-    # midpoint between the two epoch centres (samples 151 and 201 -> 177)
+    # midpoint between the two epoch centers (samples 151 and 201 -> 177)
     raw, epochs, data = _overlap_setup(2)
     d = mne_epoch2raw(epochs, raw.copy(), data, tmin=0, overwrite="even").get_data()[0]
     assert d[176] == 1.0 and d[177] == 2.0
@@ -886,7 +886,7 @@ def test_proc_userargs_strict_rejects_unknown_key():
     assert proc_userargs({"a": 2}, {"a": 1, "b": 0}) == {"a": 2, "b": 0}
     with pytest.raises(KeyError):
         proc_userargs({"typo": 1}, {"a": 1})  # unexpected key
-    # strict=False keeps the old silent-passthrough behaviour
+    # strict=False keeps the old silent-passthrough behavior
     assert proc_userargs({"typo": 1}, {"a": 1}, strict=False)["typo"] == 1
 
 

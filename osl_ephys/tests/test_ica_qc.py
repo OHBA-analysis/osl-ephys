@@ -72,7 +72,7 @@ def test_reasons_of_every_kind_of_label():
         }
 
     ica = FakeICA()
-    assert ica_reasons(ica, 0) == ["labelled by hand", "EOG (correlates with EEG061)"]
+    assert ica_reasons(ica, 0) == ["labeled by hand", "EOG (correlates with EEG061)"]
     assert ica_reasons(ica, 1) == ["ECG"]
-    assert ica_reasons(ica, 2) == ["labelled by hand"]
+    assert ica_reasons(ica, 2) == ["labeled by hand"]
     assert ica_reasons(ica, 3) == ["eye blink (icalabel)"]

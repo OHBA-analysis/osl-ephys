@@ -122,7 +122,7 @@ function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 function quantile(x, q) { const s = [...x].sort((a, b) => a - b), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); }
 function view(id) { return VIEWS.find(v => v.id === id); }
 function lane(key) { return LANES.find(l => l.key === key); }
-function colour(key) { const l = lane(key) || {colour: '#888', light: '#eee'}; return `--c: ${l.colour}; --l: ${l.light}`; }
+function color(key) { const l = lane(key) || {color: '#888', light: '#eee'}; return `--c: ${l.color}; --l: ${l.light}`; }
 function tabIndex(v, name) { const i = v.tabs.findIndex(t => t.name === name); return i < 0 ? 0 : i; }
 
 // ---- What needs attention -----------------------------------------------------
@@ -190,16 +190,16 @@ function renderPipeline() {
     grid.style.gridTemplateColumns = `110px repeat(${nCols}, minmax(90px, 1fr))`;
     let html = '';
     LANES.forEach((l, r) => {
-        html += `<div class="lane-label" style="${colour(l.key)}; grid-row: ${r + 1}; grid-column: 1">${l.label}<small>${l.sub}</small></div>`;
+        html += `<div class="lane-label" style="${color(l.key)}; grid-row: ${r + 1}; grid-column: 1">${l.label}<small>${l.sub}</small></div>`;
     });
     VIEWS.forEach(v => {
         const r = LANES.findIndex(l => l.key === v.lane) + 1, n = nIssues(v);
-        html += `<button class="box ${current === v.id ? 'active' : ''}" id="box-${v.id}" style="${colour(v.lane)}; grid-row: ${r}; grid-column: ${v.col + 1}" onclick="openStage('${v.id}')" title="${esc(v.what)}">`
+        html += `<button class="box ${current === v.id ? 'active' : ''}" id="box-${v.id}" style="${color(v.lane)}; grid-row: ${r}; grid-column: ${v.col + 1}" onclick="openStage('${v.id}')" title="${esc(v.what)}">`
             + `<b>${esc(v.name)}</b>${n ? `<div class="issues">${n} to check</div>` : ''}<div class="steps">${foldSteps(v.steps).map(esc).join('<br>')}</div></button>`;
     });
     grid.innerHTML = html;
-    document.getElementById('key').innerHTML = 'Fixed colours:' + DATA.key.map(([k, label, c]) => `<span class="sw" style="--c: ${c}"></span>${label}`).join('')
-        + '. Any other grouping (<code>by:</code> a column) gets a lane and colour of its own. Custom steps are marked <i>(custom)</i>.';
+    document.getElementById('key').innerHTML = 'Fixed colors:' + DATA.key.map(([k, label, c]) => `<span class="sw" style="--c: ${c}"></span>${label}`).join('')
+        + '. Any other grouping (<code>by:</code> a column) gets a lane and color of its own. Custom steps are marked <i>(custom)</i>.';
     requestAnimationFrame(drawArrows);
 }
 function drawArrows() {
@@ -235,14 +235,14 @@ function renderHome() {
     VIEWS.forEach(v => {
         const n = nIssues(v);
         const line = v.table ? `${v.rows.length} ${v.table}` : 'Group results';
-        html += `<div class="card" style="${colour(v.lane)}" onclick="openStage('${v.id}')"><h3>${esc(v.name)}</h3><p>${esc(v.what)}</p><p>${line}</p>`
+        html += `<div class="card" style="${color(v.lane)}" onclick="openStage('${v.id}')"><h3>${esc(v.name)}</h3><p>${esc(v.what)}</p><p>${line}</p>`
             + (v.table ? (n ? `<p class="attention">${n} ${v.table} to check</p>` : '<p>Nothing to check</p>') : '') + '</div>';
     });
     html += '</div><p class="note" style="margin-top:12px">Click a stage to see its QC; hover over it to see what it does.</p>';
     // Every stage with its steps, their settings and the code of custom steps
     html += '<h2 style="margin-top:22px">The pipeline in full</h2>';
     VIEWS.forEach(v => {
-        html += `<div class="full-stage" style="${colour(v.lane)}"><h3>${esc(v.name)} <small>${esc(lane(v.lane).label.toLowerCase())}, ${esc(v.section)} section</small></h3>`;
+        html += `<div class="full-stage" style="${color(v.lane)}"><h3>${esc(v.name)} <small>${esc(lane(v.lane).label.toLowerCase())}, ${esc(v.section)} section</small></h3>`;
         html += v.steps.length ? '<table class="steps-table"><tbody>' + v.steps.map((x, i) =>
             `<tr><td class="n">${i + 1}</td><td class="name">${esc(stepName(x))}</td><td>${esc(options(x.options))}</td></tr>`
             + (x.code ? `<tr><td></td><td colspan="2"><details><summary>Code of ${esc(x.name)}</summary><pre>${esc(x.code)}</pre></details></td></tr>` : '')
@@ -269,7 +269,7 @@ function openStage(id) {
     history.replaceState(null, '', '#' + id);
     document.getElementById('pipeline').className = '';
     document.getElementById('home').style.display = 'none';
-    document.getElementById('stage').setAttribute('style', `display: flex; ${colour(v.lane)}`);
+    document.getElementById('stage').setAttribute('style', `display: flex; ${color(v.lane)}`);
     renderPipeline();
     const settings = v.steps.map(x => stepName(x) + (Object.keys(x.options).length ? ': ' + JSON.stringify(x.options) : '')).join('\n');
     document.getElementById('stage-head').innerHTML =
@@ -374,7 +374,7 @@ function cardHtml(kind, r, v) {
     const d = r.details || {};
     if (kind === 'preproc') {
         const channels = Object.entries(d.channel_types || {}).map(([k, n]) => `${n} ${k}`).join(', ');
-        const digitised = Object.entries(d.digitisation || {}).map(([k, n]) => `${n} ${k}`).join(', ');
+        const digitized = Object.entries(d.digitization || {}).map(([k, n]) => `${n} ${k}`).join(', ');
         const names = d.event_names || {};
         const events = Object.entries(d.events || {}).map(([code, n]) => [names[code] ? `${esc(names[code])} (${code})` : `code ${code}`, n]);
         const conditions = Object.entries(d.epochs_per_condition || {}).map(([k, n]) => [esc(k), n]);
@@ -383,10 +383,10 @@ function cardHtml(kind, r, v) {
         return '<div class="panels">'
             + `<div class="panel"><h4>Recording</h4>${kv([['Duration', d.total_duration_s !== undefined ? fmt(d.total_duration_s) + ' s' : null],
                 ['Sampling rate', d.sfreq !== undefined ? fmt(d.sfreq) + ' Hz' : null], ['Channels', channels],
-                ['HPI coils', d.n_hpi_coils], ['Digitised', digitised]])}</div>`
+                ['HPI coils', d.n_hpi_coils], ['Digitized', digitized]])}</div>`
             + `<div class="panel"><h4>Bad data</h4>${kv([['Bad segments', d.bad_percent !== undefined ? fmt(d.bad_percent) + '%' : null],
                 ['Bad channels', (d.bad_channels || []).length ? '<span class="chips">' + d.bad_channels.map(c => `<span>${esc(c)}</span>`).join('') + '</span>' : (d.bad_channels ? 'none' : null)]])}</div>`
-            + (d.ica_rejected || d.n_ecg_events !== undefined ? `<div class="panel"><h4>Artefacts</h4>${kv([
+            + (d.ica_rejected || d.n_ecg_events !== undefined ? `<div class="panel"><h4>Artifacts</h4>${kv([
                 ['ICA', d.ica_rejected ? `${d.ica_rejected.length} of ${(d.ica_n_components || ['?'])[0]} components rejected` : null],
                 ['Heartbeats', r.values.heart_rate !== undefined ? `${fmt(r.values.heart_rate)} per minute (${d.n_ecg_events})` : null],
                 ['Blinks', r.values.blink_rate !== undefined ? `${fmt(r.values.blink_rate)} per minute (${d.n_eog_events})` : null]])}</div>` : '')
@@ -406,7 +406,7 @@ function cardHtml(kind, r, v) {
     if (kind === 'parc') {
         const p = v.parcellation || {};
         return `<div class="panel"><h4>Parcellation</h4>${kv([['Atlas', p.atlas ? esc(p.atlas) : null], ['Method', p.method],
-            ['Orthogonalisation', p.orthogonalisation], ['Fewest dipoles in a parcel', r.values.min_dipoles],
+            ['Orthogonalization', p.orthogonalization], ['Fewest dipoles in a parcel', r.values.min_dipoles],
             ['File', d.file ? esc(d.file) : null]])}</div>`;
     }
     if (kind === 'flip') {

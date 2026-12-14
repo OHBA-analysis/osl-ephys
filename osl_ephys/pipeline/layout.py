@@ -69,7 +69,9 @@ def parcellation_options(stage) -> tuple[dict, str]:
     options, estimator = {}, "lcmv"
     for name, step_options in stage.steps:
         if name in _PARCELLATE:
-            options = step_options
+            options = {
+                RENAMED.get(k, k): v for k, v in step_options.items()
+            }  # (a stage recorded before the options were renamed)
             method = (
                 _PARCELLATE[name]
                 or str(step_options.get("source_method", "lcmv")).lower()
@@ -122,6 +124,10 @@ def mri_id(session) -> str:
 def _name(stage) -> str:
     """A stage's name, given the stage or its name."""
     return stage if isinstance(stage, str) else stage.name
+
+
+# Options renamed in version 3 (see osl_ephys.pipeline.config.RENAMED_OPTIONS)
+RENAMED = {"orthogonalisation": "orthogonalization"}
 
 
 # The layouts an output directory can have: this module's (the default), and
@@ -357,7 +363,7 @@ class Layout:
         stage's parcellation step: the atlas (``atlas-Glasser52``), and in
         ``desc`` the source estimator (``lcmv``, or the minimum norm's
         inverse method: ``mne``, ``dspm``, ``sloreta``, ``eloreta``) with
-        ``Orth`` for symmetric orthogonalisation. For example
+        ``Orth`` for symmetric orthogonalization. For example
         ``parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif``.
         A later parcellation stage writes the same name to its own folder.
         """
@@ -365,7 +371,7 @@ class Layout:
         entities = []
         if options.get("parcellation_file"):
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")
-        orth = options.get("orthogonalisation") not in (None, "none", "None")
+        orth = options.get("orthogonalization") not in (None, "none", "None")
         entities.append(f"desc-{_camel(method, 'orth' if orth else None)}")
         return (
             self.session_dir(session, stage)

@@ -1,4 +1,4 @@
-"""RHINO: coregistration and forward modelling from a structural MRI with FSL.
+"""RHINO: coregistration and forward modeling from a structural MRI with FSL.
 
 The steps read and write the files of a :class:`~osl_ephys.session.Session`:
 surface extraction, fiducial and headshape extraction, coregistration and

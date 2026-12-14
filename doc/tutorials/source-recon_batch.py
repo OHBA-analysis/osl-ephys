@@ -15,7 +15,7 @@ The steps are:
 5. First-Level GLM 
 6. Group-Level GLM
 
-To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages. Before running this tutorial, we recommend going through the **Source reconstruction** and **Statistics (General Linear Modelling)** tutorials first.
+To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages. Before running this tutorial, we recommend going through the **Source reconstruction** and **Statistics (General Linear Modeling)** tutorials first.
 
 1. Downloading the raw data from OSF
 ************************************
@@ -250,7 +250,7 @@ else:
 # * ScrambledImmediate
 # * ScrambledLast
 # 
-# The *First-Level* analysis corresponds to separately modelling what is happening in the data of each session of each subject. We do this using a "Trial-wise" GLM, because the regressors in the design matrix of the GLM explain the variability over trials.
+# The *First-Level* analysis corresponds to separately modeling what is happening in the data of each session of each subject. We do this using a "Trial-wise" GLM, because the regressors in the design matrix of the GLM explain the variability over trials.
 # 
 # Note that we will fit a trial-wise GLM **separately** to each:
 # 
@@ -332,7 +332,7 @@ des = DC.design_from_datainfo(data.info)
 print('Completed')
 
 #%%
-# We can visualise the resulting first-level, trial-wise design matrix for the example session.
+# We can visualize the resulting first-level, trial-wise design matrix for the example session.
 # 
 # You should be able see that each regressor (column) is a categorical regressor picking out which trials correspond to each of the 9 different conditions. Below the design matrix you should also see the two contrasts that we will compute.
 
@@ -389,11 +389,11 @@ print('Completed')
 # * parcel
 # * timepoint within trial
 # 
-# We will now setup the group-level design matrix. We basically have one categorical regressor (it contains zeros and ones) for each subject that picks out which sessions belong to that subject. As such, in the visualisation of the design matrix below you will see 19 regressors for the 19 subjects, each indicating with a value of one which sessions belong to that subject.
+# We will now setup the group-level design matrix. We basically have one categorical regressor (it contains zeros and ones) for each subject that picks out which sessions belong to that subject. As such, in the visualization of the design matrix below you will see 19 regressors for the 19 subjects, each indicating with a value of one which sessions belong to that subject.
 # 
 # We also need to setup contrasts on the regression parameters, to compute the COPEs (contrasts of parameter estimates) we are interested in. 
 # 
-# Here, we specify a contrast for each subject, which picks out the the regressor for that subject; and we have one contrast that computes a COPE proportional to the average of the response over all subjects (contrast 20 in the visualisation below - although note that this indexes from 1, whereas when we want to select this context in the python code later, it will have an index of 19, because python indexes from 0).
+# Here, we specify a contrast for each subject, which picks out the the regressor for that subject; and we have one contrast that computes a COPE proportional to the average of the response over all subjects (contrast 20 in the visualization below - although note that this indexes from 1, whereas when we want to select this context in the python code later, it will have an index of 19, because python indexes from 0).
 
 
 
@@ -595,8 +595,8 @@ rhino.fsleyes([find_file(mask_file), cope_fname + '.nii.gz'])
 #%%
 # In ``fsleyes``:
 # 
-# * Set the positive colormap from ``Greyscale`` to ``Red-Yellow``
-# * Turn on the negative colormap, and change it from ``Greyscale`` to ``Blue-LightBlue``
+# * Set the positive colormap from ``Grayscale`` to ``Red-Yellow``
+# * Turn on the negative colormap, and change it from ``Grayscale`` to ``Blue-LightBlue``
 # * Set ``Min`` to 60, and ``Max`` to 150
 # 
 #
@@ -642,7 +642,7 @@ from matplotlib.pyplot import cm
 parcel_ind = 53 # indexes from 0, parcel in visual cortex
 time_inds = np.where((epochs_times>-0.2) & (epochs_times<1.3))[0]
 
-# for better visualisation we will only plot the subject means for a few subjects
+# for better visualization we will only plot the subject means for a few subjects
 subjects2plot = [11,12,13,14,15]
 
 # get mean for each subject
@@ -699,7 +699,7 @@ plt.ylabel("abs(cope)")
 
 
 
-# Let's do permutation stats on a focussed time window to reduce excessive multiple comparison correction
+# Let's do permutation stats on a focused time window to reduce excessive multiple comparison correction
 perm_time_inds = np.where((epochs_times>-0.1) & (epochs_times<0.8))[0]
 first_level_copes_data_4perms = first_level_copes_data.copy()
 
@@ -738,7 +738,7 @@ group_mean = group_model.copes[group_contrast_ind, parcel_ind, time_inds].T/nsub
 # Plot time points that are significant
 significant = (group_mean > thres) | (group_mean < -thres)
 
-# for better visualisation we will only plot a few subjects
+# for better visualization we will only plot a few subjects
 subjects2plot = [11,12,13,14,15]
 
 # compute mean over sessions for each subject
@@ -814,8 +814,8 @@ rhino.fsleyes([find_file(parcellation_file), find_file(mask_file), cope_fname + 
 #%%
 # In ``fsleyes``:
 # 
-# * Change the positive colormap from *Greyscale* to *Red-Yellow*
-# * Turn on the negative colormap, and change it from *Greyscale* to *Blue-LightBlue*
+# * Change the positive colormap from *Grayscale* to *Red-Yellow*
+# * Turn on the negative colormap, and change it from *Grayscale* to *Blue-LightBlue*
 # * Set *Min* to 50, and *Max* to 150
 # * Set *Volume* index to 52
 # * Click on a voxel in the primary visual cortex

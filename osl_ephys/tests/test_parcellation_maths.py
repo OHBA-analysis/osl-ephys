@@ -1,4 +1,4 @@
-"""Parcellation maths on known inputs: parcel weights and orthogonalisation."""
+"""Parcellation math on known inputs: parcel weights and orthogonalization."""
 
 import mne
 import nibabel as nib
@@ -44,13 +44,13 @@ def test_centroid_parcel_time_courses_are_the_voxel_means(grid):
     assert np.isfinite(parcel_data).all()
 
 
-def test_symmetric_orthogonalisation_removes_zero_lag_correlations():
+def test_symmetric_orthogonalization_removes_zero_lag_correlations():
     rng = np.random.default_rng(2)
     shared = rng.normal(size=(1, 5000))
     data = shared + 0.5 * rng.normal(size=(8, 5000))
     assert np.abs(np.corrcoef(data)[np.triu_indices(8, 1)]).mean() > 0.5
     data -= data.mean(axis=1, keepdims=True)
-    ortho = parc._symmetric_orthogonalisation(data)
+    ortho = parc._symmetric_orthogonalization(data)
     assert ortho.shape == data.shape
     gram = ortho @ ortho.T
     assert np.allclose(gram, np.diag(np.diag(gram)), atol=1e-6 * gram.max())

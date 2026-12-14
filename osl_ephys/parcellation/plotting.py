@@ -207,7 +207,7 @@ def plot_band_power_maps(
     highest band edge (1-45 Hz by default), so the maps show where each band
     is strong regardless of the overall scale of the beamformed signal (which
     grows with depth). Each band is drawn from the side, the front and the
-    top (nilearn's ``ortho`` glass brain) with its own colour scale.
+    top (nilearn's ``ortho`` glass brain) with its own color scale.
 
     Parameters
     ----------
@@ -220,7 +220,7 @@ def plot_band_power_maps(
     bands : dict, optional
         ``{name: (low, high)}``; :data:`BANDS` by default.
     cmap : str, optional
-        The colour map.
+        The color map.
     filename : str, optional
         Where to save the figure.
 
@@ -442,7 +442,7 @@ def plot_psd(
     if freq_range is None:
         freq_range = [f[0], f[-1]]
 
-    # Re-order to use colour to indicate anterior->posterior location
+    # Re-order to use color to indicate anterior->posterior location
     parc_centers = parcel_centers(parcellation_file, freesurfer=freesurfer)
     order = np.argsort(parc_centers[:, 1])
     parc_centers = parc_centers[order]

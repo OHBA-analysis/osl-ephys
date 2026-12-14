@@ -133,7 +133,7 @@ def plot_psd_topo(
         parcellation = Parcellation(parcellation_file)
         roi_centers = parcellation.roi_centers()
 
-        # Re-order to use colour to indicate anterior->posterior location
+        # Re-order to use color to indicate anterior->posterior location
         order = np.argsort(roi_centers[:, 1])
         roi_centers = roi_centers[order]
         psd = np.copy(psd)[order]
@@ -318,11 +318,11 @@ def plot_brain_surface(
         fig.suptitle(title, fontsize=30, y=0.97)
 
         if colorbar:
-            # Positioning and size of the colour bar
+            # Positioning and size of the color bar
             # [left, bottom, width, height]
             cbar_ax = fig.add_axes([0.25, 0.2, 0.5, 0.05])
 
-            # Colour bar
+            # Color bar
             sm = plt.cm.ScalarMappable(
                 cmap=cmap, norm=plt.Normalize(vmin=vmin, vmax=vmax)
             )
@@ -341,11 +341,11 @@ def plot_brain_surface(
         fig.suptitle(title, fontsize=22, y=0.98)
 
         if colorbar:
-            # Positioning and size of the colour bar
+            # Positioning and size of the color bar
             # [left, bottom, width, height]
             cbar_ax = fig.add_axes([0.3, 0.1, 0.4, 0.04])
 
-            # Colour bar
+            # Color bar
             sm = plt.cm.ScalarMappable(
                 cmap=cmap, norm=plt.Normalize(vmin=vmin, vmax=vmax)
             )

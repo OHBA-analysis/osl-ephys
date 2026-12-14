@@ -12,7 +12,7 @@ The one wrapper that remains inline is semp-specific:
 
 * ``slice_reject`` --- flags the components of the **already-fitted** ICA
                        (``dataset['ica']`` from ``ica_raw``) that carry the
-                       residual slice-timing artefact, and applies. Needs the
+                       residual slice-timing artifact, and applies. Needs the
                        ``slice_interval`` / ``tr_interval`` keys that the
                        project ``initialize`` extra_func adds to ``dataset``.
 
@@ -56,7 +56,7 @@ __all__ = ["slice_reject", "manual_ica"]
 
 
 def slice_reject(dataset, userargs):
-    """Reject the ICA components carrying the residual slice-timing artefact.
+    """Reject the ICA components carrying the residual slice-timing artifact.
 
     **Reuses the ICA already fitted by** ``ica_raw`` (in ``dataset['ica']``)
     rather than fitting a second one. For each component and each slice-timing

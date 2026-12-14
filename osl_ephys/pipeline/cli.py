@@ -2,7 +2,7 @@
 
 Subcommands: ``run`` (a config over a manifest), ``maxfilter`` (MaxFilter
 a set of files, a one-section config), ``ica review`` and ``ica apply`` (the
-hand-labelled ICA components), ``func`` (one function on one file),
+hand-labeled ICA components), ``func`` (one function on one file),
 ``download-data`` (fetch every data file up front) and ``check`` (test the
 installation).
 """
@@ -306,7 +306,7 @@ def main(argv=None) -> int:
         "--reject",
         choices=["none", "all", "manual"],
         default="none",
-        help="after the GUI: remove all labelled components, only those labelled now, or none",
+        help="after the GUI: remove all labeled components, only those labeled now, or none",
     )
     review.add_argument(
         "--run", type=int, default=1, help="which ICA of a session with several"
@@ -320,7 +320,7 @@ def main(argv=None) -> int:
     review.add_argument("--port", type=int, default=8000)
     review.set_defaults(func=_ica_review)
     apply = ica_sub.add_parser(
-        "apply", help="remove the labelled components from the data"
+        "apply", help="remove the labeled components from the data"
     )
     apply.add_argument("outdir", help="output directory of the run")
     apply.add_argument(

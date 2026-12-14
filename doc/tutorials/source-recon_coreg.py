@@ -18,7 +18,7 @@ Coregistration is the process of learning a mapping between each pair of coordin
  
 For example, the fiducials (LPA, RPA and Nasion) are known in both sMRI (Native) space and Polhemus (Head) space, and provide the information we need to learn a linear (affine) transform between sMRI (Native) space and Polhemus (Head) space.
  
-The different landmarks, and the coordinate systems they are known in prior to coregistration, are summarised here:
+The different landmarks, and the coordinate systems they are known in prior to coregistration, are summarized here:
 
 Fiducial points
 -----------------
@@ -39,17 +39,17 @@ Coregistration using RHINO
 
 In osl-ephys, the standard approach for coregistration is to use RHINO (Registration of Headshapes Including Nose in osl-ephys). The RHINO pipeline is actually not just used for the coregistration, it can also:
 
-* Compute the head and brain surfaces needed for coregistration and forward modelling from the structural MRI (using FSL tools such as BET and Flirt)
+* Compute the head and brain surfaces needed for coregistration and forward modeling from the structural MRI (using FSL tools such as BET and Flirt)
 * Perform coregistration so that the MEG sensors and head / brain surfaces can be placed into a common coordinate system.
 * Compute the forward model (the lead fields) given the relative geometry of the MEG sensors and head / brain surfaces.
 
 RHINO has a number of key elements that help it produce good coregistrations, including:
 
 * Extraction of the full head surface including the nose. This is a key aspect of RHINO working well. It requires that we can locate the nose in both the structural MRI and in the Polhemus spaces. As such, we make the following recommendations when using RHINO:
-    - Ensure a good quality structural MRI that allows extraction of the brain and scalp, and that the nose is included. The sMRI needs a field of view large enough to fully cover the head (NOTE: MRI operators not familiar with MEG often do not realise that the scalp and skull are important for MEG analysis and set the field of view to give maximum resolution of the brain by cropping the skull and scalp!).
+    - Ensure a good quality structural MRI that allows extraction of the brain and scalp, and that the nose is included. The sMRI needs a field of view large enough to fully cover the head (NOTE: MRI operators not familiar with MEG often do not realize that the scalp and skull are important for MEG analysis and set the field of view to give maximum resolution of the brain by cropping the skull and scalp!).
     - Acquire a large number (>200) of Headshape Polhemus points. 
     - Acquire Headshape Polhemus points cover the scalp, brow and (rigid parts of) the nose. The surface matching algorithm searches for the best fit of the polhemus points to the surface extracted from the sMRI. Since the scalp is approximately spherical, an apparently good fit of the Polhemus points to the data can be achieved even if the fit is severely rotated away from the true position. This can be avoided by including the nose, which both constrains the fit and makes it easier to determine whether the coregistration has gone awry.
-* Performing multi-start optimisation to avoid local minima. The surface matching algorithm is prone to local minima so it can often get stuck with a poor fit. This problem is greater if there are less points from which to estimate the fit. Any misleading/incorrect polhemus points should be removed.
+* Performing multi-start optimization to avoid local minima. The surface matching algorithm is prone to local minima so it can often get stuck with a poor fit. This problem is greater if there are less points from which to estimate the fit. Any misleading/incorrect polhemus points should be removed.
 * Extraction of the scalp surface directly from the structural MRI image using FSL tools to avoid distortion (this necessarily assumes the structural is distortionless).
     - Make sure the orientation information in the structural MRI niftii file is correct. Sometimes, the orientation information in the structural MRI nifti file is incorrect, for instance if it has been poorly converted from another format (e.g. DICOM). This can throw the RHINO fitting off, so review the anatomical markers (e.g. anterior/posterior) in FSLeyes and make sure that the sform is set correctly. A good sanity check is to open the structure in FSLeyes, alongside a standard space MNI brain, and make sure that the two images are roughly in the same location and have the same orientation (note - they do not need to be perfectly aligned, the surface extraction call below will do that registration for you).<br>
 
@@ -66,7 +66,7 @@ The steps we will follow in this tutorial are:
 3. Extracting the surfaces
 4. Coregistration
 5. Computing the forward model
-6. Batched RHINO (surface extraction, coregistration and forward modelling over multiple subjects)
+6. Batched RHINO (surface extraction, coregistration and forward modeling over multiple subjects)
 
 To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages.
 
@@ -142,7 +142,7 @@ rhino.setup_fsl(fsl_dir)
 # 3. Extracting the surfaces
 # **************************
 # 
-# The first thing we need to do is to use the structural image to compute the head and brain surfaces in native and MNI space using :func:`~osl_ephys.rhino.extract_surfaces`. The head and brain surfaces will be used later for carrying out the coregistration and forward modelling.
+# The first thing we need to do is to use the structural image to compute the head and brain surfaces in native and MNI space using :func:`~osl_ephys.rhino.extract_surfaces`. The head and brain surfaces will be used later for carrying out the coregistration and forward modeling.
 # This step is run once per subject (the sessions of a subject share the surfaces), and can be batched over subjects as we will see later. For now, we will do this for just the first subject. Note that this can take a few minutes.
 # 
 # The inputs we need to provide are:
@@ -177,7 +177,7 @@ rhino.fsleyes([
 # Polhemus headshape points
 # -------------------------
 # 
-# Before we run the actual coregistration, we need to provide the coordinates for the nasion, LPA, RPA and the headshape points in Polhemus (head) space, in millimetres. Typically, the polhemus coordinates are extracted from the MEG *fif* file with :func:`~osl_ephys.rhino.extract_fiducials_and_headshape_from_fif` (the ``extract_fiducials_and_headshape`` step of a config), or from a Polhemus ``.pos`` file.
+# Before we run the actual coregistration, we need to provide the coordinates for the nasion, LPA, RPA and the headshape points in Polhemus (head) space, in millimeters. Typically, the polhemus coordinates are extracted from the MEG *fif* file with :func:`~osl_ephys.rhino.extract_fiducials_and_headshape_from_fif` (the ``extract_fiducials_and_headshape`` step of a config), or from a Polhemus ``.pos`` file.
 # 
 # However, in this practical the polhemus files have been provided in these locations:
 # 
@@ -217,16 +217,16 @@ print(np.loadtxt(session.coreg.head_nasion_file))
 # * *session* - the session's files
 # * *use_headshape* - a boolean flag indicating whether or not to use the headshape points to refine the coregistration.
 # * *use_nose* - a boolean flag indicating whether or not to use the nose headshape points to refine the coregistration. Setting this to True requires that include_nose was set True in the call to *extract_surfaces*, and requires that the polhemus headshape points include the nose.
-# * *n_init* - the number of initialisations of the surface matching; a higher number helps a coregistration that got stuck in a local minimum.
+# * *n_init* - the number of initializations of the surface matching; a higher number helps a coregistration that got stuck in a local minimum.
 
 rhino.coregister_head_and_mri(session, use_headshape=True, use_nose=True)
 
 #%%
-# The coregistration is drawn in ``coreg.png`` in the coregistration directory, and the distance of each headshape point from the scalp is saved in ``coreg.json`` (``coreg_rms`` gives the root mean square, the number the QC report shows). We can also draw it in an interactive window; note that here we set ``include_nose=False``, which means the nose is not shown in the visualisation even though it is used in the coregistration, because creating a mesh with the nose included is computationally intensive.
+# The coregistration is drawn in ``coreg.png`` in the coregistration directory, and the distance of each headshape point from the scalp is saved in ``coreg.json`` (``coreg_rms`` gives the root mean square, the number the QC report shows). We can also draw it in an interactive window; note that here we set ``include_nose=False``, which means the nose is not shown in the visualization even though it is used in the coregistration, because creating a mesh with the nose included is computationally intensive.
 # 
 # The coregistration result is shown in MEG (device) space (in mm).
 # 
-# * Grey disks - MEG sensors
+# * Gray disks - MEG sensors
 # * Blue arrows - MEG sensor orientations
 # * Yellow diamonds - MRI-derived fiducial locations
 # * Pink spheres - Polhemus-derived fiducial locations
@@ -256,7 +256,7 @@ rhino.plot_coregistration(session, include_nose=False, show=True)
 # ******************************
 # 
 # We can now compute the forward model (the lead fields) given we can now put the MEG sensors and head / brain surfaces in the same coordinate system. We do this by running :func:`~osl_ephys.rhino.forward_model`. Note that this is mostly just a wrapper call for a standard MNE function.
-# Here we are modelling the brain/head using 'Single Layer', which corresponds to just modelling the inner skull surface, which is the standard thing to do in MEG forward modelling.
+# Here we are modeling the brain/head using 'Single Layer', which corresponds to just modeling the inner skull surface, which is the standard thing to do in MEG forward modeling.
 # Lead fields will be computed for a regularly spaced dipole grid in MNI space, with a spacing given by the passed in argument *gridstep*. The dipole grid is confined to be inside the brain mask computed by *extract_surfaces*, and the BEM surfaces are checked (and repaired when they intersect) before the model is computed.
 
 rhino.forward_model(session, model="Single Layer", gridstep=10)
@@ -276,8 +276,8 @@ print("Leadfield size : %d sensors x %d dipoles" % leadfield.shape)
 # 6. Batched RHINO
 # ****************
 # 
-# So far we have shown how we can compute surfaces, do coregistration and forward modelling step-by-step on a single subject at a time.
-# Alternatively, we can do batching over multiple subjects. This is much easier to organise in a script and automatically produces the QC report.
+# So far we have shown how we can compute surfaces, do coregistration and forward modeling step-by-step on a single subject at a time.
+# Alternatively, we can do batching over multiple subjects. This is much easier to organize in a script and automatically produces the QC report.
 # To do this, we need to pass the following to :func:`~osl_ephys.pipeline.run_batch`:
 # 
 # * *config* - the settings for each of the steps: *extract_surfaces, coregister, forward_model* (in the *coreg* and *source_recon* sections)

@@ -2,9 +2,9 @@
 
 The report starts with the pipeline: a box per stage, in the order the
 stages ran, in a lane per grouping (each recording, each subject, all
-sessions, ...) with a colour per lane. Clicking a stage opens its QC: a
+sessions, ...) with a color per lane. Clicking a stage opens its QC: a
 table of its sessions (or subjects, or units) with the numbers the stage
-saved, next to the plots of the selected one, organised in tabs, each plot
+saved, next to the plots of the selected one, organized in tabs, each plot
 with what it shows and what to look for. A number that points to a problem
 is flagged, with the reason, and leads to the tab with the evidence.
 
@@ -73,7 +73,7 @@ def generate_report(
         "flow": flow,
         "threshold": content.RELATIVE_THRESHOLD,
         "key": [
-            [key, label, content.LANE_COLOURS[key]]
+            [key, label, content.LANE_COLORS[key]]
             for key, label in [
                 ("session", "session"),
                 ("subject", "subject"),

@@ -1,4 +1,4 @@
-"""Parcellating source-space data: parcel time courses by PCA or centroid, orthogonalisation, saving as fif, and the parcellation files themselves."""
+"""Parcellating source-space data: parcel time courses by PCA or centroid, orthogonalization, saving as fif, and the parcellation files themselves."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import logging
 import warnings
 from pathlib import Path
 import mne
+
+from osl_ephys.utils.misc import renamed_arguments
 import scipy
 import numpy as np
 import nibabel as nib
@@ -134,7 +136,7 @@ def parcel_vector_to_nifti(
     """Takes a vector of parcel values and return a NIFTI image.
 
     The image is on the voxel grid of the parcellation file. The value at
-    each voxel is the sum of the parcel values weighted by the (normalised)
+    each voxel is the sum of the parcel values weighted by the (normalized)
     weight of the voxel for each parcel.
 
     Parameters
@@ -174,7 +176,7 @@ def parcel_vector_to_nifti(
     # 2D array of voxel weights for each parcel
     voxel_weights = parc.get_fdata().reshape(-1, n_parcels)
 
-    # Normalise the voxels weights
+    # Normalize the voxels weights
     max_weights = voxel_weights.max(axis=0, keepdims=True)
     voxel_weights /= np.where(max_weights > 0, max_weights, 1)
 
@@ -206,12 +208,13 @@ def parcel_vector_to_nifti(
     return nib.Nifti1Image(voxel_grid, affine)
 
 
+@renamed_arguments(orthogonalisation="orthogonalization")
 def parcellate(
     voxel_data: np.ndarray,
     voxel_coords: np.ndarray,
     parcellation_file: str,
     method: str = "pca",
-    orthogonalisation: str | None = None,
+    orthogonalization: str | None = None,
 ) -> np.ndarray:
     """Parcellate data.
 
@@ -240,8 +243,8 @@ def parcellate(
                      average.
         'centroid' - Use the time course of the voxel nearest to each parcel
                      centroid.
-    orthogonalisation : str, optional
-        Method for orthogonalising the data. Can be None or 'symmetric'.
+    orthogonalization : str, optional
+        Method for orthogonalizing the data. Can be None or 'symmetric'.
 
     Returns
     -------
@@ -252,8 +255,8 @@ def parcellate(
     print("Parcellating data")
     print("-----------------")
 
-    if orthogonalisation not in [None, "symmetric"]:
-        raise ValueError("orthogonalisation must be None or 'symmetric'.")
+    if orthogonalization not in [None, "symmetric"]:
+        raise ValueError("orthogonalization must be None or 'symmetric'.")
 
     if method not in ["pca", "centroid"]:
         raise ValueError("method must be 'pca' or 'centroid'.")
@@ -277,19 +280,20 @@ def parcellate(
             voxel_data, parcellation, parcellation_file, voxel_coords
         )
 
-    # Orthogonalisation
-    if orthogonalisation == "symmetric":
-        parcel_data = _symmetric_orthogonalisation(
+    # Orthogonalization
+    if orthogonalization == "symmetric":
+        parcel_data = _symmetric_orthogonalization(
             parcel_data, maintain_magnitudes=True
         )
 
     return parcel_data
 
 
+@renamed_arguments(orthogonalisation="orthogonalization")
 def parcellate_lcmv(
     session: Session,
     parcellation_file: str,
-    orthogonalisation: str | None = None,
+    orthogonalization: str | None = None,
     raw: mne.io.Raw | mne.Epochs | None = None,
     reject_by_annotation: str | None = "omit",
 ) -> np.ndarray:
@@ -310,8 +314,8 @@ def parcellate_lcmv(
     parcellation_file : str
         Path to parcellation file (in MNI space). The weights must be
         non-negative.
-    orthogonalisation : str, optional
-        Method for orthogonalising the data. Can be None or 'symmetric'.
+    orthogonalization : str, optional
+        Method for orthogonalizing the data. Can be None or 'symmetric'.
     raw : mne.io.Raw or mne.Epochs, optional
         The data to calculate parcel time courses for.
         If None, session.preproc_file is used.
@@ -328,8 +332,8 @@ def parcellate_lcmv(
     print("Parcellating data")
     print("-----------------")
 
-    if orthogonalisation not in [None, "symmetric"]:
-        raise ValueError("orthogonalisation must be None or 'symmetric'.")
+    if orthogonalization not in [None, "symmetric"]:
+        raise ValueError("orthogonalization must be None or 'symmetric'.")
 
     parcellation_file = files.check_exists(
         parcellation_file, files.parcellation.directory
@@ -379,9 +383,9 @@ def parcellate_lcmv(
     if epochs_shape is not None:
         parcel_data = parcel_data.reshape(-1, *epochs_shape)
 
-    # Orthogonalisation
-    if orthogonalisation == "symmetric":
-        parcel_data = _symmetric_orthogonalisation(
+    # Orthogonalization
+    if orthogonalization == "symmetric":
+        parcel_data = _symmetric_orthogonalization(
             parcel_data, maintain_magnitudes=True
         )
 
@@ -433,7 +437,7 @@ def _sample_parcellation(parcellation_file: str, coords: np.ndarray) -> np.ndarr
     """Sample a parcellation at a set of coordinates.
 
     Each coordinate is given the parcel weights of the parcellation voxel that
-    contains it (nearest neighbour sampling). The coordinates do not need to be
+    contains it (nearest neighbor sampling). The coordinates do not need to be
     on the same grid as the parcellation.
 
     Parameters
@@ -500,7 +504,7 @@ def _get_parcel_weights(
     ----------
     voxel_cov : callable
         Function that takes an array of voxel indices and returns the
-        (len(inds), len(inds)) covariance (normalised by n_samples) of these
+        (len(inds), len(inds)) covariance (normalized by n_samples) of these
         voxels.
     parcellation_asmatrix: np.ndarray
         (nvoxels x n_parcels) parcel weights for each voxel.
@@ -578,8 +582,8 @@ def _empty_parcels_message(
     """Error message for parcels that do not contain any dipoles."""
     msg = f"{len(empty_parcels)} parcel(s) do not contain any dipoles: {empty_parcels}."
     parcellation = Parcellation(parcellation_file)
-    centres = np.round(parcellation.roi_centers()[empty_parcels]).astype(int)
-    msg += f" MNI coordinates (mm) of the parcel centres: {centres.tolist()}.\n\n"
+    centers = np.round(parcellation.roi_centers()[empty_parcels]).astype(int)
+    msg += f" MNI coordinates (mm) of the parcel centers: {centers.tolist()}.\n\n"
     msg += "This can happen if:\n"
     parcellation_res = float(parcellation.parcellation.header.get_zooms()[0])
     gridstep = grid._get_gridstep(voxel_coords / 1000)
@@ -701,12 +705,12 @@ def _get_parcel_data_centroid(
     return voxel_data[indices]
 
 
-def _symmetric_orthogonalisation(
+def _symmetric_orthogonalization(
     timeseries: np.ndarray,
     maintain_magnitudes: bool = False,
     compute_weights: bool = False,
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """Symmetric orthogonalisation.
+    """Symmetric orthogonalization.
 
     Returns orthonormal matrix L which is closest to A, as measured by the
     Frobenius norm of (L-A). The orthogonal matrix is constructed from a
@@ -719,7 +723,7 @@ def _symmetric_orthogonalisation(
     Parameters
     ----------
     timeseries : numpy.ndarray
-        (nparcels x ntpts) or (nparcels x ntpts x ntrials) data to orthoganlise.
+        (nparcels x ntpts) or (nparcels x ntpts x ntrials) data to orthogonalize.
         In the latter case, the ntpts and ntrials dimensions are concatenated.
     maintain_magnitudes : bool
     compute_weights : bool
@@ -727,7 +731,7 @@ def _symmetric_orthogonalisation(
     Returns
     -------
     ortho_timeseries : numpy.ndarray
-        (nparcels x ntpts) or (nparcels x ntpts x ntrials) orthoganalised data
+        (nparcels x ntpts) or (nparcels x ntpts x ntrials) orthogonalized data
     weights : numpy.ndarray
         (optional output depending on compute_weights flag) weighting matrix
         such that, ortho_timeseries = timeseries * weights
@@ -738,7 +742,7 @@ def _symmetric_orthogonalisation(
     "A symmetric multivariate leakage correction for MEG connectomes,"
     NeuroImage 117, pp. 439-448 (2015)
     """
-    print("Performing symmetric orthogonalisation")
+    print("Performing symmetric orthogonalization")
 
     if len(timeseries.shape) == 2:
         # add dim for trials:
@@ -1237,7 +1241,7 @@ def surf_parcellate_timeseries(stc, src, labels, method="pca_flip"):
 def resample_parcellation(
     parcellation_file, voxel_coords, working_dir=None, freesurfer=False
 ):
-    """Resample parcellation so that its voxel coords correspond (using nearest neighbour) to passed in voxel_coords.
+    """Resample parcellation so that its voxel coords correspond (using nearest neighbor) to passed in voxel_coords.
     Passed in voxel_coords and parcellation must be in the same space, e.g. MNI.
 
     Used to make sure that the parcellation's voxel coords are the same as the voxel coords for some timeseries data, before calling _get_parcel_timeseries.
@@ -1331,29 +1335,29 @@ def resample_parcellation(
     return parcellation_asmatrix
 
 
-def local_orthogonalise(
+def local_orthogonalize(
     timeseries,
     parcellation_file=None,
     dist=None,
     adjacency=None,
 ):
-    """Returns a local orthogonalisation of the timeseries, where the time series of local neighbours are regressed out with multiple linear regression.
+    """Returns a local orthogonalization of the timeseries, where the time series of local neighbors are regressed out with multiple linear regression.
 
     Parameters
     ----------
     timeseries : numpy.ndarray
-        (nparcels x ntpts) or (nparcels x ntpts x ntrials) data to orthoganlise. In the latter case, the ntpts and ntrials dimensions are concatenated.
+        (nparcels x ntpts) or (nparcels x ntpts x ntrials) data to orthogonalize. In the latter case, the ntpts and ntrials dimensions are concatenated.
     parcellation_file : nifti parcellation file
         If None, adjacency must be provided.
     dist : float
-        Distance in mm to consider as neighbours. Must be provided together with parcellation file. If None, adjacency must be provided.
+        Distance in mm to consider as neighbors. Must be provided together with parcellation file. If None, adjacency must be provided.
     adjacency : numpy.ndarray
         nparcels x nparcels binary adjacency matrix.
 
     Returns
     -------
     ortho_timeseries : numpy.ndarray
-        (nparcels x ntpts) or (nparcels x ntpts x ntrials) orthoganalised data
+        (nparcels x ntpts) or (nparcels x ntpts x ntrials) orthogonalized data
 
     """
     import glmtools as glm  # the GLM module's dependency, imported where it is used
@@ -1531,7 +1535,7 @@ def convert2niftii(
 
     voxel_weights = voxel_weights[non_zero_voxels]
 
-    # Normalise the voxels weights
+    # Normalize the voxels weights
     voxel_weights /= voxel_weights.max(axis=0)[np.newaxis, ...]
 
     # Generate a spatial map vector for each mode
@@ -1603,14 +1607,14 @@ def spatial_dist_adjacency(parcellation_file, dist, verbose=False):
     parcellation_file : str
         Path to parcellation file.
     dist : float
-        Maximum (geodesic) distance in mm for two parcels to within to be considered as neighbours.
+        Maximum (geodesic) distance in mm for two parcels to within to be considered as neighbors.
     verbose : bool
-        Should we print the distance between parcels that are considered neighbours?
+        Should we print the distance between parcels that are considered neighbors?
 
     Returns
     -------
     adj_mat : np.ndarray
-        (n_parcels, n_parcels) matrix of zeros (indicating not neighbours) and ones (indicating parcels are neighbours).
+        (n_parcels, n_parcels) matrix of zeros (indicating not neighbors) and ones (indicating parcels are neighbors).
     """
 
     # Function to calculate distance between 2 points based on their 3D coordinates
@@ -1876,3 +1880,9 @@ def _parcel_timeseries2nii(
     nib.save(vol_nii, out_nii_fname)
 
     return out_nii_fname
+
+
+# The name of versions before 3
+from osl_ephys.utils.misc import renamed as _renamed  # noqa: E402
+
+local_orthogonalise = _renamed(local_orthogonalize, "local_orthogonalise")

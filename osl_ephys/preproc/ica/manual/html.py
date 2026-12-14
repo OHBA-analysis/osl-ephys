@@ -44,7 +44,7 @@ def _write_review_html(
     fset = set(flagged_ics) if flagged_ics is not None else set()
     if scores_list is None:
         scores_list = [{"eog": []} for _ in range(n_components)]
-    # The badge and score colours must agree even if a caller supplies an
+    # The badge and score colors must agree even if a caller supplies an
     # incomplete flagged_ics set. A GA score only flags the IC when both
     # gates pass; an isolated red L or G value is not enough.
     for i, score in enumerate(scores_list):

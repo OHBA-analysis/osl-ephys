@@ -22,7 +22,7 @@ print(glmsp.model.betas)
 # Now the challenge, can you use the information above to write some code to plot the GLM model predicted spectrum for the start, middle and end of the data?
 
 # Solution - we start with the intercept (glmsp.model.betas[0, :]) and add the slope effect for time (glmsp.model.betas[1, :]) multiplied by some predictor value.
-# One tricky part here is that we have standardised our time predictor - as far as the GLM knows time starts at -1.64 and ends at +1.64 - we can't use the 'real' time values
+# One tricky part here is that we have standardized our time predictor - as far as the GLM knows time starts at -1.64 and ends at +1.64 - we can't use the 'real' time values
 
 
 start_spec = glmsp.model.betas[0, :] + glmsp.model.betas[1, :] * -1.64

@@ -262,7 +262,7 @@ def _parse_list(items):
             )
         stage = Stage(
             section=key,
-            steps=[_normalise_step(key, s) for s in _as_list(options.get("steps"))],
+            steps=[_normalize_step(key, s) for s in _as_list(options.get("steps"))],
             name=options.get("name"),
             named=options.get("name") is not None,
             input=options.get("input"),
@@ -329,7 +329,29 @@ def _name_stages(stages):
             )
 
 
-def _normalise_step(section: str, step) -> tuple[str, dict]:
+# Options renamed in version 3 (to American spelling): the old names still work
+RENAMED_OPTIONS = {"orthogonalisation": "orthogonalization"}
+
+
+def renamed_options(name: str, options: dict) -> dict:
+    """A step's options with the old names of renamed options replaced (with
+    a warning)."""
+    import warnings
+
+    options = dict(options)
+    for old, new in RENAMED_OPTIONS.items():
+        if old in options:
+            warnings.warn(
+                f"The option {old} of step '{name}' was renamed {new}.",
+                FutureWarning,
+                stacklevel=3,
+            )
+            options.setdefault(new, options.pop(old))
+            options.pop(old, None)
+    return options
+
+
+def _normalize_step(section: str, step) -> tuple[str, dict]:
     """A step as ``(name, options)`` with the options a dict."""
     if isinstance(step, str):
         return step, {}
@@ -344,7 +366,7 @@ def _normalise_step(section: str, step) -> tuple[str, dict]:
         raise ValueError(
             f"The options of step '{name}' must be a dict, got {type(kwargs)}."
         )
-    return name, dict(kwargs)
+    return name, renamed_options(name, kwargs)
 
 
 def stages(config: dict, section: str | None = None) -> list[Stage]:
@@ -418,7 +440,7 @@ def _parse_condition(cond):
     elif comp[0] == ">":
         func = operator.gt
     else:
-        print("Comparator not recognised!")
+        print("Comparator not recognized!")
 
     val = comp.lstrip("!=<>")
 

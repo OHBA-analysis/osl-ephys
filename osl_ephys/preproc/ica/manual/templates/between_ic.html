@@ -121,7 +121,7 @@
 
     /* Per-IC label state stripe (left edge) + soft row tint, so the four
        states (keep / del / jury / unlabeled) of *this* row and its
-       neighbours are obvious without looking up at the scrollbar. The
+       neighbors are obvious without looking up at the scrollbar. The
        stripe is wide (8 px) and sits inside the row via box-shadow so it
        doesn't fight with the .cur gold border. */
     .v2-row[data-state="good"]   { box-shadow: inset 8px 0 0 0 #22c55e;
@@ -328,7 +328,7 @@
     const IC_OFFSETS  = [-1, 0, 1, 2, 3];
 
     // Glyph + caption shown in the per-row state pill (also drives the
-    // left-edge stripe colour via `data-state` on the row).
+    // left-edge stripe color via `data-state` on the row).
     const STATE_PILLS = {
       good:   { html: '&#10003; keep' },     // ✓
       bad:    { html: '&#10007; del'  },     // ✗

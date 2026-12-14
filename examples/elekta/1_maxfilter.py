@@ -1,6 +1,6 @@
 """MaxFilter the raw recordings.
 
-This script needs a computer with a MaxFilter licence. The maxfiltered
+This script needs a computer with a MaxFilter license. The maxfiltered
 files go to data/maxfilter and the preprocessing script reads them from
 there. cal and ctc are the fine-calibration and cross-talk files of the
 scanner (at OHBA, scanner: Neo sets them, see examples/oxford). The -trans

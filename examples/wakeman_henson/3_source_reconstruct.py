@@ -2,7 +2,7 @@
 
 The parcel time courses are
 data/parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif,
-with symmetric orthogonalisation to reduce the spatial leakage.
+with symmetric orthogonalization to reduce the spatial leakage.
 """
 
 from osl_ephys.pipeline import run_batch
@@ -15,7 +15,7 @@ source_recon:
 parcellation:
   - parcellate:
       parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
-      orthogonalisation: symmetric
+      orthogonalization: symmetric
 """
 
 if __name__ == "__main__":

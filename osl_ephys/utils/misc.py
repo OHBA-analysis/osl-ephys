@@ -78,7 +78,7 @@ def mean_psd_in_band(psd_row, freqs, center, half_width):
     Unlike :func:`osl_ephys.preproc.semp.metric.psd_band_stat` (which
     reduces an ``mne`` ``Spectrum`` over a ``[fmin, fmax]`` band), this works
     on a plain **numpy PSD row + its frequency axis**, takes the band as a
-    **centre +/- half-width**, and **falls back to the single nearest bin**
+    **center +/- half-width**, and **falls back to the single nearest bin**
     when the window is narrower than the frequency resolution (no bin lands
     inside it). That narrow-band fallback is why ``slice_reject`` uses this to
     score the tight slice-timing harmonics, rather than ``psd_band_stat``.
@@ -90,7 +90,7 @@ def mean_psd_in_band(psd_row, freqs, center, half_width):
     freqs : numpy.ndarray
         Frequency axis matching ``psd_row``.
     center : float
-        Band centre frequency (Hz).
+        Band center frequency (Hz).
     half_width : float
         Half the band width (Hz).
 
@@ -245,3 +245,45 @@ class LazyModule:
 def lazy_import(name: str, hint: str | None = None) -> LazyModule:
     """A module imported on first attribute access (see :class:`LazyModule`)."""
     return LazyModule(name, hint or f"pip install {name}")
+
+
+def renamed(func, old_name: str):
+    """The function under an old name (the British spelling of versions
+    before 3), which still works but warns that it was renamed."""
+    import functools
+
+    @functools.wraps(func)
+    def alias(*args, **kwargs):
+        warnings.warn(
+            f"{old_name} was renamed {func.__name__}; the old name will be removed.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        return func(*args, **kwargs)
+
+    alias.__name__ = old_name
+    alias.__doc__ = f"Renamed :func:`{func.__name__}` (the old name still works)."
+    return alias
+
+
+def renamed_arguments(**names):
+    """Accept old keyword argument names (e.g. the British spelling), with a
+    warning: ``@renamed_arguments(standardise_data="standardize_data")``."""
+    import functools
+
+    def decorate(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            for old, new in names.items():
+                if old in kwargs:
+                    warnings.warn(
+                        f"{func.__name__}: {old} was renamed {new}.",
+                        FutureWarning,
+                        stacklevel=2,
+                    )
+                    kwargs[new] = kwargs.pop(old)
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return decorate

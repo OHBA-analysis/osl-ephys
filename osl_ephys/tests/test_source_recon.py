@@ -22,7 +22,7 @@ parcellation:
       chantypes: [mag, grad]
       rank: {meg: 60}
       parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
-      orthogonalisation: symmetric
+      orthogonalization: symmetric
 group:
   - sign_flip: {n_embeddings: 5, method: spectral}
 """
@@ -73,7 +73,7 @@ def test_source_reconstruction_on_mni152_surfaces(sessions, tmp_path):
             "freesurfer": False,
             "n_parcels": 52,
             "source_method": "lcmv",
-            "orthogonalisation": "symmetric",
+            "orthogonalization": "symmetric",
         }
         flipped_file = (
             parc_dir / f"{id_}_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif"
@@ -117,7 +117,7 @@ parcellation:
   - parcellate:
       source_method: minimum_norm
       parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
-      orthogonalisation: symmetric
+      orthogonalization: symmetric
 group:
   - sign_flip: {n_embeddings: 5, method: spectral}
 """

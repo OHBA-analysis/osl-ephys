@@ -75,7 +75,7 @@ def plot_rank(eigenvalues, used, estimated, filename=None):
 def plot_covariances(data_cov, noise_cov, info, filename=None):
     """The data and noise covariances the beamformer used, per channel type.
 
-    The data covariance is drawn as an image (symmetric colour scale). The
+    The data covariance is drawn as an image (symmetric color scale). The
     noise covariance is drawn as an image too, unless it is diagonal (the
     default: each channel type's mean variance), when its diagonal is drawn
     with the data's variances for comparison.
@@ -186,7 +186,7 @@ def plot_sources(grid, skull, power=None, filename=None):
         ax.scatter(grid[:, a], grid[:, b], s=2, color="k", rasterized=True)
         ax.set_title(
             (
-                f"{title}: dipoles (black) in the inner skull (grey)"
+                f"{title}: dipoles (black) in the inner skull (gray)"
                 if col == 0
                 else title
             ),

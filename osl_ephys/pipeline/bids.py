@@ -5,7 +5,7 @@ Reading needs the optional dependency mne-bids (``pip install
 "osl-ephys[bids]"`` or ``conda install -c conda-forge mne-bids``); writing
 does not.
 
-A BIDS dataset is organised by subject, then (optionally) by session, then
+A BIDS dataset is organized by subject, then (optionally) by session, then
 by data type::
 
     ds000117/
@@ -572,7 +572,7 @@ class BIDSLayout(Layout):
         entities = []
         if options.get("parcellation_file"):
             entities.append(f"atlas-{atlas_label(options['parcellation_file'])}")
-        orth = options.get("orthogonalisation") not in (None, "none", "None")
+        orth = options.get("orthogonalization") not in (None, "none", "None")
         # All stages share the folder: a repeated parcellation stage has its
         # name in desc
         repeated = stage.name if stage.name != "parcellation" else None

@@ -53,7 +53,7 @@ def manual_ica(dataset, userargs):
       ``slice_interval`` : float (seconds, EEG-fMRI only)
       ``tr_interval``    : float (seconds, EEG-fMRI only)
           Together these enable an *additional* per-IC residual gradient-
-          artefact (GA) score: a PSD peak at a slice harmonic
+          artifact (GA) score: a PSD peak at a slice harmonic
           (1/slice_interval and multiples) relative to its local median and
           the strongest non-harmonic peak. One harmonic must pass both
           thresholds to trigger the GA review flag.
@@ -100,7 +100,7 @@ def manual_ica(dataset, userargs):
     axisless "clean" strip used by the between-IC compare view, a square
     topomap SVG (also for the compare view), and clean strips per
     supplementary channel (ECG / EOG / EMG). ECG / EOG / GA scores are
-    embedded in the review HTML's colour-coded scores bar (the GA part
+    embedded in the review HTML's color-coded scores bar (the GA part
     is omitted entirely if ``slice_interval`` / ``tr_interval`` were not
     in ``dataset``).
     """
@@ -276,7 +276,7 @@ def manual_ica(dataset, userargs):
     ga_local_threshold = userargs["ga_local_threshold"]
     ga_dominance_threshold = userargs["ga_dominance_threshold"]
 
-    # residual gradient-artefact (GA) peak/base ratio --- EEG-fMRI only
+    # residual gradient-artifact (GA) peak/base ratio --- EEG-fMRI only
     # Only computed when the caller has placed slice + TR timing into
     # `dataset` (typically by an upstream extra_func that knows the
     # acquisition is EEG-fMRI). Without these the GA score is silently
@@ -320,7 +320,7 @@ def manual_ica(dataset, userargs):
         )
 
     # Auto-flag based on USER thresholds (not MNE's defaults) so the SVG
-    # title colour stays in sync with the HTML scores bar.
+    # title color stays in sync with the HTML scores bar.
     flagged_ics = set()
     if ecg_scores is not None:
         flagged_ics |= {

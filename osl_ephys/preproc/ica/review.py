@@ -17,7 +17,7 @@ def review_gui(outdir, id, reject=None, run=1, stop=30):
 
     Opens :func:`~osl_ephys.preproc.ica.plot_ica` on the session's ICA and
     preprocessed data (blocking until the window is closed), saves the ICA
-    with its labels, and optionally removes the labelled components from
+    with its labels, and optionally removes the labeled components from
     the data.
 
     Parameters
@@ -27,9 +27,9 @@ def review_gui(outdir, id, reject=None, run=1, stop=30):
     id : str
         The session id.
     reject : {None, "all", "manual"}, optional
-        None saves the labels only; ``all`` removes every labelled
+        None saves the labels only; ``all`` removes every labeled
         component from the data; ``manual`` removes only the components
-        labelled in this review (not those already excluded).
+        labeled in this review (not those already excluded).
     run : int, optional
         Which ICA of the session to review, for a session with several.
     stop : float, optional

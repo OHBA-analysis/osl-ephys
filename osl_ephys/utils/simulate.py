@@ -4,15 +4,16 @@ import os
 import mne
 
 from osl_ephys import files
-from osl_ephys.utils.misc import lazy_import
+from osl_ephys.utils.misc import lazy_import, renamed_arguments
 
 # sails is pip-only, so it is imported when a simulation runs
 sails = lazy_import("sails")
 import numpy as np
 
 
+@renamed_arguments(num_realisations="num_realizations")
 def simulate_data(
-    model, num_samples=1000, num_realisations=1, use_cov=True, noise=None
+    model, num_samples=1000, num_realizations=1, use_cov=True, noise=None
 ):
     """Simulate data from a linear model.
 
@@ -22,14 +23,14 @@ def simulate_data(
         A linear model object.
     num_samples : int
         The number of samples to simulate.
-    num_realisations : int
-        The number of realisations to simulate.
+    num_realizations : int
+        The number of realizations to simulate.
     use_cov : bool
         Whether to use the residual covariance matrix.
 
     Returns
     -------
-    Y : ndarray, shape (num_sources, num_samples, num_realisations)
+    Y : ndarray, shape (num_sources, num_samples, num_realizations)
         The simulated data.
 
     """
@@ -37,9 +38,9 @@ def simulate_data(
     num_sources = model.nsignals
 
     # Preallocate output
-    Y = np.zeros((num_sources, num_samples, num_realisations))
+    Y = np.zeros((num_sources, num_samples, num_realizations))
 
-    for ep in range(num_realisations):
+    for ep in range(num_realizations):
 
         # Create driving noise signal
         Y[:, :, ep] = np.random.randn(num_sources, num_samples)
@@ -148,7 +149,7 @@ def simulate_rest_mvar(
     modalities : list of str
         The modalities to use. See :py:func:`mne.pick_types <mne.pick_types>`.
     drop_dig : bool
-        Whether to drop the digitisation points.
+        Whether to drop the digitization points.
 
     Returns
     -------

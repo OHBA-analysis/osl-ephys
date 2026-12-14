@@ -5,7 +5,7 @@
 - ``correct_trigger`` -- de-jitter periodic triggers by aligning each to one
                          template (``create_epoch`` fixed mode).
 - ``mne_epoch2raw``   -- write processed epochs back into a Raw without the
-                         epoch-overlap edge artefact (``epoch_aas`` / ``epoch_obs``).
+                         epoch-overlap edge artifact (``epoch_aas`` / ``epoch_obs``).
 """
 
 import copy

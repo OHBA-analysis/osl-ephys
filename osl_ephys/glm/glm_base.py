@@ -164,7 +164,7 @@ class GroupGLMBaseResult:
         Parameters
         ----------
         dist : float
-            Distance in mm between parcel centroids to consider neighbours.
+            Distance in mm between parcel centroids to consider neighbors.
             Only used if data is parcellated.
 
         Returns
@@ -242,7 +242,7 @@ class SensorMaxStatPerm(BaseSensorPerm):
         fmax=None,
         picks=None,
     ):
-        """Initialise the SensorMaxStatPerm class.
+        """Initialize the SensorMaxStatPerm class.
 
         Parameters
         ----------
@@ -444,7 +444,7 @@ class SensorClusterPerm(BaseSensorPerm):
         picks=None,
         nprocesses=1,
     ):
-        """Initialise the SensorClusterPerm class.
+        """Initialize the SensorClusterPerm class.
 
         Parameters
         ----------
@@ -631,7 +631,7 @@ def plot_joint_clusters(
     topomap_args=None,
     max_topos=3,
 ):
-    """Plot a GLM-Epochs contrast from cluster objects, with spatial line colouring and topograpies.
+    """Plot a GLM-Epochs contrast from cluster objects, with spatial line coloring and topograpies.
 
     Parameters
     ----------
@@ -648,7 +648,7 @@ def plot_joint_clusters(
     times : {list, tuple or 'auto'}
         Which times to plot topos for (Default value = 'auto')
     topo_scale : {'joint' or None}
-        Whether to fix topomap colour scales across all topos ('joint') or
+        Whether to fix topomap color scales across all topos ('joint') or
         leave them individual (Default value = 'joint')
     lw : float
         Line width(Default value = 0.5)
@@ -726,10 +726,10 @@ def plot_joint_clusters(
         # they do not crowd each other
         strongest = sorted(range(len(clusters)), key=lambda i: -abs(clusters[i][0]))
         shown = sorted(strongest[:max_topos])
-        topo_centres = np.linspace(0, 1, len(shown) + 2)[1:-1]
+        topo_centers = np.linspace(0, 1, len(shown) + 2)[1:-1]
         times_topo = times
     else:
-        topo_centres = np.linspace(0, 1, len(times) + 2)[1:-1]
+        topo_centers = np.linspace(0, 1, len(times) + 2)[1:-1]
         times_topo = list(np.sort(times.copy()))
     topo_width = 0.4
     topos = []
@@ -776,7 +776,7 @@ def plot_joint_clusters(
             tmid = int(np.floor(tinds.mean()))
             # Create topomap axis
             topo_pos = [
-                topo_centres[shown.index(idx)] - 0.2,
+                topo_centers[shown.index(idx)] - 0.2,
                 1 - title_prop - topo_prop,
                 0.4,
                 topo_prop,
@@ -792,7 +792,7 @@ def plot_joint_clusters(
                 tmid = np.argmin(np.abs(xvect - times_topo[tmid_tmp[0]]))
                 # Create topomap axis
                 topo_pos = [
-                    topo_centres[len(topo_centres) - len(times_topo)] - 0.2,
+                    topo_centers[len(topo_centers) - len(times_topo)] - 0.2,
                     1 - title_prop - topo_prop,
                     0.4,
                     topo_prop,
@@ -878,7 +878,7 @@ def plot_sensor_erp(
     ylabel=None,
     xtick_skip=1,
 ):
-    """Plot a GLM-Spectrum contrast with spatial line colouring.
+    """Plot a GLM-Spectrum contrast with spatial line coloring.
 
     Parameters
     ----------
@@ -901,7 +901,7 @@ def plot_sensor_erp(
     title: str
             Plot title(Default value = None)
     sensor_cols: bool
-            Whether to colour lines by sensor (Default value = True)
+            Whether to color lines by sensor (Default value = True)
     ylabel: str
             Y-axis label(Default value = None)
     xtick_skip: int
@@ -976,7 +976,7 @@ def plot_sensor_data(
     sensor_cols=True,
     xtick_skip=1,
 ):
-    """Plot sensor data with spatial line colouring."""
+    """Plot sensor data with spatial line coloring."""
 
     if ax is None:
         fig = plt.figure()
@@ -1003,7 +1003,7 @@ def plot_sensor_data(
 
 
 def get_mne_sensor_cols(info):
-    """Get sensor colours from MNE info object.
+    """Get sensor colors from MNE info object.
 
     Parameters
     ----------
@@ -1093,7 +1093,7 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):
-    """Plot data with spatial line colouring.
+    """Plot data with spatial line coloring.
 
     Parameters
     ----------

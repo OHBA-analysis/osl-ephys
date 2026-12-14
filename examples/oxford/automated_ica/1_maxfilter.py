@@ -1,6 +1,6 @@
 """MaxFilter the raw recordings.
 
-This script needs a computer with a MaxFilter licence. scanner: Neo sets
+This script needs a computer with a MaxFilter license. scanner: Neo sets
 the calibration files of the OHBA TRIUX (recordings since 2019; see
 ../maxfilter for older recordings). The maxfiltered files go to
 data/maxfilter and the preprocessing script reads them from there. The

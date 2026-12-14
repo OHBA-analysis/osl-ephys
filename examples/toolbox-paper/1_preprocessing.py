@@ -10,7 +10,7 @@ if __name__ == "__main__":
   # (FastICA with a random start): FastICA did not converge for about a third
   # of the sessions, and its result then changed from run to run even with
   # the same data and seed. Picard converges, and gives the same components
-  # every time, so that the analysis (and any list of components labelled
+  # every time, so that the analysis (and any list of components labeled
   # by hand) can be reproduced.
   config = """
     meta:

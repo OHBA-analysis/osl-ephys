@@ -2,8 +2,8 @@
 the session's recording, before preprocessing, with either program:
 
 - ``maxfilter``: MEGIN's MaxFilter (licensed), on the computer that has the
-  licence;
-- ``maxwell_filter``: MNE-Python's Maxwell filter (no licence needed), with
+  license;
+- ``maxwell_filter``: MNE-Python's Maxwell filter (no license needed), with
   the same options.
 
 Either writes the maxfiltered file to ``outdir/maxfilter/<id>/`` (named with
@@ -81,7 +81,7 @@ def _done(dataset, out, save_with_raw) -> dict:
 @step("maxfilter")
 def maxfilter(dataset, userargs):
     """Run MEGIN's MaxFilter on the session's ``raw_file``
-    (:func:`~osl_ephys.maxfilter.run_maxfilter`; needs the licence): the
+    (:func:`~osl_ephys.maxfilter.run_maxfilter`; needs the license): the
     options are its keyword arguments (``mode``, ``scanner``, ``tsss``,
     ``headpos``, ``movecomp``, ``trans``, ...), and ``save_with_raw`` (put
     the result next to the raw recording). The output goes to the session's
@@ -110,7 +110,7 @@ def maxfilter(dataset, userargs):
 
 @step("maxfilter")
 def maxwell_filter(dataset, userargs):
-    """SSS or tSSS with MNE-Python instead of MEGIN's MaxFilter (no licence
+    """SSS or tSSS with MNE-Python instead of MEGIN's MaxFilter (no license
     needed; :func:`~osl_ephys.maxfilter.mne_maxwell.maxwell_filter`).
 
     The options are those of the ``maxfilter`` step where MNE has them:

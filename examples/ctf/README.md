@@ -6,7 +6,7 @@ be used instead: replace the two headshape steps of `2_coregister.py` by
 `save_mni_fiducials` (a text file with the nasion, LPA and RPA in MNI mm)
 and coregister with `use_headshape: false`.
 
-1. `1_preprocess.py`: filtering, downsampling and artefact removal. CTF
+1. `1_preprocess.py`: filtering, downsampling and artifact removal. CTF
    axial gradiometers are picked as `mag` with `ref_meg: false`.
 2. `2_coregister.py`: surfaces and coregistration.
 3. `3_source_reconstruct.py`: the forward model, beamforming and

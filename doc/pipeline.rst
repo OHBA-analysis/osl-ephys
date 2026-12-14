@@ -123,7 +123,7 @@ The pipeline has six **sections**, one for each kind of processing:
     epoching, and first-level GLMs.
 ``coreg``
     Coregistration: surfaces from the structural MRI, and the alignment of
-    the MEG sensors and digitised head shape to the MRI.
+    the MEG sensors and digitized head shape to the MRI.
 ``source_recon``
     The forward model and the beamformer (or minimum norm).
 ``parcellation``
@@ -164,16 +164,16 @@ MaxFilter: licensed or MNE
 Signal space separation (SSS) of Elekta/MEGIN recordings is the
 ``maxfilter`` section, with one of two steps:
 
-- ``maxfilter``: MEGIN's MaxFilter program. It needs the licence, so this
+- ``maxfilter``: MEGIN's MaxFilter program. It needs the license, so this
   section must run on the computer that has it, often as a config of its
   own before the rest of the pipeline.
-- ``maxwell_filter``: MNE-Python's Maxwell filter, which needs no licence.
+- ``maxwell_filter``: MNE-Python's Maxwell filter, which needs no license.
 
 They take the same options, with the same names and defaults:
 
 .. code-block:: yaml
 
-   # MEGIN's MaxFilter, on the computer with the licence
+   # MEGIN's MaxFilter, on the computer with the license
    maxfilter:
      - maxfilter: {scanner: Neo, mode: multistage, tsss: true, movecomp: true}
 
@@ -436,12 +436,12 @@ Parcel time courses are named after how they were made:
 - ``atlas-Glasser52``: the atlas (``atlas-Glasser_nparc-52_...nii.gz``);
 - ``desc-``: the source estimator, ``lcmv`` for the beamformer, or the
   minimum norm's inverse method (``mne``, ``dspm``, ``sloreta`` or
-  ``eloreta``), with ``Orth`` added for symmetric orthogonalisation
+  ``eloreta``), with ``Orth`` added for symmetric orthogonalization
   (``desc-lcmvOrth``, ``desc-eloretaOrth``);
 - ``Sflip`` added to the ``desc`` once they are sign-flipped.
 
 So variants of the parcellation (another atlas or estimator, with or
-without orthogonalisation) are kept side by side instead of overwriting each
+without orthogonalization) are kept side by side instead of overwriting each
 other. A sign flip of sessions parcellated with several estimators takes
 the one named by its ``estimator`` option.
 
@@ -531,7 +531,7 @@ preprocessing, the source reconstruction, the sign flip and the statistics
 separately.
 
 For that, each run adds its stages to ``pipeline.json`` instead of starting
-again, and recognises the stages that are already there:
+again, and recognizes the stages that are already there:
 
 - **A named stage** is the stage of that name. If it ran before, it runs
   again.
@@ -558,10 +558,10 @@ pipeline, and a card per stage saying what it did and how many sessions
 need a look.
 
 The pipeline has a box per stage, in the order the stages ran, and a lane
-per grouping, each in its own colour: the stages on single recordings, the
+per grouping, each in its own color: the stages on single recordings, the
 steps that run once per subject (e.g. the surfaces of a subject's MRI, which
 its sessions share), group stages by a column (``by: subject``, ...), and
-group stages on all sessions together. Some colours are fixed, so that they
+group stages on all sessions together. Some colors are fixed, so that they
 are the same in every report: session, subject, visit, task or condition, a
 group column (e.g. patients and controls), and all sessions. Custom steps
 are marked *(custom)*.

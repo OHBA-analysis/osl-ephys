@@ -71,7 +71,7 @@ manual ICA review):
 - :doc:`tutorials_build/source-recon_subject`
 - :doc:`tutorials_build/source-recon_batch`
 
-**Statistics (general linear modelling)**:
+**Statistics (general linear modeling)**:
 
 - :doc:`tutorials_build/glm_simulation`
 - :doc:`tutorials_build/glm_sensor`

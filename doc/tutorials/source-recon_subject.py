@@ -81,7 +81,7 @@ print('Preproc fif files:')
 pprint(preproc_fif_files)
 
 #%%
-# 3. Compute Surfaces, Coregistration and Forward Modelling
+# 3. Compute Surfaces, Coregistration and Forward Modeling
 # *********************************************************
 #
 # Here, we set the options in the ``config``, and use :func:`~osl_ephys.pipeline.run_batch`.
@@ -164,7 +164,7 @@ print("Completed")
 # 
 # Here we source reconstructing using just the gradiometers.
 # 
-# The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularise the estimate of the data covariance matrix. The rank must not be set above the rank of the data (ICA lowers it by one per removed component); osl-ephys raises an error naming the rank of the data if it is.
+# The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularize the estimate of the data covariance matrix. The rank must not be set above the rank of the data (ICA lowers it by one per removed component); osl-ephys raises an error naming the rank of the data if it is.
 # 
 # More generally, a dipole is a 3D vector in space. Setting ``pick_ori="max-power-pre-weight-norm"`` means that we are computing a scalar beamformer, by projecting this 3D vector on the direction in which there is maximum power. 
 #
@@ -205,17 +205,17 @@ print("Dimensions of reconstructed timeseries in MNI space is (dipoles x all_tpt
 # 7. Parcellation
 # ******************
 # 
-# At this point, the data has been source reconstructed to dipoles (in this case, a scalar value) at each point on a regular 3D grid, with spacings of 10mm. We could then analyse the data across all these dipoles.
+# At this point, the data has been source reconstructed to dipoles (in this case, a scalar value) at each point on a regular 3D grid, with spacings of 10mm. We could then analyze the data across all these dipoles.
 # 
 # An alternative, is to map the data onto a brain parcellation. This reduces the number of samples in the space from number of dipoles down to number of parcels. Using a parcellation helps to boost the signal to noise ratio, boost correspondence between subjects, reduce the severity of multiple comparison correction when doing any statistics, and aids anatomical interpretability.
 # 
 # The parcellation we use here is a combination of cortical regions from the Harvard Oxford atlas, and selected sub-cortical regions from the Schaefer 100 parcellation. 
 # 
-# Let's take a look at the positions of the centres of each parcel in the parcellation.
+# Let's take a look at the positions of the centers of each parcel in the parcellation.
 
 parcellation_fname = 'atlas-SchaeferHarvOxf_nparc-114_space-MNI_res-8x8x8.nii.gz'
 
-# plot centre of mass for each parcel
+# plot center of mass for each parcel
 p = parcellation.plot_parcellation(parcellation_fname)
 
 #%%

@@ -27,7 +27,7 @@ def test_save_qc_plots_and_report(raw, tmp_path):
     assert json.loads((qc / "summary.json").read_text()) == summary
     assert summary["n_bad_channels"] == 1
     assert summary["bad_percent_mag"] > 0
-    for name in ["psd", "sum_square", "channel_stds", "sensors", "digitisation"]:
+    for name in ["psd", "sum_square", "channel_stds", "sensors", "digitization"]:
         assert (qc / f"{name}.webp").exists(), name
 
     path = generate_report(tmp_path, [{"id": "elekta"}])
@@ -292,7 +292,7 @@ def test_flags_point_to_problems_only(tmp_path):
     view = {
         "columns": columns,
         "rows": [{"id": str(i), "values": r} for i, r in enumerate(rows)],
-        "tabs": [{"name": "Summary"}, {"name": "Artefacts"}],
+        "tabs": [{"name": "Summary"}, {"name": "Artifacts"}],
     }
     script = tmp_path / "flags.js"
     script.write_text(
@@ -312,7 +312,7 @@ def test_flags_point_to_problems_only(tmp_path):
     assert issues[31] == ["eye components high: 14 (most are 1)"]
     assert issues[32] == ["heart rate from the ECG 30 bpm, outside 40-120 bpm"]
     assert issues[35] == ["dipoles in the smallest parcel: 3 (limit 5)"]
-    assert content.METRICS["ica_eog"]["tab"] == "Artefacts"
+    assert content.METRICS["ica_eog"]["tab"] == "Artifacts"
 
 
 def test_the_data_over_time_shows_nulled_data_blank(raw, tmp_path):

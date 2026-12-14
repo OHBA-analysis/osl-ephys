@@ -10,7 +10,7 @@ source_recon:
 parcellation:
   - parcellate:
       parcellation_file: atlas-AAL_nparc-78_space-MNI_res-8x8x8.nii.gz
-      orthogonalisation: symmetric
+      orthogonalization: symmetric
 """
 
 if __name__ == "__main__":

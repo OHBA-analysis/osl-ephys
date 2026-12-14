@@ -112,7 +112,7 @@ def _steps(stage: dict) -> list[dict]:
     if stage.get("config"):
         ((section, value),) = stage["config"].items()
         raw = value.get("steps") or [] if isinstance(value, dict) else value or []
-        steps = [cfg._normalise_step(section, s) for s in raw]
+        steps = [cfg._normalize_step(section, s) for s in raw]
     else:
         steps = [(name, {}) for name in stage.get("steps", [])]
     out = []
@@ -145,15 +145,15 @@ def _lane(stage: dict) -> str:
 
 
 def lanes(keys) -> list[dict]:
-    """The lanes in the order of the pipeline's levels, with their colours."""
+    """The lanes in the order of the pipeline's levels, with their colors."""
     order = ["session", "subject", "visit"]
     keys = sorted(
         set(keys),
         key=lambda k: (order.index(k) if k in order else len(order), k == "all"),
     )
-    out, others = [], iter(content.OTHER_COLOURS * 4)
+    out, others = [], iter(content.OTHER_COLORS * 4)
     for key in keys:
-        colour = content.LANE_COLOURS.get(key) or next(others)
+        color = content.LANE_COLORS.get(key) or next(others)
         if key == "session":
             label, sub = "Per session", "each recording"
         elif key == "all":
@@ -167,16 +167,16 @@ def lanes(keys) -> list[dict]:
                 "key": key,
                 "label": label,
                 "sub": sub,
-                "colour": colour,
-                "light": _light(colour),
+                "color": color,
+                "light": _light(color),
             }
         )
     return out
 
 
-def _light(colour: str, amount: float = 0.84) -> str:
-    """A colour mixed with white, for backgrounds."""
-    rgb = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+def _light(color: str, amount: float = 0.84) -> str:
+    """A color mixed with white, for backgrounds."""
+    rgb = [int(color[i : i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(c + (255 - c) * amount):02x}" for c in rgb)
 
 
@@ -401,13 +401,16 @@ def _preproc_values(summary: dict) -> dict:
 
 
 def _preproc_details(summary: dict) -> dict:
-    """The facts of a session's Summary and Artefacts panels."""
+    """The facts of a session's Summary and Artifacts panels."""
+    if "digitisation" in summary:
+        # (its name in the QC of a run before version 3)
+        summary = {**summary, "digitization": summary["digitisation"]}
     keys = (
         "sfreq",
         "total_duration_s",
         "channel_types",
         "n_hpi_coils",
-        "digitisation",
+        "digitization",
         "events",
         "event_names",
         "bad_percent",
@@ -495,7 +498,7 @@ def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
         content.PREPROC_TABS,
         folder,
         {
-            "Artefacts": _discovered(qc_dir, folder, "ica_[0-9]*.webp"),
+            "Artifacts": _discovered(qc_dir, folder, "ica_[0-9]*.webp"),
             **_split_design(_custom_plots(qc_dir, stage["name"], folder)),
         },
     )
@@ -504,7 +507,7 @@ def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
     has_ica = not stage["steps"] or any(
         "ica" in s["name"] or s["name"] == "slice_reject" for s in stage["steps"]
     )
-    tabs = [t for t in tabs if t["name"] != "Artefacts" or t["plots"] or has_ica]
+    tabs = [t for t in tabs if t["name"] != "Artifacts" or t["plots"] or has_ica]
     return {"table": "sessions", "columns": columns, "rows": rows, "tabs": tabs}
 
 
@@ -713,11 +716,12 @@ def _parcellation_settings(stage) -> dict:
                 in ("mne", "minimum_norm")
                 else "LCMV beamformer"
             )
-            orth = options.get("orthogonalisation")
+            # (or its old name, in a run before version 3)
+            orth = options.get("orthogonalization", options.get("orthogonalisation"))
             return {
                 "atlas": options["parcellation_file"],
                 "method": method,
-                "orthogonalisation": (
+                "orthogonalization": (
                     orth if orth not in (None, "none", "None") else "none"
                 ),
             }

@@ -10,7 +10,7 @@ Two routes label the components of a session's ICA:
   (``outdir/preproc/<id>/<id>_ica-labels.txt``, ``<id>_bad-segments.txt``);
   the pages are in ``outdir/qc/ica_review/<id>/``.
 
-:func:`apply_review` removes the labelled components from the session's
+:func:`apply_review` removes the labeled components from the session's
 preprocessed data on either route. On the command line: ``osl-ephys ica
 review`` and ``osl-ephys ica apply``.
 """

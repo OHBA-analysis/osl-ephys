@@ -44,8 +44,8 @@ def convert_notts(notts_opm_mat_file, smri_file, tsv_file, fif_file, smri_fixed_
     the sampling frequency.
     The tsv file is assumed to contain a header row, and the following columns:
     name, type, bad, x, y, z, qx, qy, qz
-    The x,y,z columns are the sensor locations in metres.
-    The qx,qy,qz columns are the sensor orientations in metres.
+    The x,y,z columns are the sensor locations in meters.
+    The qx,qy,qz columns are the sensor orientations in meters.
     """
     # correct sform for smri
     sform_std_fixed = correct_mri(smri_file, smri_fixed_file)
@@ -62,7 +62,7 @@ def convert_notts(notts_opm_mat_file, smri_file, tsv_file, fif_file, smri_fixed_
     chan_info = pd.read_csv(tsv_file, header=None, skiprows=[0], sep="\t")
 
     sensor_names = chan_info.iloc[:, 0].to_numpy().T
-    sensor_locs = chan_info.iloc[:, 4:7].to_numpy().T  # in metres
+    sensor_locs = chan_info.iloc[:, 4:7].to_numpy().T  # in meters
     sensor_oris = chan_info.iloc[:, 7:10].to_numpy().T
     sensor_bads = chan_info.iloc[:, 3].to_numpy().T
 
@@ -75,7 +75,7 @@ def convert_notts(notts_opm_mat_file, smri_file, tsv_file, fif_file, smri_fixed_
     # This trans isn't really mri to head, it is mri to "mri_fixed", but mri_fixed is not available as an option
     overall_xform_trans = Transform("mri", "head", overall_xform)
 
-    # Note sensor_locs are in metres, overall_xform_trans is in mm
+    # Note sensor_locs are in meters, overall_xform_trans is in mm
     sensor_locs = apply_trans(overall_xform_trans, sensor_locs.T * 1000).T / 1000
     sensor_oris = apply_trans(overall_xform_trans, sensor_oris.T * 1000).T / 1000
 

@@ -19,7 +19,7 @@ def process(item):
     runner.log("done")
 
 
-def test_runner_isolates_failures_and_summarises(tmp_path):
+def test_runner_isolates_failures_and_summarizes(tmp_path):
     items = [{"id": "slow"}, {"id": "partial"}, {"id": "broken"}, {"id": "fine"}]
     log_dir = tmp_path / "logs"
     reported = []

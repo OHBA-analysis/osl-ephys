@@ -1,7 +1,7 @@
 """Print the recording date and scanner of each fif file, to choose the
 scanner option of MaxFilter (see the README).
 
-This script needs a computer with a MaxFilter licence, for show_fiff.
+This script needs a computer with a MaxFilter license, for show_fiff.
 """
 
 from subprocess import PIPE, run

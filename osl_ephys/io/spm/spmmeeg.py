@@ -91,7 +91,7 @@ class SPMMEEG:
         self.index = np.ones(self.nsamples, dtype=bool)
         self.good_index = np.zeros(self.nsamples, dtype=int)
 
-        self.mark_artefacts_as_bad()
+        self.mark_artifacts_as_bad()
         self.reindex_good_samples()
 
         if self.type == "continuous":
@@ -133,12 +133,23 @@ class SPMMEEG:
         self.trial_definition = TrialParameters(event_type, pre_stim, post_stim)
 
     def mark_artefacts_as_bad(self):
+        """Renamed :meth:`mark_artifacts_as_bad` (the old name still works)."""
+        import warnings
+
+        warnings.warn(
+            "mark_artefacts_as_bad was renamed mark_artifacts_as_bad.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        return self.mark_artifacts_as_bad()
+
+    def mark_artifacts_as_bad(self):
         # import pdb; pdb.set_trace()
-        artefacts = check_lowered_string([e.type for e in self.events], "artefact")
+        artifacts = check_lowered_string([e.type for e in self.events], "artefact")
         starts = [t.samples for t in self.trials]
-        starts = np.concatenate(starts)[artefacts]
+        starts = np.concatenate(starts)[artifacts]
         ends = [t.end_samples for t in self.trials]
-        ends = np.concatenate(ends)[artefacts]
+        ends = np.concatenate(ends)[artifacts]
 
         for start, end in zip(starts, ends):
             self.index[start:end] = False

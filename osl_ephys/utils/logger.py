@@ -9,7 +9,7 @@ from datetime import datetime
 
 import yaml
 
-# Initialise logging for this sub-module
+# Initialize logging for this sub-module
 osl_logger = logging.getLogger("osl_ephys")
 osl_logger.setLevel(logging.WARNING)
 
@@ -51,7 +51,7 @@ disable_existing_loggers: true
 
 
 def set_up(prefix="", log_file=None, level=None, console_format=None, startup=True):
-    """Initialise the osl-ephys module osl_logger.
+    """Initialize the osl-ephys module osl_logger.
 
     Parameters
     ----------
@@ -81,7 +81,7 @@ def set_up(prefix="", log_file=None, level=None, console_format=None, startup=Tr
     logging.config.dictConfig(new_config)
     # osl_logger.config.dictConfig(new_config)
 
-    # Customise options
+    # Customize options
     if level is not None:
         set_level(level)
     if console_format is not None:

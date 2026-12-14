@@ -420,7 +420,7 @@ psd_checkerout = psd_plot(
 temp_plot(rawout, channel='Pz', name='checkerout | Pz')
 
 #%%
-# 3. SEMP stages: remove one artefact at a time
+# 3. SEMP stages: remove one artifact at a time
 # ---------------------------------------------
 #
 # Run the SEMP pipeline one stage at a time before using its batch config. The
@@ -465,7 +465,7 @@ def stage(name, **kwargs):
 # walkthrough. Every PSD uses 0.05 Hz bins.
 
 #%%
-# 3.2 Stage 0: initialise the dataset
+# 3.2 Stage 0: initialize the dataset
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 #
 # Add the project and acquisition values derived in Part 2.
@@ -540,7 +540,7 @@ psd_plot(
 temp_plot(dataset['raw'], channel=PLOT_CHANNEL, name='after cropping | ' + PLOT_CHANNEL)
 
 #%%
-# 3.6 Remove the gradient artefact with AAS
+# 3.6 Remove the gradient artifact with AAS
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 #
 # ``epoch_aas`` forms a sliding template from 30 TR epochs and subtracts it with

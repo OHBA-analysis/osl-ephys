@@ -32,7 +32,7 @@ def test_registry_names_and_sections():
         registry.find_function("nonsense", "preproc")
 
 
-def test_load_config_normalises_steps_and_meta():
+def test_load_config_normalizes_steps_and_meta():
     config = cfg.load_config("""
         preproc:
           - filter: {l_freq: 1, h_freq: 45}
@@ -162,7 +162,7 @@ def test_repeated_stages_write_to_their_own_folders(tmp_path):
                     {
                         "parcellate": {
                             "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
-                            "orthogonalisation": "symmetric",
+                            "orthogonalization": "symmetric",
                         }
                     }
                 ]
@@ -445,3 +445,32 @@ def test_a_head_model_is_made_from_one_mri():
     ]
     with pytest.raises(ValueError, match="different MRIs"):
         manifest.assign_mri_ids(rows)
+
+
+def test_the_old_british_names_still_work_with_a_warning():
+    from osl_ephys.pipeline.layout import parcellation_options
+    from osl_ephys.preproc import qc
+    from osl_ephys.preproc.functions import detect_artefacts, detect_artifacts
+
+    config = {
+        "parcellation": [
+            {
+                "parcellate": {
+                    "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
+                    "orthogonalisation": "symmetric",
+                }
+            }
+        ]
+    }
+    with pytest.warns(
+        FutureWarning, match="orthogonalisation.*renamed orthogonalization"
+    ):
+        stage = cfg.load_config(config)["stages"][0]
+    options, _ = parcellation_options(stage)
+    assert options["orthogonalization"] == "symmetric"
+    assert "orthogonalisation" not in options
+    # Old function names are aliases of the new ones
+    assert detect_artefacts.__wrapped__ is detect_artifacts
+    assert qc.plot_digitisation.__wrapped__ is qc.plot_digitization
+    with pytest.warns(FutureWarning, match="renamed plot_digitization"):
+        assert qc.plot_digitisation(type("R", (), {"info": {"dig": None}})()) is None

@@ -50,7 +50,7 @@ def _pick_supp_channels(raw):
 def _slice_peak_to_base(psd_row, freqs, harmonic, peak_half_width, base_half_width):
     """Peak PSD near one harmonic divided by its local shoulder median.
 
-    A maximum is intentional: residual gradient artefact can occupy only one
+    A maximum is intentional: residual gradient artifact can occupy only one
     or two 0.05-Hz bins and is visually unacceptable even when its average
     across a wider band is modest. The median shoulder is robust to the peak
     itself and to isolated neighboring lines.

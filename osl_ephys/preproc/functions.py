@@ -1,8 +1,8 @@
-"""Preprocessing functions: artefact detection, ICA and headshape decimation.
+"""Preprocessing functions: artifact detection, ICA and headshape decimation.
 
-The detectors mark bad segments, channels and epochs with the generalised
+The detectors mark bad segments, channels and epochs with the generalized
 ESD test (:func:`gesd`). The two ICA routes fit on a filtered copy of the
-data and remove the artefact components from the original: :func:`ica_label`
+data and remove the artifact components from the original: :func:`ica_label`
 labels them with a classifier (mne-icalabel) and
 :func:`ica_ecg_eog_correlation` by their correlation with the ECG and EOG
 channels. The steps of the ``preproc`` config section call these functions
@@ -23,7 +23,7 @@ logger = logging.getLogger("osl_ephys")
 
 
 def gesd(x, alpha=0.05, p_out=0.1, outlier_side=0):
-    """Outliers by the generalised ESD test (Rosner, 1983).
+    """Outliers by the generalized ESD test (Rosner, 1983).
 
     Parameters
     ----------
@@ -158,7 +158,7 @@ def _find_outliers_in_segments(
     return np.isin(segment_of, np.where(outliers)[0])
 
 
-def detect_artefacts(
+def detect_artifacts(
     X,
     axis=None,
     reject_mode="dim",
@@ -177,7 +177,7 @@ def detect_artefacts(
     X : np.ndarray
         The data.
     axis : int
-        The axis to look for artefacts along.
+        The axis to look for artifacts along.
     reject_mode : {"dim", "segments"}
         Test each index of the axis (``dim``) or split the axis into
         segments and test those (``segments``).
@@ -203,9 +203,9 @@ def detect_artefacts(
         A boolean array of length ``X.shape[axis]``, or a copy of the data.
     """
     if reject_mode not in ("dim", "segments"):
-        raise ValueError(f"reject_mode '{reject_mode}' not recognised.")
+        raise ValueError(f"reject_mode '{reject_mode}' not recognized.")
     if ret_mode not in ("bad_inds", "good_inds", "zero_bads", "nan_bads"):
-        raise ValueError(f"ret_mode '{ret_mode}' not recognised.")
+        raise ValueError(f"ret_mode '{ret_mode}' not recognized.")
     if axis is None or axis > X.ndim:
         raise ValueError("bad axis")
     if reject_mode == "dim":
@@ -338,7 +338,7 @@ def detect_bad_segments(
     channel_axis=0,
     channel_threshold=0.05,
 ):
-    """Mark bad segments with the generalised ESD test, as annotations.
+    """Mark bad segments with the generalized ESD test, as annotations.
 
     The data of the picked channels is split into non-overlapping segments,
     the metric of each is computed and the outlying segments are annotated
@@ -395,7 +395,7 @@ def detect_bad_segments(
     if mode == "maxfilter":
         found = [(zeros, "maxfilter_")]
     else:
-        bad = detect_artefacts(
+        bad = detect_artifacts(
             X,
             axis=1,
             reject_mode="segments",
@@ -433,7 +433,7 @@ def detect_bad_segments(
 def detect_bad_channels(
     raw, picks, ref_meg="auto", significance_level=0.05, log10=True
 ):
-    """Mark bad channels with the generalised ESD test on their standard deviation.
+    """Mark bad channels with the generalized ESD test on their standard deviation.
 
     Parameters
     ----------
@@ -483,7 +483,7 @@ def drop_bad_epochs(
     ref_meg="auto",
     mode=None,
 ):
-    """Drop the epochs the generalised ESD test marks as outliers.
+    """Drop the epochs the generalized ESD test marks as outliers.
 
     Parameters
     ----------
@@ -522,7 +522,7 @@ def drop_bad_epochs(
 
 
 def detect_bad_channels_psd(raw, fmin=2, fmax=80, n_fft=2000, alpha=0.05):
-    """Bad channels by the generalised ESD test on their log power spectrum.
+    """Bad channels by the generalized ESD test on their log power spectrum.
 
     Parameters
     ----------
@@ -549,7 +549,7 @@ def detect_bad_channels_psd(raw, fmin=2, fmax=80, n_fft=2000, alpha=0.05):
     broken = [ch for ch, p in zip(good, psd) if np.any(np.isnan(p)) or np.all(p == 0)]
     if broken:
         raise RuntimeError(f"The PSD is NaN or zero for channels: {broken}")
-    bad = detect_artefacts(
+    bad = detect_artifacts(
         np.log10(psd), axis=0, reject_mode="dim", gesd_args={"alpha": alpha}
     )
     return [ch for ch, is_bad in zip(good, bad) if is_bad]
@@ -600,11 +600,11 @@ def ica_label(
     random_state=42,
     max_iter="auto",
 ):
-    """ICA with automatic artefact labelling by mne-icalabel.
+    """ICA with automatic artifact labeling by mne-icalabel.
 
     The ICA is fitted on a 1-100 Hz copy of the data, the components are
-    labelled by a pre-trained classifier (MEGNet for MEG, ICLabel for EEG)
-    and the artefact components above the threshold are removed from the
+    labeled by a pre-trained classifier (MEGNet for MEG, ICLabel for EEG)
+    and the artifact components above the threshold are removed from the
     data.
 
     Parameters
@@ -621,7 +621,7 @@ def ica_label(
     method : {"megnet", "iclabel"}, optional
         The classifier.
     threshold : float, optional
-        Probability above which an artefact component is removed.
+        Probability above which an artifact component is removed.
     random_state : int, optional
         Seed of the ICA.
     max_iter : int or "auto", optional
@@ -638,7 +638,7 @@ def ica_label(
     """
     from mne_icalabel import label_components
 
-    logger.info(f"ICA labelling: {method}, picks={picks}, {n_components} components")
+    logger.info(f"ICA labeling: {method}, picks={picks}, {n_components} components")
     raw_fit = raw.copy().filter(l_freq=1.0, h_freq=100.0, verbose=False)
     if method == "iclabel":
         raw_fit.set_eeg_reference("average", verbose=False)
@@ -668,7 +668,7 @@ def ica_label(
         keep_ica_qc(ica, raw, _scores("icalabel", probs, threshold, "probability"))
         ica.apply(raw)
     else:
-        logger.info("No artefact components found")
+        logger.info("No artifact components found")
     return raw, ica, ic_labels
 
 
@@ -685,7 +685,7 @@ def ica_ecg_eog_correlation(
     random_state=42,
     max_iter="auto",
 ):
-    """ICA with the artefact components found by their ECG and EOG correlation.
+    """ICA with the artifact components found by their ECG and EOG correlation.
 
     The ICA is fitted on a high-pass filtered copy of the data, the
     components related to the ECG (by cross-trial phase statistics or
@@ -796,7 +796,7 @@ def ica_ecg_eog_correlation(
     elif scores:
         ica.osl_scores = scores
     else:
-        logger.info("No artefact components found")
+        logger.info("No artifact components found")
     return raw, ica, ic_labels
 
 
@@ -821,17 +821,17 @@ def decimate_headshape_points(
     raw : mne.io.Raw
         The data, with the headshape in ``info["dig"]``.
     decimate_amount : float, optional
-        Grid size in metres.
+        Grid size in meters.
     include_facial_info : bool, optional
         Keep the points on the face (inside the ``face_*`` ranges).
     remove_zlim : float, optional
-        Drop the points below this z (metres), after rotating by ``angle``.
+        Drop the points below this z (meters), after rotating by ``angle``.
     angle : float, optional
         Rotation about x (degrees) applied before the z cut.
     method : str, optional
         Only ``gridaverage``.
     face_Z, face_Y, face_X : list of float, optional
-        Ranges (metres) of the face points.
+        Ranges (meters) of the face points.
     decimate_facial_info : bool, optional
         Decimate the face points too.
     decimate_facial_info_amount : float, optional
@@ -844,7 +844,7 @@ def decimate_headshape_points(
     """
     dig = raw.info["dig"]
     headshape = np.array([d["r"] for d in dig if "r" in d])
-    logger.info(f"Decimating {len(headshape)} digitisation points")
+    logger.info(f"Decimating {len(headshape)} digitization points")
     decimated = _decimate_headshape(
         headshape,
         decimate_amount,
@@ -934,3 +934,9 @@ def _grid_average_decimate(points, voxel_size):
     for index, point in zip(np.floor(points / voxel_size).astype(np.int32), points):
         cells.setdefault(tuple(index), []).append(point)
     return np.array([np.mean(cell, axis=0) for cell in cells.values()])
+
+
+# The name of versions before 3
+from osl_ephys.utils.misc import renamed as _renamed  # noqa: E402
+
+detect_artefacts = _renamed(detect_artifacts, "detect_artefacts")

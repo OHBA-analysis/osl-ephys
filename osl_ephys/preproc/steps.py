@@ -427,8 +427,8 @@ def apply_ica(dataset, userargs):
 
 @step("preproc")
 def ica_label(dataset, userargs):
-    """ICA with automatic labelling by mne-icalabel
-    (:func:`~osl_ephys.preproc.functions.ica_label`); the artefact
+    """ICA with automatic labeling by mne-icalabel
+    (:func:`~osl_ephys.preproc.functions.ica_label`); the artifact
     components are removed from the data."""
     userargs.pop("target", None)
     dataset["raw"], ica, _ = functions.ica_label(dataset["raw"], **userargs)
@@ -437,7 +437,7 @@ def ica_label(dataset, userargs):
 
 @step("preproc")
 def ica_ecg_eog_correlation(dataset, userargs):
-    """ICA with the artefact components found by ECG and EOG correlation
+    """ICA with the artifact components found by ECG and EOG correlation
     (:func:`~osl_ephys.preproc.functions.ica_ecg_eog_correlation`); they are
     removed from the data."""
     userargs.pop("target", None)
@@ -777,7 +777,7 @@ def glm_permutations(dataset, userargs):
 
 @step("preproc")
 def manual_ica(dataset, userargs):
-    """Fit an ICA and write the browser review page for labelling its
+    """Fit an ICA and write the browser review page for labeling its
     components (:mod:`osl_ephys.preproc.ica.manual`); the ICA is not applied
     until ``apply_manual_ica`` or the ``osl-ephys ica apply`` command."""
     from osl_ephys.preproc.ica.manual import manual_ica as run

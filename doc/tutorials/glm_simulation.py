@@ -77,7 +77,7 @@ plt.text(5, 2.5, '=')
 #%%
 # The constant 10Hz oscillation in green mixes with the decaying 22Hz oscillation in magenta to create out final signal in black. We can see a complicated mix of oscillations at the start of the final signal which gradually becomes a single oscillation as the 22Hz amplitude decreases.
 #
-# Let's take a look at how a Fourier based frequency spectrum would describe this signal. We can compute Welch's periodogram using the ``sails.stft`` library. Many other implementations exist in libraries like ``mne`` and ``scipy.signal`` - we'll use ``sails`` as it contains some convenient options to help us visualise the analysis.
+# Let's take a look at how a Fourier based frequency spectrum would describe this signal. We can compute Welch's periodogram using the ``sails.stft`` library. Many other implementations exist in libraries like ``mne`` and ``scipy.signal`` - we'll use ``sails`` as it contains some convenient options to help us visualize the analysis.
 
 
 # Compute the spectrum with Welch's method
@@ -108,7 +108,7 @@ plt.tight_layout()
 #
 # Under the hood, Welch's method computes many Fourier transforms on sliding window data segments across the dataset - this is also known as a Short Time Fourier Transform (STFT).
 #
-# We can visualise the STFT by stopping the periodogram taking the final average. Let's set ``average=None`` in the periodogram before visualising the STFT and it's average across time.
+# We can visualize the STFT by stopping the periodogram taking the final average. Let's set ``average=None`` in the periodogram before visualizing the STFT and it's average across time.
 #
 
 # Compute the short-time Fourier transform (unaveraged periodogram)
@@ -121,7 +121,7 @@ print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
 
-# Simple visualisation
+# Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
 plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
@@ -150,7 +150,7 @@ print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
 
-# Simple visualisation
+# Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
 plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
@@ -182,7 +182,7 @@ print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
 
-# Simple visualisation
+# Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
 plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
@@ -198,7 +198,7 @@ plt.ylabel('Power')
 #%%
 # As we'd expect by now, the longer window results in a higher frequency resolution and fewer windows.
 #
-# There is no right or wrong choice for window length as different analyses may want to emphasise one or the other depending on the research question. This trade off between time resolution and frequency resolution just needs to be set to provide a useful representation of the data for the case in hand. We recommend trying a range of values to explore it's effect when first exploring a new dataset.
+# There is no right or wrong choice for window length as different analyses may want to emphasize one or the other depending on the research question. This trade off between time resolution and frequency resolution just needs to be set to provide a useful representation of the data for the case in hand. We recommend trying a range of values to explore it's effect when first exploring a new dataset.
 #
 
 # Challenge 1
@@ -233,7 +233,7 @@ print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
 
-# Simple visualisation
+# Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
 plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
@@ -254,7 +254,7 @@ plt.ylabel('Power')
 #
 # The GLM-Spectrum method replaces this simple average with a multiple regression model which provides way to quantify changes in the spectrum across the sliding window time segments.
 #
-# The advantage of a GLM-Spectrum is that we can extend the model to describe more than just the mean term. This has a several advantages including some modelling of temporal dynamics and the abililty to account for covariates and confounds when computing the spectrum.
+# The advantage of a GLM-Spectrum is that we can extend the model to describe more than just the mean term. This has a several advantages including some modeling of temporal dynamics and the abililty to account for covariates and confounds when computing the spectrum.
 #
 # Here, we define a single covariate regressor describing a linear trend in time and fit GLM-Spectrum with a mean term and the linear trend covariate. We add the linear trend using the `reg_ztrans` keyword argument to `glm_spectrum` this specifies that we're adding a regressor and that we want the values in that regressor to be z-transformed prior to the regression.
 #
@@ -266,7 +266,7 @@ cov = {'Linear': np.linspace(-1, 1, seconds*sample_rate)}
 # Compute the GLM-Spectrum
 glmsp = osl_ephys.glm.glm_spectrum(xx, nperseg=sample_rate, fs=sample_rate, reg_ztrans=cov)
 
-# Simple visualisation
+# Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
 plt.plot(glmsp.f, glmsp.copes[0, :])
@@ -280,9 +280,9 @@ plt.xlabel('Frequency (Hz)')
 
 #%%
 # The output GLM-Spectrum now has an extra dimension - the first contains the mean term which is identical to a standard spectrum in this case. The second dimension contains a spectrum of GLM parameter estimates describing the effect of a linear trend across time segments. This is zero for the 10Hz peak as it doesn't change in amplitude over the sliding window time segments - however the 22Hz peak has a large, negative parameter estimate suggesting that it decreases in amplitude over time.
-# This GLM-Spectrum output class contains information about the GLM design matrix and contrasts in ``glmsp.design``, information about the STFT to be modelled in ``glmsp.data`` and the fitted GLM in ``glmsp.model``.
+# This GLM-Spectrum output class contains information about the GLM design matrix and contrasts in ``glmsp.design``, information about the STFT to be modeled in ``glmsp.data`` and the fitted GLM in ``glmsp.model``.
 #
-# Let's visualise the design matrix.
+# Let's visualize the design matrix.
 
 
 
@@ -363,8 +363,8 @@ np.random.seed(42)
 noise_ratio = 1
 noise = np.gradient(np.random.randn(*xx.shape) * xx.std()*noise_ratio)
 noise_freq = 0.1
-artefact_amp = np.cos(2*np.pi*noise_freq*time + np.pi) + 1
-yy = xx + artefact_amp*noise
+artifact_amp = np.cos(2*np.pi*noise_freq*time + np.pi) + 1
+yy = xx + artifact_amp*noise
 
 # And a little bit of normal white noise
 noise2 = np.random.randn(*xx.shape) * 0.25
@@ -374,7 +374,7 @@ yy = yy + noise2
 plt.figure(figsize=(16, 9))
 plt.plot(time, f1+12, 'g')
 plt.plot(time, f2+9, 'm')
-plt.plot(time, artefact_amp*noise+5)
+plt.plot(time, artifact_amp*noise+5)
 plt.plot(time, yy-4, 'k')
 plt.xlabel('Time (seconds)')
 # Some annotations
@@ -384,7 +384,7 @@ plt.text(10, 1.5, '=')
 plt.xlim(0, 25)
 
 #%%
-# Our 10Hz and 22Hz oscillations behave as before, but our new noise component in blue dominates several parts of the signal. Note that we're only visualising the first 20 seconds of the 100 second simulation - change the ``xlim`` parameter to zoom in or out of the dataset.
+# Our 10Hz and 22Hz oscillations behave as before, but our new noise component in blue dominates several parts of the signal. Note that we're only visualizing the first 20 seconds of the 100 second simulation - change the ``xlim`` parameter to zoom in or out of the dataset.
 #
 # This is likely to impact our spectrum estimate - let's take a look by recomputing our GLM-Spectrum. Remember that we're fitting model with two regressors, one constant term and one z-transformed linear trend.
 
@@ -410,14 +410,14 @@ plt.xlabel('Frequency (Hz)')
 #
 # We added the linear-trend covariate as a z-transformed regressor (``reg_ztrans``) - this regressor is zero-mean so whilst it models interesting dynamics it does not impact the parameter estimate of the mean term (though it can impact the standard error of that estimate).
 #
-# In contrast, we do want the artefact regressor to impact our estimate of the mean term. Specifically, we will add the artefact amplitude as a positive-valued regressor scaled between 0 and 1 (``reg_unitmax``). This additional non-zero mean regressor changes the interpretation of our constant regressor. It no longer models the mean, but the intercept of the overall model. The intercept is the modelled value where all predictors are zero, so this can be interpreted as the mean of the data after having removed the variability explained by the artefact regressor.
+# In contrast, we do want the artifact regressor to impact our estimate of the mean term. Specifically, we will add the artifact amplitude as a positive-valued regressor scaled between 0 and 1 (``reg_unitmax``). This additional non-zero mean regressor changes the interpretation of our constant regressor. It no longer models the mean, but the intercept of the overall model. The intercept is the modeled value where all predictors are zero, so this can be interpreted as the mean of the data after having removed the variability explained by the artifact regressor.
 #
 # Ok, let's fit the model and take a look at the design matrix.
 
 
 # Define covariates
 cov = {'Linear': np.linspace(-1, 1, seconds*sample_rate)}
-con = {'Artefact': artefact_amp}
+con = {'Artifact': artifact_amp}
 # Compute GLM-Spectrum
 glmsp = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
                              mode='magnitude', reg_ztrans=cov, reg_unitmax=con)
@@ -425,14 +425,14 @@ glmsp = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
 fig = glmsp.design.plot_summary()
 
 #%%
-# We now have three regressors, our constant term and linear trend are included as before but we now have an additional 'Artefact' regressor whose values are scaled between zero and one. We can see that the value of the artefact fluctuates over time following the dynamics of the simulated noise source.
+# We now have three regressors, our constant term and linear trend are included as before but we now have an additional 'Artifact' regressor whose values are scaled between zero and one. We can see that the value of the artifact fluctuates over time following the dynamics of the simulated noise source.
 #
-# In this case, we know the dynamics of the artefact as we've designed our own simulation. This is unlikely to be the case for real data but we can still create meaningful regressors from potential source of artefact. This might include EOG channels recording eye movements, bad segment annotations in the dataset or head movements estimated from maxfilter. Any of these potential artefact sources can be processed and added to the design matrix using ``reg_unitmax``.
+# In this case, we know the dynamics of the artifact as we've designed our own simulation. This is unlikely to be the case for real data but we can still create meaningful regressors from potential source of artifact. This might include EOG channels recording eye movements, bad segment annotations in the dataset or head movements estimated from maxfilter. Any of these potential artifact sources can be processed and added to the design matrix using ``reg_unitmax``.
 #
-# Let's visualise the fitted GLM-Spectra of this model
+# Let's visualize the fitted GLM-Spectra of this model
 
 
-# Visualise all three COPEs
+# Visualize all three COPEs
 plt.figure(figsize=(18,9))
 plt.subplots_adjust(wspace=0.4)
 plt.subplot(131)
@@ -448,17 +448,17 @@ plt.xlabel('Frequency (Hz)')
 
 plt.subplot(133)
 plt.plot(glmsp.f, glmsp.copes[2, :])
-plt.title("Artefact Term\nCope-Spectrum")
+plt.title("Artifact Term\nCope-Spectrum")
 plt.xlabel('Frequency (Hz)')
 
 #%%
-# The Intercept term now contains a spectrum estimate without interference from the dynamic noise. In addition, the spectrum of the noise itself has been modelled by our non-zero mean regressor. The third plot shows that the noise component peaks around 30Hz.
+# The Intercept term now contains a spectrum estimate without interference from the dynamic noise. In addition, the spectrum of the noise itself has been modeled by our non-zero mean regressor. The third plot shows that the noise component peaks around 30Hz.
 #
 # We see this effect even more clearly when plotting up the mean term of the original model against the intercept term of the model including the noise regressor.
 
 
 cov = {'Linear': np.linspace(-1, 1, seconds*sample_rate)}
-con = {'noise': artefact_amp}
+con = {'noise': artifact_amp}
 glmsp1 = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
                               mode='magnitude', reg_ztrans=cov)
 
@@ -478,7 +478,7 @@ plt.ylim(0, 0.0055)
 plt.subplot(122)
 norm_factor = glmsp2.design.design_matrix[:, 2].mean()
 plt.plot(glmsp2.f, glmsp2.copes[2, :]*norm_factor)
-plt.title("Artefact Term Cope-Spectrum")
+plt.title("Artifact Term Cope-Spectrum")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Power')
 plt.ylim(0, 0.0055)
@@ -572,13 +572,13 @@ plt.title('GLM predicted spectra')
 #%%
 # OPTIONAL - Confound regression in detail
 # ****************************************
-# This is an optional section going into detail on the intuition behind confound regression. This can be a tricky concept, even for those who are already familiar with regression. Here we try to provide some insight by visualising the difference between a model with a single constant regressor, and a model with one constant regressor and one non-zero mean regressor.
+# This is an optional section going into detail on the intuition behind confound regression. This can be a tricky concept, even for those who are already familiar with regression. Here we try to provide some insight by visualizing the difference between a model with a single constant regressor, and a model with one constant regressor and one non-zero mean regressor.
 #
 # So, let's dig into why this noise suppression works. We'll fit three models in this section. The first is by a very simple model with a single constant regressor.
 
 
 
-con = {'artefact': artefact_amp}
+con = {'artifact': artifact_amp}
 
 # A simple model with a single, constant regressor
 glmsp_meanonly = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
@@ -590,17 +590,17 @@ fig = glmsp_meanonly.design.plot_summary()
 #%%
 # This first model is equivalent to computing the mean of the data.
 #
-# Our second model includes a covariate regressor based on the dynamic amplitude of the artefact component in the signal. This is designed to quantify the part of our data that covary with the artefact amplitude.
+# Our second model includes a covariate regressor based on the dynamic amplitude of the artifact component in the signal. This is designed to quantify the part of our data that covary with the artifact amplitude.
 #
 # Critically, this regressor is z-transformed prior to fitting the model. This means that we have a zero-mean regressor. Let's take a look.
 
 
-# A two regressor model with a constant and a covariate containing the z-transformed artefact amplitude
-glmsp_artefact_ztrans = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
+# A two regressor model with a constant and a covariate containing the z-transformed artifact amplitude
+glmsp_artifact_ztrans = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
                                              mode='magnitude', reg_ztrans=con)
 
 plt.figure()
-fig = glmsp_artefact_ztrans.design.plot_summary()
+fig = glmsp_artifact_ztrans.design.plot_summary()
 
 #%%
 # This model is the standard straight line equation $y = mx + c$.
@@ -610,7 +610,7 @@ fig = glmsp_artefact_ztrans.design.plot_summary()
 # - $m$ is a gradient describing the 'slope' relationship between $x$ and $y$.
 # - $c$ is the 'intercept' term that describes where the line crosses the y-axis.
 #
-# This is the standard form of this equation. $x$ and $y$ are known in advance whilst the intercept and slope terms, $c$ and $m$ are estimated by the regression. In our model above, $m$ is the parameter from the 'Constant' regressor and $x$ is the parameter from the 'artefact' regressor.
+# This is the standard form of this equation. $x$ and $y$ are known in advance whilst the intercept and slope terms, $c$ and $m$ are estimated by the regression. In our model above, $m$ is the parameter from the 'Constant' regressor and $x$ is the parameter from the 'artifact' regressor.
 #
 # In the GLM literature, this equation is often written in terms of $\beta$ values and design matrices. In this form, our second model might look like this:
 #
@@ -622,15 +622,15 @@ fig = glmsp_artefact_ztrans.design.plot_summary()
 #
 
 
-# A two regressor model with a constant and a covariate containing the unit-max scaled artefact amplitude
-glmsp_artefact_unitmax = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
+# A two regressor model with a constant and a covariate containing the unit-max scaled artifact amplitude
+glmsp_artifact_unitmax = osl_ephys.glm.glm_spectrum(yy, nperseg=sample_rate, fs=sample_rate,
                               mode='magnitude', reg_unitmax=con)
 
 plt.figure()
-fig = glmsp_artefact_unitmax.design.plot_summary()
+fig = glmsp_artifact_unitmax.design.plot_summary()
 
 #%%
-# This design is very similar to our second, only the second column has changed. All the maths and interpretations above still hold.
+# This design is very similar to our second, only the second column has changed. All the math and interpretations above still hold.
 #
 # However, this change in scaling makes an important difference to the interpretation of the fitted model parameters. Most importantly, the interpretation of $\beta_0$ as the intercept term is critically dependent on the scaling used in the second column.
 #
@@ -638,7 +638,7 @@ fig = glmsp_artefact_unitmax.design.plot_summary()
 #
 # Let's take a closer look at the Mean term fitted by the first model. This computes a simple average across the data observations that weights each observation equally.
 #
-# Let’s look at single frequency, and visualise how the power at that frequency varies over time as a histogram, with the mean power estimate annotated by a black vertical line.
+# Let’s look at single frequency, and visualize how the power at that frequency varies over time as a histogram, with the mean power estimate annotated by a black vertical line.
 
 
 freq_idx = 45
@@ -658,9 +658,9 @@ plt.title('Single Mean-term', fontsize=22)
 #%%
 # We can see that the mean is ``0.000832``.
 #
-# In contrast, the model with the added artefact term computes an intercept instead of a mean. We can visualise this by plotting a scatter graph with the value of the noise regressor on the x-axis and the data observations on the y-axis. These y-axis data are the same as the values used in the histogram when visualising the simple model.
+# In contrast, the model with the added artifact term computes an intercept instead of a mean. We can visualize this by plotting a scatter graph with the value of the noise regressor on the x-axis and the data observations on the y-axis. These y-axis data are the same as the values used in the histogram when visualizing the simple model.
 #
-# The artefact-regressor models a slope effect describing the extent to which the data observations increase with our predictor. The intercept models the data points where this line crosses zero - in other words, it models the data where the noise predictor has a value of zero.
+# The artifact-regressor models a slope effect describing the extent to which the data observations increase with our predictor. The intercept models the data points where this line crosses zero - in other words, it models the data where the noise predictor has a value of zero.
 #
 # Let's take a look.
 
@@ -669,16 +669,16 @@ plt.title('Single Mean-term', fontsize=22)
 freq_idx = 45
 
 # Intercept - 'c' or 'beta_0'
-beta0 = glmsp_artefact_ztrans.model.betas[0, freq_idx]
+beta0 = glmsp_artifact_ztrans.model.betas[0, freq_idx]
 # Slope - 'm' or 'beta_1'
-beta1 = glmsp_artefact_ztrans.model.betas[1, freq_idx]
+beta1 = glmsp_artifact_ztrans.model.betas[1, freq_idx]
 print('Estimated intercept : {}'.format(beta0))
 
-# Visualise effects
+# Visualize effects
 plt.figure(figsize=(9,9));
 
 # Scatter plot
-plt.plot(glmsp_artefact_ztrans.design.design_matrix[:, 1], glmsp_artefact_ztrans.data.data[:, freq_idx], 'o')
+plt.plot(glmsp_artifact_ztrans.design.design_matrix[:, 1], glmsp_artifact_ztrans.data.data[:, freq_idx], 'o')
 
 # Intercept
 plt.plot([-0.1, 0.1], [beta0, beta0], 'k--', lw=4)
@@ -688,34 +688,34 @@ x_pred = beta0 + np.linspace(-1.5, 1.5)*beta1
 plt.plot(np.linspace(-1.5, 1.5), x_pred, lw=4)
 
 plt.legend(['Data observations', 'Intercept Term', 'Noise Effect'], frameon=False)
-plt.xlabel('Artefact regressor value')
+plt.xlabel('Artifact regressor value')
 plt.ylabel('Magnitude Estimate')
-plt.title('Constant + ztrans(artefact)', fontsize=22)
+plt.title('Constant + ztrans(artifact)', fontsize=22)
 
 #%%
 # Now we can clearly see the straight line equation in action.
 #
-# Each dot of the scatter plot is from a particular time-segment with the magnitude of our frequency-of-interest in the y-axis and the 'artefact' regressor value in the x-axis.
+# Each dot of the scatter plot is from a particular time-segment with the magnitude of our frequency-of-interest in the y-axis and the 'artifact' regressor value in the x-axis.
 #
-# Our fitted intercept, where the artefact regressor is zero, is shown in a black line and the full fitted straight line in orange. In this case, our estimate of the intercept is identical to the simple mean term from our first model.
+# Our fitted intercept, where the artifact regressor is zero, is shown in a black line and the full fitted straight line in orange. In this case, our estimate of the intercept is identical to the simple mean term from our first model.
 #
-# This happens as our artefact regressor has a mean value of zero, which acts to centre our data exactly around its mean point. What happens when we don't have a zero-mean regressor? Let's take a look at the final model.
+# This happens as our artifact regressor has a mean value of zero, which acts to center our data exactly around its mean point. What happens when we don't have a zero-mean regressor? Let's take a look at the final model.
 
 
 
 freq_idx = 45
 
 # Intercept - 'c' or 'beta_0'
-beta0 = glmsp_artefact_unitmax.model.betas[0, freq_idx]
+beta0 = glmsp_artifact_unitmax.model.betas[0, freq_idx]
 # Slope - 'm' or 'beta_1'
-beta1 = glmsp_artefact_unitmax.model.betas[1, freq_idx]
+beta1 = glmsp_artifact_unitmax.model.betas[1, freq_idx]
 print('Estimated intercept : {}'.format(beta0))
 
-# Visualise effects
+# Visualize effects
 plt.figure(figsize=(9,9));
 
 # Scatter plot
-plt.plot(glmsp_artefact_unitmax.design.design_matrix[:, 1], glmsp_artefact_unitmax.data.data[:, freq_idx], 'o')
+plt.plot(glmsp_artifact_unitmax.design.design_matrix[:, 1], glmsp_artifact_unitmax.data.data[:, freq_idx], 'o')
 
 # Intercept
 plt.plot([-0.1, 0.1], [beta0, beta0], 'k--', lw=4)
@@ -725,23 +725,23 @@ x_pred = beta0 + np.linspace(0, 1)*beta1
 plt.plot(np.linspace(0, 1), x_pred, lw=4)
 
 plt.legend(['Data observations', 'Intercept Term', 'Noise Effect'], frameon=False)
-plt.xlabel('Artefact regressor value')
+plt.xlabel('Artifact regressor value')
 plt.ylabel('Magnitude Estimate')
-plt.title('Constant + unitmax(artefact)', fontsize=22)
+plt.title('Constant + unitmax(artifact)', fontsize=22)
 
 #%%
 # Only the scaling of our predictor values has changed, but you can quickly see that this has a large effect on the value of the intercept!
 #
-# The x-axis now crosses zero only where the value of our artefact regressor is equal to zero rather than in the middle of the data-distribution. As a result the intercept is much smaller that what we estimated with our first two models.
+# The x-axis now crosses zero only where the value of our artifact regressor is equal to zero rather than in the middle of the data-distribution. As a result the intercept is much smaller that what we estimated with our first two models.
 #
 #
-# We can double check this by combining our visualisations.
+# We can double check this by combining our visualizations.
 #
 #
 
 
 
-# Visualise effects
+# Visualize effects
 plt.figure(figsize=(18,6));
 plt.subplots_adjust(wspace=0.4)
 
@@ -757,12 +757,12 @@ plt.title('Single Mean-term', fontsize=16)
 
 plt.subplot(132)
 # Intercept - 'c' or 'beta_0'
-beta0 = glmsp_artefact_ztrans.model.betas[0, freq_idx]
+beta0 = glmsp_artifact_ztrans.model.betas[0, freq_idx]
 # Slope - 'm' or 'beta_1'
-beta1 = glmsp_artefact_ztrans.model.betas[1, freq_idx]
+beta1 = glmsp_artifact_ztrans.model.betas[1, freq_idx]
 
 # Scatter plot
-plt.plot(glmsp_artefact_ztrans.design.design_matrix[:, 1], glmsp_artefact_ztrans.data.data[:, freq_idx], 'o')
+plt.plot(glmsp_artifact_ztrans.design.design_matrix[:, 1], glmsp_artifact_ztrans.data.data[:, freq_idx], 'o')
 
 # Intercept
 plt.plot([-0.1, 0.1], [beta0, beta0], 'k--', lw=4)
@@ -772,20 +772,20 @@ x_pred = beta0 + np.linspace(-1.5, 1.5)*beta1
 plt.plot(np.linspace(-1.5, 1.5), x_pred, lw=4)
 
 plt.legend(['Data observations', 'Intercept Term', 'Noise Effect'], frameon=False)
-plt.xlabel('Artefact regressor value')
+plt.xlabel('Artifact regressor value')
 plt.ylabel('Magnitude Estimate')
-plt.title('Constant + ztrans(artefact)', fontsize=16)
+plt.title('Constant + ztrans(artifact)', fontsize=16)
 
 # ----------------------------------------------
 
 plt.subplot(133)
 # Intercept - 'c' or 'beta_0'
-beta0 = glmsp_artefact_unitmax.model.betas[0, freq_idx]
+beta0 = glmsp_artifact_unitmax.model.betas[0, freq_idx]
 # Slope - 'm' or 'beta_1'
-beta1 = glmsp_artefact_unitmax.model.betas[1, freq_idx]
+beta1 = glmsp_artifact_unitmax.model.betas[1, freq_idx]
 
 # Scatter plot
-plt.plot(glmsp_artefact_unitmax.design.design_matrix[:, 1], glmsp_artefact_unitmax.data.data[:, freq_idx], 'o')
+plt.plot(glmsp_artifact_unitmax.design.design_matrix[:, 1], glmsp_artifact_unitmax.data.data[:, freq_idx], 'o')
 
 # Intercept
 plt.plot([-0.1, 0.1], [beta0, beta0], 'k--', lw=4)
@@ -795,16 +795,16 @@ x_pred = beta0 + np.linspace(0, 1)*beta1
 plt.plot(np.linspace(0, 1), x_pred, lw=4)
 
 plt.legend(['Data observations', 'Intercept Term', 'Noise Effect'], frameon=False)
-plt.xlabel('Artefact regressor value')
+plt.xlabel('Artifact regressor value')
 plt.ylabel('Magnitude Estimate')
-plt.title('Constant + unitmax(artefact)', fontsize=16)
+plt.title('Constant + unitmax(artifact)', fontsize=16)
 
 #%%
-# Our three panels share the same y-axis scale. Whilst the intercept of the first two models describes the centre of the whole distribution. In contrast, the inclusion of the non-zero mean covariate in the third model changes this drastically. It's intercept models the centre of the data distribution where the artefact covariate is zero. As a result the intercept estimate is much smaller than the other two.
+# Our three panels share the same y-axis scale. Whilst the intercept of the first two models describes the center of the whole distribution. In contrast, the inclusion of the non-zero mean covariate in the third model changes this drastically. It's intercept models the center of the data distribution where the artifact covariate is zero. As a result the intercept estimate is much smaller than the other two.
 
 
 #%%
 # Further reading
 # ***************
 #
-#   Andrew J. Quinn, Lauren Z. Atkinson, Chetan Gohil, Oliver Kohl, Jemma Pitt, Catharina Zich, Anna C. Nobre, Mark W. Woolrich; The GLM-spectrum: A multilevel framework for spectrum analysis with covariate and confound modelling. Imaging Neuroscience 2024; 2 1–26. doi: https://doi.org/10.1162/imag_a_00082
+#   Andrew J. Quinn, Lauren Z. Atkinson, Chetan Gohil, Oliver Kohl, Jemma Pitt, Catharina Zich, Anna C. Nobre, Mark W. Woolrich; The GLM-spectrum: A multilevel framework for spectrum analysis with covariate and confound modeling. Imaging Neuroscience 2024; 2 1–26. doi: https://doi.org/10.1162/imag_a_00082

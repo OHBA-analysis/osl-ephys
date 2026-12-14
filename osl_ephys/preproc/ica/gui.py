@@ -141,7 +141,7 @@ def plot_ica(
             bad_labels_list=bad_labels_list,
         )
     elif isinstance(inst, Evoked):
-        # MNE's own plot: the labelling is for continuous and epoched data
+        # MNE's own plot: the labeling is for continuous and epoched data
         fig = ica.plot_sources(
             inst,
             picks=picks,
@@ -1423,7 +1423,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
         # OSL ADDITION
         # ICA excludes
         elif self.mne.instance_type == "ica":
-            # remove artefact channels from exclude (if present)
+            # remove artifact channels from exclude (if present)
             rm = []
             for cnt, ch in enumerate(self.mne.info["bads"]):
                 if ch not in self.mne.ica._ica_names:

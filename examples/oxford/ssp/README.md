@@ -1,11 +1,11 @@
 # SSP pipeline
 
-As the automated ICA pipeline, but the eye and heart artefacts are removed
+As the automated ICA pipeline, but the eye and heart artifacts are removed
 with signal-space projection instead of ICA. You need the raw `.fif` file
 of each session, with EOG and ECG channels, and a structural MRI of each
 subject.
 
-1. `1_maxfilter.py` runs MaxFilter (on a computer with a MaxFilter licence).
+1. `1_maxfilter.py` runs MaxFilter (on a computer with a MaxFilter license).
 2. `2_preprocess.py` filters, downsamples and marks bad segments and
    channels, without ICA.
 3. `3_ssp_denoise.py` computes one ECG and one EOG projector per sensor

@@ -324,9 +324,9 @@ run_chain(config_text, session, outdir=outdir, overwrite=True, extra_funcs=[ica_
 #
 # - Spectra: the power spectrum of each channel, per channel type, zoomed in to 1-48 Hz and in full, and topographies of the power in the standard frequency bands.
 #
-# - Artefacts: the properties of each ICA component labelled as bad (the topography for each sensor type, the power spectrum, the ERP and the variance), the EOG and ECG traces, and the head movement when continuous HPI was recorded.
+# - Artifacts: the properties of each ICA component labeled as bad (the topography for each sensor type, the power spectrum, the ERP and the variance), the EOG and ECG traces, and the head movement when continuous HPI was recorded.
 #
-# - Acquisition: the raw data browser view, the digitisation (fiducials, HPI coils, headshape points) and the events.
+# - Acquisition: the raw data browser view, the digitization (fiducials, HPI coils, headshape points) and the events.
 #
 # The session's log, with every step that ran, is in ``outdir/logs/<id>.log``.
 
@@ -336,7 +336,7 @@ run_chain(config_text, session, outdir=outdir, overwrite=True, extra_funcs=[ica_
 # The report is one tool that can help you to optimize your preprocessing, but one other tool you should keep in mind is visualizing the data itself (e.g., using the databrowser ``raw.plot()``).
 # In the **Time Series** tab we see for example that there are still points in time with high variance, both in magnetometers and gradiometers. Let's see if we can clean up the data a bit more by adding extra bad segment detection, based on the temporal derivative (i.e., how strong the signal changes; using ``mode: 'diff'```). Let's also try to remove the segment in the EOG where we see a big amplitude increase.  
 # 
-# Note that here, we drop the custom function for ICA labelling that we used before. We will also set ``apply: false`` in ``ica_autoreject``, so we can manually check the components labeled as bad before we removed them from the data. Therefore, we will also leave out the epoching, since we want to apply this after we're done with ICA. 
+# Note that here, we drop the custom function for ICA labeling that we used before. We will also set ``apply: false`` in ``ica_autoreject``, so we can manually check the components labeled as bad before we removed them from the data. Therefore, we will also leave out the epoching, since we want to apply this after we're done with ICA. 
 
 
 config_text= """
@@ -381,7 +381,7 @@ run_chain(config_text, session, outdir=outdir, overwrite=True)
 # ^^^^^^^^^^^^^^^^^^^^^
 #
 # Now that we are happy with the preprocessing pipeline on this dataset, we could load in the data, make manual adjustments to the IC's that were labeled as bad (or at least check them), remove those from the data and save the clean data. We also might want to re-run the report with the updated ICA information.
-# In the previous tutorial we used an ICA plotting tool, but it doesn't work in each IDE. We also have a command for this, ``osl-ephys ica review``. You can use this from the terminal (make sure you're in an ``osle`` environment). It takes the output directory of the run and the ids of the sessions to review (every session with an ICA, if none is given), and ``--reject`` says what to do with the components marked as bad when the window is closed: nothing (the default; the labels are saved in the ICA file), ``manual`` (remove only the components labelled in this review; useful if the automatically detected ones were already removed), or ``all`` (remove every labelled component, automatic and manual, from the data). For example:
+# In the previous tutorial we used an ICA plotting tool, but it doesn't work in each IDE. We also have a command for this, ``osl-ephys ica review``. You can use this from the terminal (make sure you're in an ``osle`` environment). It takes the output directory of the run and the ids of the sessions to review (every session with an ICA, if none is given), and ``--reject`` says what to do with the components marked as bad when the window is closed: nothing (the default; the labels are saved in the ICA file), ``manual`` (remove only the components labeled in this review; useful if the automatically detected ones were already removed), or ``all`` (remove every labeled component, automatic and manual, from the data). For example:
 # 
 # ``(osle) > osl-ephys ica review preprocessed sub001-ses01``
 

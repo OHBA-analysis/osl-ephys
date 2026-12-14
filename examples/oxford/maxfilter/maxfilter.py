@@ -1,6 +1,6 @@
 """MaxFilter recordings from the OHBA scanner.
 
-This script needs a computer with a MaxFilter licence. See the README for
+This script needs a computer with a MaxFilter license. See the README for
 the scanner option. The maxfiltered files go to data/maxfilter.
 """
 

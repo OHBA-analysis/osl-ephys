@@ -95,7 +95,7 @@ def run_batch(
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
     layout : {'stages', 'bids'}, optional
-        How the output directory is organised: a folder per stage
+        How the output directory is organized: a folder per stage
         (``stages``, the default; see :mod:`osl_ephys.pipeline.layout`), or
         a BIDS derivatives dataset (``bids``; see
         :class:`osl_ephys.pipeline.bids.BIDSLayout`). An output directory

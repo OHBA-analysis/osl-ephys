@@ -15,7 +15,7 @@ logger = logging.getLogger("osl_ephys")
 
 
 def apply_review(outdir, id, exclude=None, run=1, purge=False):
-    """Remove a session's labelled components from its preprocessed data.
+    """Remove a session's labeled components from its preprocessed data.
 
     The components come from the browser review (the labels it saved next
     to the session's ICA, e.g. ``outdir/preproc/<id>/<id>_ica-labels.txt``,
@@ -33,7 +33,7 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
     id : str
         The session id.
     exclude : list of int, optional
-        The components to remove instead of the labelled ones.
+        The components to remove instead of the labeled ones.
     run : int, optional
         Which ICA of the session, for a session with several.
     purge : bool, optional

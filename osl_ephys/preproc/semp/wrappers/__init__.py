@@ -2,7 +2,7 @@
 #   * <verb>_<noun>  for a stage that transforms the dataset/raw --
 #       create_epoch, create_TR_epoch, simulate_epoch, crop_TR, crop_by_epoch,
 #       mid_crop, slice_reject, voltage_correction, init_tracer.
-#   * <noun>_<method> for the artefact-template family, read as "<epoch>-wise
+#   * <noun>_<method> for the artifact-template family, read as "<epoch>-wise
 #       <method>" -- epoch_aas, epoch_obs, epoch_ssp.
 # (start_timer/end_timer/cleanup/summary/ckpt_report are standalone verbs.)
 # Renaming existing wrappers is a breaking change -- every config references

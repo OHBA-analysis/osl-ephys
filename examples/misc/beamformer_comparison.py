@@ -1,4 +1,4 @@
-"""Localisation error of an LCMV beamformer on evoked fields, with the
+"""Localization error of an LCMV beamformer on evoked fields, with the
 forward model from RHINO or from FreeSurfer.
 
 The human evoked field recording and the dipole fits it is compared with
@@ -135,7 +135,7 @@ for stimulus in event_id:
     n_active = (power.data > power.data.max() / 2).sum()
     print(f"{stimulus}: fitted {fitted[stimulus]}, estimated {np.round(estimated, 1)}")
     print(
-        f"  localisation error {error:.1f} mm, point spread volume {n_active * 5.0**3:.0f} mm3"
+        f"  localization error {error:.1f} mm, point spread volume {n_active * 5.0**3:.0f} mm3"
     )
 
     _, t_peak = stc.get_peak()

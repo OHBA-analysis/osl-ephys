@@ -5,7 +5,7 @@ Manual preprocessing in Python with MNE-Python and osl-ephys
 
 In this tutorial we will build a preprocessing pipeline using functions from MNE-Python and osl-ephys. Both packages can be used for MEG and EEG data analysis, irrespective of the manufacturer of the recording equipment. 
 From our experience, preprocessing pipelines are rarely directly generalizable between different datasets. This can be due to different study designs, different sources of noise, different study populations, etc. As such, we recommend to always interact with your data initially. 
-This can for example be done by applying preprocessing steps one by one and visualising the data each time to see what effects every step has on your data. In this section we will do just that; starting from the raw data.
+This can for example be done by applying preprocessing steps one by one and visualizing the data each time to see what effects every step has on your data. In this section we will do just that; starting from the raw data.
 
 **Note**: the data we'll use has already had a MaxFilter applied to it. MaxFilter is Elekta licensed software, and is also only needed for Elekta/Megin data. It is used to remove external noise (e.g., environmental noise) and do head movement compensation. 
 Maxfilter uses some extra reference sensors in the MEG together with Signal Space Separation (SSS) to achieve this. MaxFilter has various settings, which we will not go into here, but osl-ephys does have a `wrapper <https://osl-ephys.readthedocs.io/en/latest/autoapi/osl_ephys/maxfilter/index.html>`_ for the 
@@ -131,7 +131,7 @@ fig.set_size_inches(8,8)
 #%% 
 # Preprocessing
 # ^^^^^^^^^^^^^
-# It's important to keep in mind what our goal is in preprocessing the data. We want to remove artefacts or other 
+# It's important to keep in mind what our goal is in preprocessing the data. We want to remove artifacts or other 
 # sources of variance that are not of interest to us (for example because they are related to the environment). 
 # Generally, we refer to these sources of variance as "noise". This is challenging because it's not always clear 
 # which parts of the data are noise and which are not. If we preprocess our data too rigorously, we might risk 
@@ -184,9 +184,9 @@ plt.suptitle('Note the peaks at 50 Hz and 100 Hz in the plots - this corresponds
 #%%
 # Filtering: band-pass and notch filtering
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-# Some preprocessing options are relatively standard, because they deal with artefacts that are always expected. 
-# One such artefact is line noise (originating from the A/C output at 50 Hz in Europe, or 60 Hz in the USA), as can be seen in the power spectrum above.
-# We can remove this with a filter (i.e. a notch filter). Another artefact that can easily be removed using filters is high frequency noise (low pass filter).
+# Some preprocessing options are relatively standard, because they deal with artifacts that are always expected. 
+# One such artifact is line noise (originating from the A/C output at 50 Hz in Europe, or 60 Hz in the USA), as can be seen in the power spectrum above.
+# We can remove this with a filter (i.e. a notch filter). Another artifact that can easily be removed using filters is high frequency noise (low pass filter).
 # Note that the filter cut off depends on your sampling frequency, and the analyses you intend to do and the hypotheses you have.
 # It is good practice to filter your data before downsampling, because doing it the other way around can introduce `aliasing issues <https://en.wikipedia.org/wiki/Anti-aliasing_filter>`_.
 # The reason our data is already downsampled is purely for practical reasons - usually we would do this at a later stage.
@@ -254,7 +254,7 @@ fig, ax = plot_var(raw_notch)
 #%%
 # Automated bad segment/channel detection
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-# Even after filtering there can be large artefacts left in the data, for example resulting from head and eye movements, muscle twitches, and other (unknown) physiological sources. Hence, we next perform bad segment/channel detection. This can be done manually, i.e., by going through the data and manually selecting bad segments/channels (e.g., the gradiometer segment right after the start of the recording in the top left plot above). Alternatively, we can use automatic detection using osl-ephys tools (``osl_ephys.preproc.detect_bad_segments``, ``osl_ephys.preproc.detect_bad_channels``). These tools use a `Generalized ESD test (Rosner, 1983) <https://www.jstor.org/stable/1268549>`_ - a procedure for removing outliers in univariate data that approximately follows a normal distribution. 
+# Even after filtering there can be large artifacts left in the data, for example resulting from head and eye movements, muscle twitches, and other (unknown) physiological sources. Hence, we next perform bad segment/channel detection. This can be done manually, i.e., by going through the data and manually selecting bad segments/channels (e.g., the gradiometer segment right after the start of the recording in the top left plot above). Alternatively, we can use automatic detection using osl-ephys tools (``osl_ephys.preproc.detect_bad_segments``, ``osl_ephys.preproc.detect_bad_channels``). These tools use a `Generalized ESD test (Rosner, 1983) <https://www.jstor.org/stable/1268549>`_ - a procedure for removing outliers in univariate data that approximately follows a normal distribution. 
 
 #%%
 # Bad segments
@@ -264,13 +264,13 @@ raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_badseg, picks='mag')
 fig, ax = plot_var(raw_badseg)
 
 #%%
-# In the bad segment detection above we used the default parameters. This is a good start: it has removed the high variance event in gradiometers at the end of the recording (see top left plot), but there are still some time points with high variance. This illustrates that different datasets and artefact types might require different settings, or even running bad segment detection multiple times with different settings. 
+# In the bad segment detection above we used the default parameters. This is a good start: it has removed the high variance event in gradiometers at the end of the recording (see top left plot), but there are still some time points with high variance. This illustrates that different datasets and artifact types might require different settings, or even running bad segment detection multiple times with different settings. 
 # By default, bad segment detection is run on 1000 sample segments, and with a significance level of 0.05. 
 # :Exercise Try running the bad segment detection with different settings. For example, try a smaller segment length (e.g., 50, 100, 500, 2000 samples) and a higher significance level (e.g., 0.1). Play around with this until you are satisfied with the results before continuing (i.e., the variance looks equally distributed over time). Often it can also help to run the bad segment detection on the temporal derivative of the data (use mode='diff'), or on the variance or kurtosis, rather than the standard deviation (metric=...)):
 
 
 #%%
-# We found that using a segment length of 100, and a significance of 0.05 does a reasonable job. Keep in mind that there is not necessarily one correct answer, and in any case we'll have to see how well these settings generalise to other datasets later. Doing these steps on multiple datasets will guide us to find the best general settings for this dataset.
+# We found that using a segment length of 100, and a significance of 0.05 does a reasonable job. Keep in mind that there is not necessarily one correct answer, and in any case we'll have to see how well these settings generalize to other datasets later. Doing these steps on multiple datasets will guide us to find the best general settings for this dataset.
 raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_notch.copy(), picks='grad', segment_len=100)
 raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_badseg, picks='mag', segment_len=100)
 
@@ -339,7 +339,7 @@ ica.exclude += eog_indices
 print(ica.exclude)
 
 #%%
-# Let's use osl-ephys's ICA databrowser to make corrections where needed. The browser will show the topographies on the left (separate for each channel type), and the time course on the right. We can click on a time course if we want to label a component as bad (another click unlabels the component). After clicking, we can optionally use numbers 1-5 to specify what type of artefact we're labeling. This is currently not used for anything, but can aid later analyses of ICA (it is saved in ``ica.labels_``).
+# Let's use osl-ephys's ICA databrowser to make corrections where needed. The browser will show the topographies on the left (separate for each channel type), and the time course on the right. We can click on a time course if we want to label a component as bad (another click unlabels the component). After clicking, we can optionally use numbers 1-5 to specify what type of artifact we're labeling. This is currently not used for anything, but can aid later analyses of ICA (it is saved in ``ica.labels_``).
 #
 # :note: Interacting with the figure in Jupyter Notebook does not work well. In the `preprocessing using the osl-ephys config API tutorial <https://osl-ephys.readthedocs.io/en/latest/tutorials_build/preprocessing_automatic.html#manually-checking-ica>`_ we'll show a way to do this using the ``osl-ephys ica review`` command. Also see `How do I select which components to remove in ICA <https://osl-ephys.readthedocs.io/en/latest/faq.html#how-do-i-select-which-components-to-remove-in-ica>`_. For now, we will create a simple python script that will be launched from the terminal. We may have to browse through time/space for the figure to render correctly.
 #
@@ -412,5 +412,5 @@ epochs.save(fname_epochs)
 #%%
 # Concluding remarks
 # ^^^^^^^^^^^^^^^^^^
-# In this tutorial we have built a preprocessing pipeline by manipulating the data step by step. We have used quite a few techniques for cleaning up the data, but note that this is not exhaustive. For example, if we expect some bad channels in every subject (as in EEG), we might want to interpolate bad channels. Or, you might have artifacts that are specific to your environment (e.g. interference from air conditioning) or study population (e.g. subjects containing metal artefacts). Thus, always think about the sources of noise you expect in your data, and what preprocessing option this requires. Then, keep interacting with your data to find a pipeline that cleans up the data satisfactorily.
+# In this tutorial we have built a preprocessing pipeline by manipulating the data step by step. We have used quite a few techniques for cleaning up the data, but note that this is not exhaustive. For example, if we expect some bad channels in every subject (as in EEG), we might want to interpolate bad channels. Or, you might have artifacts that are specific to your environment (e.g. interference from air conditioning) or study population (e.g. subjects containing metal artifacts). Thus, always think about the sources of noise you expect in your data, and what preprocessing option this requires. Then, keep interacting with your data to find a pipeline that cleans up the data satisfactorily.
 # In the next tutorial, we will make a config dictionary that contains all these preprocessing steps in one place, and then apply all steps in sequence using a single function call to osl-ephys.

@@ -5,9 +5,9 @@ from the raw `.fif` files to sign-flipped parcel time courses. The
 pipelines differ in how the sensor-level data is cleaned after
 preprocessing, before source reconstruction:
 
-- `automated_ica/`: ICA with the components labelled automatically. Use
+- `automated_ica/`: ICA with the components labeled automatically. Use
   this for a first pass; it needs the least intervention.
-- `manual_ica/`: ICA with the components labelled by hand in the GUI.
+- `manual_ica/`: ICA with the components labeled by hand in the GUI.
 - `ssp/`: signal-space projection instead of ICA.
 - `maxfilter/`: MaxFilter alone, and which scanner option to use for
   recordings from the older OHBA scanners.

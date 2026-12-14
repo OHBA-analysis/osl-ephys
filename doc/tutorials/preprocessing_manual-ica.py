@@ -10,7 +10,7 @@ because its noisy recording makes the ICA review useful to demonstrate. This
 tutorial shares the NATVIEW ``sub-01/ses-01`` input and pre-ICA stages with the
 EEG-fMRI tutorial. ``manual_ica`` fits and displays components without
 excluding them; after browser review, ``osl-ephys ica apply`` removes the
-components labelled bad from the preprocessed file.
+components labeled bad from the preprocessed file.
 
 For **ordinary EEG**, as no TR or provided slice timing: the Local/Global
 dominance score of Gradient Artifact (GA L/G) won't appear, while all the
@@ -288,7 +288,7 @@ if RUN_BATCH:
 #
 # It does not run ``ica_autoreject``, ``slice_reject``, a second bad-channel
 # pass, interpolation, or re-referencing. ``manual_ica`` displays EOG, ECG, and
-# residual gradient-artefact scores as review aids, but applies no components.
+# residual gradient-artifact scores as review aids, but applies no components.
 
 #%%
 # 3. Review the fitted components
@@ -323,7 +323,7 @@ print('Exists:', review_page.is_file())
 #
 #     osl-ephys ica apply /path/to/semp_tutorial_results/checker_manual 11
 #
-# This removes the components labelled bad from ``11_preproc-raw.fif`` (the
+# This removes the components labeled bad from ``11_preproc-raw.fif`` (the
 # file is overwritten), adds the reviewed bad intervals as ``BAD_manual``
 # annotations, saves the ICA with the removed components, records the removal
 # in the data, and updates the QC report's ICA plots. Incomplete or malformed

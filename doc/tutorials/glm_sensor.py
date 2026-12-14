@@ -2,9 +2,9 @@
 GLM-Spectrum with MEG Data
 ==========================
 
-In the previous tutorial we introduced the concepts behind spectrum estimation and how this can be extended with General Linear Modelling. Here, we apply these principles to real MEG datasets.
+In the previous tutorial we introduced the concepts behind spectrum estimation and how this can be extended with General Linear Modeling. Here, we apply these principles to real MEG datasets.
 
-We will analyse the power spectra from the Wakeman & Henson face processing dataset used in the preprocessing tutorials. Though this is a task dataset, we will treat it as resting state for the purpose of this analysis.
+We will analyze the power spectra from the Wakeman & Henson face processing dataset used in the preprocessing tutorials. Though this is a task dataset, we will treat it as resting state for the purpose of this analysis.
 
 We start with some preparation, let's import our modules as make the default font size for figures a little larger.
 """
@@ -60,7 +60,7 @@ get_data(name, basedir)
 # **********************************************
 # Our first analysis in this tutorial will involve a single MEG recording. We'll fit a separate GLM-Spectrum to each channel of our dataset. Remembering that single GLM-Spectrum already fits a separate GLM for each frequency bin, we see that we can easily end up fitting several hundreds of GLMs on each single dataset.
 #
-# The same theory and principles from the simulations apply here. We'll plot the standard Welch's perioidogram before briefly explore the effect of changing the sliding window segment length (`nperseg`) on our real dataset. We will then build a more complex model that quantifies trends over time and accounts for how EOG artefacts might appear in our recording.
+# The same theory and principles from the simulations apply here. We'll plot the standard Welch's perioidogram before briefly explore the effect of changing the sliding window segment length (`nperseg`) on our real dataset. We will then build a more complex model that quantifies trends over time and accounts for how EOG artifacts might appear in our recording.
 #
 # We'll start by loading a single file and doing a little preparation. We're going to look at the first dataset from subject nine - but do come back and run through this section after selecting a different dataset to get an idea of between subject variability.
 
@@ -83,7 +83,7 @@ raw = raw.copy().pick_types(meg='grad')
 
 glmspec1 = osl_ephys.glm.glm_spectrum(raw, fmin=1, fmax=95,
                                       nperseg=int(raw.info['sfreq']*2),
-                                      mode='magnitude', standardise_data=True,)
+                                      mode='magnitude', standardize_data=True,)
 
 #%%
 # The GLM equivalent to this approach is to fit a model with a single constant regressor. Let's take a look at the design matrix to confirm that the model is as expected
@@ -95,7 +95,7 @@ fig = glmspec1.design.plot_summary()
 #%%
 # Good - we have a single regressor and a single contrast.
 #
-# Next, we can visualise our spectrum. ``osl-ephys`` help us out with this. If we pass in a ``Raw`` object to ``osl_ephys.glm.glm_spectrum`` then the output GLM-Spectrum retains some information about the sensors and data structure. In particular, the GLM-Spectrum output contains a copy of the ``Raw.info`` configuration.
+# Next, we can visualize our spectrum. ``osl-ephys`` help us out with this. If we pass in a ``Raw`` object to ``osl_ephys.glm.glm_spectrum`` then the output GLM-Spectrum retains some information about the sensors and data structure. In particular, the GLM-Spectrum output contains a copy of the ``Raw.info`` configuration.
 
 
 
@@ -103,7 +103,7 @@ fig = glmspec1.design.plot_summary()
 glmspec1.info
 
 #%%
-# This output object can use the sensor information to build intuitive plots of GLM-Spectra computed on sensorspacee datasets. For example, we can plot the power spectrum using ``MNE``'s spatial colour scheme to label sensor positions.
+# This output object can use the sensor information to build intuitive plots of GLM-Spectra computed on sensorspacee datasets. For example, we can plot the power spectrum using ``MNE``'s spatial color scheme to label sensor positions.
 
 
 
@@ -121,7 +121,7 @@ ax = plt.subplot(111)
 glmspec1.plot_sensor_spectrum(0, ax=ax, sensor_proj=True, base=0.5)
 
 #%%
-# Finally, we can make a ``joint`` plot which includes both the spectrum and a series of topoplots displaying the spatial topography at key frequencies in the spectrum. This is computed using ``plot_joint_spectrum``. Let's visualise the spatial maps at the two prominent peaks around 10.5Hz and 15Hz.
+# Finally, we can make a ``joint`` plot which includes both the spectrum and a series of topoplots displaying the spatial topography at key frequencies in the spectrum. This is computed using ``plot_joint_spectrum``. Let's visualize the spatial maps at the two prominent peaks around 10.5Hz and 15Hz.
 
 
 
@@ -181,7 +181,7 @@ cons = {'EOG': np.abs(eogs)[1, :],
 
 # Compute the GLM-Spectrum
 glmspec2 = osl_ephys.glm.glm_spectrum(raw, fmin=1, fmax=95, nperseg=int(raw.info['sfreq']*2),
-                                      mode='magnitude', standardise_data=True,
+                                      mode='magnitude', standardize_data=True,
                                       reg_ztrans=covs, reg_unitmax=cons)
 
 
@@ -196,7 +196,7 @@ fig = glmspec2.design.plot_summary()
 #
 # We should also check the y-axis labels here to see the number of observations going into our model fit. This corresponds to the number of sliding window data segments computed in our Short-Time Fourier Transform. In this case, we have quite a long recording with over 900 sliding window segments to use to fit our model. This is plenty for four regressors.
 #
-# Let's take a look at the GLM cope-spectra for each of the four contrasts. We'll use ``plot_joint_spectrum`` to visualise both the spectrum and the topography of the spectrum at a few key frequencies.
+# Let's take a look at the GLM cope-spectra for each of the four contrasts. We'll use ``plot_joint_spectrum`` to visualize both the spectrum and the topography of the spectrum at a few key frequencies.
 
 
 
@@ -269,9 +269,9 @@ for ii in range(4):
 # Group analysis - combining multiple datasets
 # ********************************************
 #
-# It is rarely the case that we want to study a single data recording. Though this can be interesting in and of itself, we typically want to combine results across multiple (or many!) recordings to try and identify if there are consistent effects that might generalise to a wider population.
+# It is rarely the case that we want to study a single data recording. Though this can be interesting in and of itself, we typically want to combine results across multiple (or many!) recordings to try and identify if there are consistent effects that might generalize to a wider population.
 #
-# A group analysis serves this purpose. In the context of General Linear Modelling, a group analysis takes in the results from 'first-level' analyses of single datasets and combines them with a 'second-level' or 'group-level' analysis. In the case of our GLM-Spectra, our second level dataset is the set of parameter estimates fitted across all individual recordngs. We describe variability across participants in this group dataset with a group design matrix to provide a final set of results.
+# A group analysis serves this purpose. In the context of General Linear Modeling, a group analysis takes in the results from 'first-level' analyses of single datasets and combines them with a 'second-level' or 'group-level' analysis. In the case of our GLM-Spectra, our second level dataset is the set of parameter estimates fitted across all individual recordngs. We describe variability across participants in this group dataset with a group design matrix to provide a final set of results.
 #
 # As a example - let's say we fit first-level models with 4 regressors across 100 frequencies and 306 sensors. The copes for each first-level result would be a matrix of shape ``(4, 100, 306)``. If our second level analysis combines results across 48 participants, the first level results would be combined into a group-dataset of shape ``(48, 4, 100, 306)``. A group design matrix might then contain 2 regressors describing between subject variability. So, the final fitted model will be a matrix of shape `(2, 4, 100, 306)` containing (2 group contrasts, 4 first level contrasts, 100 frequencies, 306 sensors).
 #
@@ -295,7 +295,7 @@ ginfo = mne.io.read_raw_fif(os.path.join(basedir, name), preload=False).pick_typ
 gfreq = glmspec2.f
 
 #%%
-# We can visualise the individual results of the first run of the first 25 subjects. Note that the spectra are extremely variable between recordings. It can be hard to see whether there is anything consistent happening by eye. This is why we need the second group level model.
+# We can visualize the individual results of the first run of the first 25 subjects. Note that the spectra are extremely variable between recordings. It can be hard to see whether there is anything consistent happening by eye. This is why we need the second group level model.
 
 
 contrast = 0  # The first contrast refers to the 'Constant' regressor
@@ -313,7 +313,7 @@ plt.suptitle('First level spectrum for 25 participants')
 
 
 #%%
-# The overall GLM-Spectra are already variable across datasets, but remember that we've modelled 4 regressors the first level. We can also visualse these in the same way.
+# The overall GLM-Spectra are already variable across datasets, but remember that we've modeled 4 regressors the first level. We can also visualse these in the same way.
 #
 # Our group model will describe how the first level COPEs vary over subjects, at, for example, each sensor and frequency. We're not just looking for consistency in the mean-spectrum, but can also look for group effects of the first-level effect of EOG. Let's take a look at the first level EOG spectra next.
 
@@ -332,7 +332,7 @@ plt.suptitle('First level EOG effect for 25 participants')
 
 
 #%%
-# Again, there is lot of variability, some runs show a strong positive effect in low frequencies in green/yellow channels (these correspond to frontal sensors). Potentially suggesting that some of the eye movement artefact has not been removed during preprocessing.
+# Again, there is lot of variability, some runs show a strong positive effect in low frequencies in green/yellow channels (these correspond to frontal sensors). Potentially suggesting that some of the eye movement artifact has not been removed during preprocessing.
 #
 # Try taking a look at the other first level effects using these indices:
 # - 0 : average spectrum
@@ -393,7 +393,7 @@ gglmsp = osl_ephys.glm.group_glm_spectrum_from_array(fl_data,
                                                      info=ginfo)
 
 #%%
-# Let's explore that in more detail. First, we'll visualise the group design matrix (making some tweaks to the plotting as this is a big design matrix...)
+# Let's explore that in more detail. First, we'll visualize the group design matrix (making some tweaks to the plotting as this is a big design matrix...)
 
 
 
@@ -415,7 +415,7 @@ print(gglmsp.data.data.shape)
 #%%
 # This is our 4-dimensional group data. We have 557 datasets, 5 first-level contrasts, 102 channels and 189 frequencies in this dataset.
 #
-# We can do a quick check to see if any of the 557 datasets are an obvious outlier. The ``plot_outliers`` function computes the variability across the final three dimensions to visualise a vector with one number per dataset. We can see that the variability within each of the 557 datasets is pretty comparable across the group. There would be much more variability if we hadn't chose the ``standardise_data`` option during the first level analysis.
+# We can do a quick check to see if any of the 557 datasets are an obvious outlier. The ``plot_outliers`` function computes the variability across the final three dimensions to visualize a vector with one number per dataset. We can see that the variability within each of the 557 datasets is pretty comparable across the group. There would be much more variability if we hadn't chose the ``standardize_data`` option during the first level analysis.
 
 
 
@@ -432,7 +432,7 @@ fig = gglmsp.data.plot_outliers()
 print(gglmsp.model.copes.shape)
 
 
-# The group GLM-Spectra themselves can be visualised using similar figures the first levels. Here we use ``plot_joint_spectrum``` to visualise the group average (group contrast 0) of each of the first level contrasts in turn.
+# The group GLM-Spectra themselves can be visualized using similar figures the first levels. Here we use ``plot_joint_spectrum``` to visualize the group average (group contrast 0) of each of the first level contrasts in turn.
 
 
 plt.figure(figsize=(12,12))
@@ -533,7 +533,7 @@ P = osl_ephys.glm.MaxStatPermuteGLMSpectrum(gglmsp, group_contrast, firstlevel_c
 #%%
 # Depending on your computer and how quickly 50 permutation runs, you can increase the number of permutation and/or the number of CPU processes to compute in parallel. Generally we'd want 1000+ permutations for a published result and several hundred for a reasonable analysis. The 50 we do here are ok for a quick teaching demonstration.
 #
-# Once the permutations are complete - we can visualise the null distribution
+# Once the permutations are complete - we can visualize the null distribution
 
 plt.figure(figsize=(7, 7))
 plt.hist(P.perms.nulls, 32)
@@ -563,7 +563,7 @@ plt.ylabel('Frequency')
 #%%
 # Most of the observed values lie well below the null distribution of maximum statistics but there are a good proportion look like they're above the critical value. We have some significant effects!
 
-# Once the permutations are complete - we can visualise the t-value spectrum alongside the critical thresholds for significance.
+# Once the permutations are complete - we can visualize the t-value spectrum alongside the critical thresholds for significance.
 plt.figure(figsize=(9, 9))
 ax = plt.subplot(111)
 
@@ -601,4 +601,4 @@ ax.hlines(-critical_value, xl[0], xl[1], 'r')
 #
 # Shafto, M.A., Tyler, L.K., Dixon, M., Taylor, J.R., Rowe, J.B., Cusack, R., Calder, A.J., Marslen-Wilson, W.D., Duncan, J., Dalgleish, T., Henson, R.N., Brayne, C., Cam-CAN, & Matthews, F.E. (2014). The Cambridge Centre for Ageing and Neuroscience (Cam-CAN) study protocol: a cross-sectional, lifespan, multidisciplinary examination of healthy cognitive ageing. BMC Neurology, 14(204). doi:https://doi.org/10.1186/s12883-014-0204-1
 #
-# Andrew J. Quinn, Lauren Z. Atkinson, Chetan Gohil, Oliver Kohl, Jemma Pitt, Catharina Zich, Anna C. Nobre, Mark W. Woolrich; The GLM-spectrum: A multilevel framework for spectrum analysis with covariate and confound modelling. Imaging Neuroscience 2024; 2 1–26. doi: https://doi.org/10.1162/imag_a_00082
+# Andrew J. Quinn, Lauren Z. Atkinson, Chetan Gohil, Oliver Kohl, Jemma Pitt, Catharina Zich, Anna C. Nobre, Mark W. Woolrich; The GLM-spectrum: A multilevel framework for spectrum analysis with covariate and confound modeling. Imaging Neuroscience 2024; 2 1–26. doi: https://doi.org/10.1162/imag_a_00082

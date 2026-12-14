@@ -27,7 +27,7 @@ class _TimerRegistry:
         If one is already running under this idx, the previous subject never
         called ``end_timer`` -- either it is missing from the config, or that
         subject failed mid-chain. Rather than abort the whole batch (the old
-        behaviour raised), discard the stale timer with a warning and start
+        behavior raised), discard the stale timer with a warning and start
         fresh; its elapsed time is simply not recorded. The rolling group
         history for this idx is untouched, so ``end_timer``'s mean +/- std
         stats stay valid across the remaining subjects.

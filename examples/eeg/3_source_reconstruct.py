@@ -13,7 +13,7 @@ source_recon:
 parcellation:
   - parcellate:
       parcellation_file: atlas-Giles_nparc-38_space-MNI_res-8x8x8.nii.gz
-      orthogonalisation: symmetric
+      orthogonalization: symmetric
 """
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # MaxFilter at OHBA
 
 `maxfilter.py` MaxFilters a set of recordings on a computer with a
-MaxFilter licence. The same from the terminal, with the raw files listed
+MaxFilter license. The same from the terminal, with the raw files listed
 one per line in `files.txt`:
 
 ```

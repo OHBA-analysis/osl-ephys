@@ -353,8 +353,8 @@ def plot_frequency_bands(raw, filename=None):
     return fig
 
 
-def plot_digitisation(raw, filename=None):
-    """The digitised fiducials, HPI coils, EEG electrodes and headshape points."""
+def plot_digitization(raw, filename=None):
+    """The digitized fiducials, HPI coils, EEG electrodes and headshape points."""
     if not raw.info["dig"]:
         return None
     styles = {1: "r^", 2: "mo", 3: "g+", 4: "b."}
@@ -486,8 +486,8 @@ def _plot_detections(raw, picks, events, kind, what, filename):
         layout="constrained",
     )
     # The close-up: 10 s around the middle detection, or the middle of the recording
-    centre = at[len(at) // 2] if len(at) else times[-1] / 2
-    lo, hi = max(0, centre - 5), min(times[-1], centre + 5)
+    center = at[len(at) // 2] if len(at) else times[-1] / 2
+    lo, hi = max(0, center - 5), min(times[-1], center + 5)
     window = (times >= lo) & (times <= hi)
     for (whole, close), pick in zip(axes, picks):
         data = raw.get_data(picks=[pick])[0] * 1e6
@@ -669,9 +669,9 @@ def plot_bad_ica(raw, ica, filename=None, sources=None, scores=None):
         # A close-up of 10 s around the largest deflection outside the bad
         # segments and the edges of the recording
         ax = axes[len(types) + 2]
-        centre = int(np.argmax(np.abs(course) * usable))
+        center = int(np.argmax(np.abs(course) * usable))
         half = int(5 * sfreq)
-        lo, hi = max(0, centre - half), min(len(course), centre + half)
+        lo, hi = max(0, center - half), min(len(course), center + half)
         ax.plot(times[lo:hi], course[lo:hi], color="k", lw=0.7)
         ax.set_xlabel("Time (s)", fontsize=9)
         ax.set_title(
@@ -710,8 +710,8 @@ def plot_ica_scores(ica, scores, filename=None):
     for ax, (name, s) in zip(axes[:, 0], scores.items()):
         values = np.abs(np.asarray(s["scores"], dtype=float))
         x = np.arange(len(values))
-        colours = ["#c62828" if c in excluded else "0.6" for c in x]
-        ax.bar(x, values, color=colours, width=0.8)
+        colors = ["#c62828" if c in excluded else "0.6" for c in x]
+        ax.bar(x, values, color=colors, width=0.8)
         threshold = s.get("threshold")
         if isinstance(threshold, (int, float)):
             ax.axhline(abs(threshold), color="#c62828", ls="--", lw=1)
@@ -766,11 +766,11 @@ def ica_sources(ica, raw):
 
 def plot_data_overview(raw, filename=None):
     """Every channel over the whole recording, per sensor type: an image of
-    the channels (rows) over time (columns), coloured by the standard
+    the channels (rows) over time (columns), colored by the standard
     deviation of the signal in each second (log scale).
 
     Blank stretches are data that is zero (e.g. nulled by MaxFilter); bad
-    channels are labelled in red, and a strip on top marks the bad
+    channels are labeled in red, and a strip on top marks the bad
     segments. For parcel or state time courses the rows are the parcels or
     states.
     """
@@ -906,7 +906,7 @@ def plot_events(events, event_id, filename=None):
 
 def ica_reasons(ica, component):
     """Why an ICA component was rejected, from the ICA's labels: e.g.
-    ``labelled by hand``, ``ECG (correlates with EEG063)``, ``EOG``, or
+    ``labeled by hand``, ``ECG (correlates with EEG063)``, ``EOG``, or
     ``eye blink (icalabel)``."""
     reasons = []
     name = ica._ica_names[component]
@@ -920,7 +920,7 @@ def ica_reasons(ica, component):
             continue
         parts = key.split("/")
         if parts[0] == "manual":
-            reasons.insert(0, "labelled by hand")
+            reasons.insert(0, "labeled by hand")
         elif len(parts) == 3:
             reasons.append(f"{parts[0].upper()} (correlates with {parts[2]})")
         elif parts[0] in ("ecg", "eog"):
@@ -938,8 +938,8 @@ def ica_reasons(ica, component):
 
 
 def ica_kind(reasons):
-    """The kind of artefact a rejected component was: ``ECG`` or ``EOG``
-    when it matched one, else its icalabel class, else ``hand`` (labelled by
+    """The kind of artifact a rejected component was: ``ECG`` or ``EOG``
+    when it matched one, else its icalabel class, else ``hand`` (labeled by
     hand only) or ``unknown``."""
     for kind in ("ECG", "EOG"):
         if any(r.startswith(kind) for r in reasons):
@@ -947,7 +947,7 @@ def ica_kind(reasons):
     for r in reasons:
         if r.endswith("(icalabel)"):
             return r[: -len(" (icalabel)")]
-    return "hand" if "labelled by hand" in reasons else "unknown"
+    return "hand" if "labeled by hand" in reasons else "unknown"
 
 
 def _count_events(raw):
@@ -985,7 +985,7 @@ def scan_summary(raw):
     if raw.info["dig"]:
         names = {1: "fiducials", 2: "hpi", 3: "eeg", 4: "headshape"}
         kinds = [d["kind"] for d in raw.info["dig"]]
-        summary["digitisation"] = {
+        summary["digitization"] = {
             name: int(sum(k == kind for k in kinds)) for kind, name in names.items()
         }
     try:
@@ -1037,9 +1037,9 @@ def print_scan_summary(raw):
     print(f"{summary['n_channels']} channels acquired")
     for name, count in summary["channel_types"].items():
         print(f"\t{name}: {count}")
-    if "digitisation" in summary:
-        print("Digitisation points")
-        for name, count in summary["digitisation"].items():
+    if "digitization" in summary:
+        print("Digitization points")
+        for name, count in summary["digitization"].items():
             print(f"\t{name}: {count}")
     if "events" in summary:
         print("Events")
@@ -1182,7 +1182,7 @@ def _save_qc_plots(
         "psd": lambda f: plot_spectra(raw, f, fmin=1, fmax=48),
         "psd_full": lambda f: plot_spectra(raw, f),
         "frequency_bands": lambda f: plot_frequency_bands(raw, f),
-        "digitisation": lambda f: plot_digitisation(raw, f),
+        "digitization": lambda f: plot_digitization(raw, f),
         "eog": lambda f: plot_eog(raw, f),
         "ecg": lambda f: plot_ecg(raw, f),
         "head_movement": lambda f: plot_head_movement(raw, f, head_pos=head_pos),
@@ -1267,13 +1267,13 @@ def gen_report_from_fif(infiles, qc_dir, outdir=None, ftype=None, plots="all"):
     return generate_report(qc_dir, sessions, outdir)
 
 
-def plot_artefact_scan(raw, output_dir):
-    """The evoked responses of OHBA's artefact scan, one plot per artefact.
+def plot_artifact_scan(raw, output_dir):
+    """The evoked responses of OHBA's artifact scan, one plot per artifact.
 
     The scan's events are eye movements (code 1), blinks (5), swallows (6),
     breaths (7), shrugs (8), clenches (9) and button presses (257). The EOG
     traces and the joint plots of each MEG channel type are saved as
-    ``<artefact>_<type>.webp`` in ``output_dir``.
+    ``<artifact>_<type>.webp`` in ``output_dir``.
     """
     output_dir = Path(output_dir)
     events = mne.find_events(raw, min_duration=2 / raw.info["sfreq"])
@@ -1295,11 +1295,11 @@ def plot_artefact_scan(raw, output_dir):
     for i in range(2):
         ax = plt.subplot(1, 2, i + 1)
         for start in range(-1, 15, 1):
-            colour = "r" if start in (0, 4, 8, 12) else "grey"
+            color = "r" if start in (0, 4, 8, 12) else "gray"
             width = 1 if start == -1 else 2
             if start in (-1, 0, 2, 4, 6, 8, 10, 12, 14):
                 ax.add_artist(
-                    Rectangle((start, -yl), width, yl * 2, alpha=0.2, facecolor=colour)
+                    Rectangle((start, -yl), width, yl * 2, alpha=0.2, facecolor=color)
                 )
         for t, label in [
             (-0.5, "fix"),
@@ -1341,3 +1341,10 @@ def plot_artefact_scan(raw, output_dir):
         )
         joint_plots(name, epochs)
     plt.close("all")
+
+
+# The names of versions before 3
+from osl_ephys.utils.misc import renamed as _renamed  # noqa: E402
+
+plot_digitisation = _renamed(plot_digitization, "plot_digitisation")
+plot_artefact_scan = _renamed(plot_artifact_scan, "plot_artefact_scan")

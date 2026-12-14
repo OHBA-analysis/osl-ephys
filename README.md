@@ -6,11 +6,11 @@
 [![Paper](https://img.shields.io/badge/paper-Frontiers-orange)](https://doi.org/10.3389/fnins.2025.1522675)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23543782.svg)](https://doi.org/10.5281/zenodo.23543782)
 
-osl-ephys is a Python toolbox for analysing electrophysiological data (MEG, EEG and OPM) from the raw recording to parcellated source-space time courses. It builds on [MNE-Python](https://mne.tools) and adds the pieces an M/EEG pipeline needs around it:
+osl-ephys is a Python toolbox for analyzing electrophysiological data (MEG, EEG and OPM) from the raw recording to parcellated source-space time courses. It builds on [MNE-Python](https://mne.tools) and adds the pieces an M/EEG pipeline needs around it:
 
-- **Preprocessing** driven by a YAML config: filtering, bad segment and bad channel detection, ICA artefact rejection, epoching, with the same config run on one session or batched over a dataset in parallel.
+- **Preprocessing** driven by a YAML config: filtering, bad segment and bad channel detection, ICA artifact rejection, epoching, with the same config run on one session or batched over a dataset in parallel.
 - **MaxFilter** wrapper for Elekta/MEGIN data (SSS and tSSS), with multistage and chunked runs.
-- **Coregistration and source reconstruction** with RHINO: surface extraction from a structural MRI with FSL, coregistration to the head shape, forward modelling, LCMV beamforming and volumetric minimum norm.
+- **Coregistration and source reconstruction** with RHINO: surface extraction from a structural MRI with FSL, coregistration to the head shape, forward modeling, LCMV beamforming and volumetric minimum norm.
 - **Parcellation** of source-space data into parcel time courses, with spatial leakage correction and sign flipping across sessions.
 - **Quality control**: an HTML report across sessions with the plots and numbers of every step.
 - **Sensor-level statistics**: GLM-Spectrum and GLM-Epochs with permutation testing.

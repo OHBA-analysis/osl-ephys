@@ -189,7 +189,7 @@ def apply_one(
 
 
 def record_review(info, exclude, n_bad_segments=0):
-    """Record in the data's ``info["description"]`` that hand-labelled ICA
+    """Record in the data's ``info["description"]`` that hand-labeled ICA
     components (and bad segments) were removed, as a step of its
     preprocessing (see :mod:`osl_ephys.pipeline.provenance`)."""
     from osl_ephys.pipeline import provenance

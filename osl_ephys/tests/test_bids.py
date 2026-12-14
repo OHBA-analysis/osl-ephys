@@ -122,7 +122,7 @@ def test_the_bids_layout_names_files_after_the_session():
                         {
                             "parcellate": {
                                 "parcellation_file": "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
-                                "orthogonalisation": "symmetric",
+                                "orthogonalization": "symmetric",
                             }
                         }
                     ]

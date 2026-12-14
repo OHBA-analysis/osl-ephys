@@ -106,7 +106,7 @@ def parse_bads_txt(path):
 
 
 def write_label_txt(path, subject, n_components, bad_ics):
-    """Write a ``label.txt`` with ``bad_ics`` labelled bad and the other
+    """Write a ``label.txt`` with ``bad_ics`` labeled bad and the other
     components good, in the format the review page saves."""
     bad = sorted(int(i) for i in bad_ics)
     lines = [

@@ -20,7 +20,7 @@ class Data:
         self.scl_inter = empty_to_none(scl_inter)
         self.permission = permission
 
-        # pythonise options
+        # pythonize options
         self.dtype = KNOWN_DTYPEIDS.get(self.dtype, None)
 
         if self.permission == "rw":

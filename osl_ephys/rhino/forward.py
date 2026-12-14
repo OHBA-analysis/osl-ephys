@@ -199,7 +199,7 @@ def _write_bem_surfaces(session: Session) -> None:
 
     # -------------------------------------------------------------------
     # Move the surfaces to where MNE expects to find them for the forward
-    # modelling, see make_bem_model in mne/bem.py
+    # modeling, see make_bem_model in mne/bem.py
     # -------------------------------------------------------------------
 
     # Note that the coreg surf files are in scaled MRI space
@@ -265,7 +265,7 @@ def _setup_mni_grid_source_space(
     print(f"MNI grid: {len(coords_mni)} voxels")
     src = _mni_source_space(session, coords_mni)
     if exclude > 0:
-        # Exclude points close to the centre of mass of the inner skull
+        # Exclude points close to the center of mass of the inner skull
         surf = mne.surface.read_surface(
             f"{session.bem_dir}/inner_skull.surf", return_dict=True
         )[-1]
@@ -289,7 +289,7 @@ def _mni_source_space(session: Session, coords_mni: np.ndarray) -> mne.SourceSpa
     Returns
     -------
     src : mne.SourceSpaces
-        Source space in scaled MRI space (in metres), which is what
+        Source space in scaled MRI space (in meters), which is what
         _make_fwd_solution expects.
     """
     coords_mri = _mni_to_scaledmri(session, coords_mni)
@@ -433,11 +433,11 @@ def _read_head_model(session: Session) -> tuple[mne.Info, Transform]:
     info : mne.Info
         Sensor info saved by the coregistration.
     head_mri_t : mne.transforms.Transform
-        Transform from head to (scaled) MRI coordinates, in metres.
+        Transform from head to (scaled) MRI coordinates, in meters.
     """
     info = mne.io.read_info(session.coreg.info_fif_file)
     head_mri_t = read_trans(session.coreg.head_scaledmri_t_file)
-    # RHINO does everything in mm, so need to convert it to metres which is
+    # RHINO does everything in mm, so need to convert it to meters which is
     # what MNE expects. To change units on an xform, just need to change the
     # translation part and leave the rotation alone
     head_mri_t["trans"][0:3, -1] = head_mri_t["trans"][0:3, -1] / 1000
@@ -464,7 +464,7 @@ def _make_fwd_solution(
     info : mne.Info
         Sensor info.
     head_mri_t : mne.transforms.Transform
-        Transform from head to MRI coordinates, in metres (see
+        Transform from head to MRI coordinates, in meters (see
         :func:`_read_head_model`).
     src : instance of SourceSpaces
         Volumetric source space in MRI coordinates.
@@ -490,19 +490,19 @@ def _make_fwd_solution(
 
     Notes
     -----
-    Forward modelling is done in head space.
+    Forward modeling is done in head space.
 
     The coords of points to reconstruct to can be found in the output here:
 
     >>> fwd['src'][0]['rr'][fwd['src'][0]['vertno']]
 
-    where they are in head space in metres.
+    where they are in head space in meters.
 
     The same coords of points to reconstruct to can be found in the input here:
 
     >>> src[0]['rr'][src[0]['vertno']]
 
-    where they are in native MRI space in metres.
+    where they are in native MRI space in meters.
     """
     # src should be in MRI space. Let's just check that is the case
     if src[0]["coord_frame"] != FIFF.FIFFV_COORD_MRI:

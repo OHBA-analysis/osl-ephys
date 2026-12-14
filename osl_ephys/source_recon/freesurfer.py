@@ -183,7 +183,7 @@ def coregister(
 ) -> None:
     """Coregister the sensors with the FreeSurfer head surface.
 
-    Fiducials are estimated from fsaverage, then the digitisation is fitted
+    Fiducials are estimated from fsaverage, then the digitization is fitted
     to the head surface with ICP. Writes the transform, a plot and the
     distances in ``coreg.json``.
 
@@ -593,7 +593,7 @@ def calc_noise_cov(data, data_cov_rank, chantypes):
     """
     # In MNE, the noise cov is normally obtained from empty room noise
     # recordings or from a baseline period. Here (if no noise cov is passed in)
-    # we mimic what the osl_normalise_sensor_data.m function in Matlab OSL does,
+    # we mimic what the osl_normalize_sensor_data.m function in Matlab OSL does,
     # by computing a diagonal noise cov with the variances set to the mean
     # variance of each sensor type (e.g. mag, grad, eeg.)
     logger.info("*** Calculating noise covariance ***")

@@ -426,7 +426,7 @@ def crop_by_epoch(dataset, userargs):
 
 def create_epoch(dataset, userargs):
     """Cut epochs locked to a periodic trigger (or a synthetic grid) and stash
-    them in the dataset for the artefact-template stages (``epoch_aas`` /
+    them in the dataset for the artifact-template stages (``epoch_aas`` /
     ``epoch_obs``, which read them by key).
 
     ``mode`` selects how the epoch **window** is set (this replaces the old

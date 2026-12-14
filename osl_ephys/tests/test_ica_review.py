@@ -1,4 +1,4 @@
-"""Applying hand-labelled ICA components to a run's preprocessed data."""
+"""Applying hand-labeled ICA components to a run's preprocessed data."""
 
 import mne
 import numpy as np

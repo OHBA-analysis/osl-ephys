@@ -6,7 +6,7 @@
   complains about it.
 - `sign_flipping_arrays.py`: sign flipping of parcel time courses held in
   arrays or MATLAB files, outside the pipeline.
-- `beamformer_comparison.py`: the localisation error of an LCMV beamformer
+- `beamformer_comparison.py`: the localization error of an LCMV beamformer
   on evoked fields with a RHINO or a FreeSurfer forward model, on the data
   of the beamformer comparison paper.
 

@@ -46,7 +46,7 @@ def scale_surfaces_to_headshape(
 
     Computes an affine transform that scales an existing set of surfaces
     (from ``extract_surfaces`` or the bundled MNI152 surfaces) to match
-    the headshape digitisation points in a FIF file. The scaled MRI and
+    the headshape digitization points in a FIF file. The scaled MRI and
     surfaces are written to ``outdir``.
 
     This is useful when no individual structural MRI is available (e.g.,
@@ -57,7 +57,7 @@ def scale_surfaces_to_headshape(
     1. Aligns the headshape to the template scalp surface using fiducials
        and ICP.
     2. Computes an affine transform (with anisotropic scaling) from
-       nearest-neighbour correspondences between the aligned surfaces.
+       nearest-neighbor correspondences between the aligned surfaces.
     3. Applies the transform to the MRI and surfaces.
 
     Parameters
@@ -73,7 +73,7 @@ def scale_surfaces_to_headshape(
         Output directory for the scaled MRI and surfaces. Pass this
         as ``surfaces_dir`` when creating ``Session``.
     n_init : int, optional
-        Number of random initialisations for ICP alignment.
+        Number of random initializations for ICP alignment.
 
     Returns
     -------
@@ -150,7 +150,7 @@ def scale_surfaces_to_headshape(
     # --------------
     # ICP refinement
     # --------------
-    print(f"Running ICP with {n_init} initialisations")
+    print(f"Running ICP with {n_init} initializations")
 
     headshape_mri_mm = _xform_points(head2mri_xform, headshape_mm)
     xform_icp, _, _ = _rhino_icp(scalp_mm, headshape_mri_mm, n_init=n_init)
@@ -289,7 +289,7 @@ def save_coregistration_files(session: Session) -> None:
 
     # ------------------------------------------------------------------------
     # Create sMRI-derived freesurfer meshes in native/mri space in mm, for use
-    # by forward modelling
+    # by forward modeling
     # ------------------------------------------------------------------------
 
     nativeindex_scalednative_t = np.copy(xform_nativeindex2scalednative)
@@ -363,7 +363,7 @@ def coregister_head_and_mri(
     5)  We have the polhemus-derived headshape points in HEAD space and the
         MRI-derived headshape (scalp surface) in native MRI space.  Use these
         to estimate the affine xform from native MRI space using the ICP
-        algorithm initilaised using the xform estimate in step 2.
+        algorithm initialized using the xform estimate in step 2.
 
     Parameters
     ----------
@@ -388,7 +388,7 @@ def coregister_head_and_mri(
         where nasion, rpa, lpa are 3D coordinates.
         Defaults to [[1, 85, -41], [83, -20, -65], [-83, -20, -65]].
     n_init : int, optional
-        Number of initialisations for the ICP algorithm that performs coregistration.
+        Number of initializations for the ICP algorithm that performs coregistration.
     plot : bool, optional
         Whether to save a plot of the coregistration (``coreg.png`` in the
         session's coreg directory).
@@ -613,13 +613,13 @@ def coregister_head_and_mri(
     # 5) We have the polhemus-derived headshape points in HEAD space and
     #    the MRI-derived headshape (scalp surface) in native MRI space. We
     #    use these to estimate the affine xform from native MRI space using
-    #    the ICP algorithm initilaised using the xform estimate in step 2.
+    #    the ICP algorithm initialized using the xform estimate in step 2.
     # ----------------------------------------------------------------------
 
     if use_headshape:
         print("Running ICP...")
 
-        # Run ICP with multiple initialisations to refine registration of
+        # Run ICP with multiple initializations to refine registration of
         # MRI-derived headshape points to polhemus derived headshape points,
         # with both in HEAD space
 
@@ -685,7 +685,7 @@ def coregister_head_and_mri(
 
     # ------------------------------------------------------------------------
     # Create MRI-derived freesurfer meshes in native/mri space in mm, for use
-    # by forward modelling
+    # by forward modeling
     # ------------------------------------------------------------------------
 
     nativeindex_scalednative_t = np.copy(xform_nativeindex2scalednative)
@@ -739,7 +739,7 @@ def coreg_error(session: Session, include_nose: bool = False) -> np.ndarray:
     """Distance from each headshape point to the scalp after coregistration.
 
     The quantitative companion to :func:`plot_coregistration`: how far the
-    digitised head points land from the MRI-derived scalp once the head has
+    digitized head points land from the MRI-derived scalp once the head has
     been coregistered to the MRI. Use this when you want the individual points,
     e.g. to find which electrodes are displaced; :func:`coreg_rms` is the usual
     single number summary.
@@ -748,7 +748,7 @@ def coreg_error(session: Session, include_nose: bool = False) -> np.ndarray:
     ``use_headshape=True`` the ICP fits the headshape points to this surface,
     so they are a goodness-of-fit residual. With ``use_headshape=False`` the
     fit is driven by the fiducials alone, so they are an independent check on
-    the digitised positions.
+    the digitized positions.
 
     Parameters
     ----------
@@ -785,11 +785,11 @@ def coreg_error(session: Session, include_nose: bool = False) -> np.ndarray:
     vertices, _ = nib.freesurfer.read_geometry(outskin_surf_file)
     dist, index = KDTree(vertices).query(headshape_mri)
 
-    # Sign each distance by whether the point sits further from the centre of
+    # Sign each distance by whether the point sits further from the center of
     # the scalp than the scalp surface does
-    centre = vertices.mean(axis=0)
-    outside = np.linalg.norm(headshape_mri - centre, axis=1) > np.linalg.norm(
-        vertices[index] - centre, axis=1
+    center = vertices.mean(axis=0)
+    outside = np.linalg.norm(headshape_mri - center, axis=1) > np.linalg.norm(
+        vertices[index] - center, axis=1
     )
     return np.where(outside, dist, -dist)
 
@@ -908,8 +908,8 @@ def plot_coregistration(
     dev_head_t = info["dev_head_t"]
     dev_head_t = Transform("meg", "head") if dev_head_t is None else dev_head_t.copy()
 
-    # Change xform from metres to mm.
-    # Note that MNE xform in fif.info assume metres, whereas we want it in mm.
+    # Change xform from meters to mm.
+    # Note that MNE xform in fif.info assume meters, whereas we want it in mm.
     # To change units for an xform, just need to change the translation part
     # and leave the rotation alone.
     dev_head_t["trans"][0:3, -1] = dev_head_t["trans"][0:3, -1] * 1000
@@ -999,7 +999,7 @@ def plot_coregistration(
                         or "Initial simplex is flat" in str(exc)
                     )
                     if is_qhull:
-                        # Create a tiny 3-point triangle in metres (so later transforms work)
+                        # Create a tiny 3-point triangle in meters (so later transforms work)
                         tiny = 0.001  # 1 mm
                         rrs = np.array(
                             [[0.0, 0.0, 0.0], [tiny, 0.0, 0.0], [-tiny, 0.0, 0.0]]
@@ -1010,7 +1010,7 @@ def plot_coregistration(
                         # Unexpected exception - re-raise
                         raise
 
-                # apply coil transform to get coil shape in device coords (metres)
+                # apply coil transform to get coil shape in device coords (meters)
                 rrs = apply_trans(coil_trans, rrs)
                 meg_rrs.append(rrs)
                 meg_tris.append(tris + offset)
@@ -1263,7 +1263,7 @@ def _rhino_icp(
     polhemus_headshape_head: np.ndarray,
     n_init: int = 10,
 ) -> tuple[np.ndarray, np.ndarray, float]:
-    """Runs Iterative Closest Point (ICP) with multiple initialisations.
+    """Runs Iterative Closest Point (ICP) with multiple initializations.
 
     Parameters
     ----------
@@ -1272,7 +1272,7 @@ def _rhino_icp(
     polhemus_headshape_polhemus : numpy.ndarray
         [3 x N] locations of the headshape points from polhemus in HEAD space.
     n_init : int
-        Number of random initialisations to perform.
+        Number of random initializations to perform.
 
     Returns
     -------
