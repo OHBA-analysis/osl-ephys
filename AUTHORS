@@ -1,3 +1,7 @@
+# The authors, then the contributors by the number of their commits (ties by
+# family name). Each person is credited on Zenodo and in CITATION.cff in this
+# order, by tools/update_citation.py. An ORCID can follow a name.
+
 Authors
   Andrew Quinn
   Mats van Es
@@ -5,10 +9,13 @@ Authors
   Mark Woolrich
 
 Contributors
-  Richard Csaky
-  Marcus Fabus
-  Hongyu Qian
   Rob Seymour
-  Jize Zhang
+  Hongyu Qian
   Sungjun Cho
+  Jize Zhang
+  Richard Csaky
   Harrison Ritz
+  Sven Braeutigam
+  Marco Fabus
+  Miguel Farinha
+  Evan Roberts

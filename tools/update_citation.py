@@ -49,7 +49,7 @@ def read_authors(path=AUTHORS) -> list[dict]:
     """The people in AUTHORS, in order, with their section and ORCID."""
     people, section = [], None
     for line in Path(path).read_text().splitlines():
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not line.startswith((" ", "\t")):
             section = line.strip().lower()
