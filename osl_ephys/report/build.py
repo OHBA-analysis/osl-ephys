@@ -498,6 +498,12 @@ def preproc_view(stage, sessions, qc_dir, outdir, first, metrics=None):
             **_split_design(_custom_plots(qc_dir, stage["name"], folder)),
         },
     )
+    # The ICA panel only for a stage that has an ICA (e.g. not for a stage
+    # that fits first-level GLMs)
+    has_ica = not stage["steps"] or any(
+        "ica" in s["name"] or s["name"] == "slice_reject" for s in stage["steps"]
+    )
+    tabs = [t for t in tabs if t["name"] != "Artefacts" or t["plots"] or has_ica]
     return {"table": "sessions", "columns": columns, "rows": rows, "tabs": tabs}
 
 
