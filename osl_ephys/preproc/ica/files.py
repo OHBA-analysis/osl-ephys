@@ -14,17 +14,9 @@ from osl_ephys.pipeline.layout import make_layout
 def _session(layout, id):
     """A session as its record knows it: its id, with its subject and the
     other columns the run recorded (which the BIDS layout names files by)."""
-    recorded = next(
-        (
-            e
-            for e in provenance.read_records(layout.record_file({"id": id}))
-            if e["section"] == "session"
-        ),
-        {},
-    )
-    return {
-        k: v for k, v in recorded.items() if k not in ("section", "date", "version")
-    } | {"id": id}
+    from osl_ephys.pipeline.chain import recorded_session
+
+    return recorded_session(layout, id) | {"id": id}
 
 
 def session_files(outdir, id):

@@ -102,7 +102,7 @@ def load_bids(
           ``sub-01_ses-meg_task-facerecognition_run-01``;
         - ``subject`` (``sub-01``), and the BIDS entities it has: ``visit``
           (``meg``), ``task``, ``acquisition``, ``run``;
-        - ``raw_file``: the recording;
+        - ``raw_file``: the recording, and ``datatype`` (``meg`` or ``eeg``);
         - ``smri_file``: the subject's T1-weighted MRI, if there is one: from
           the same visit if it has one, else from any visit of the subject;
         - ``bids_root``: the dataset, so that the recording is read with its
@@ -155,6 +155,7 @@ def load_bids(
             "subject": f"sub-{path.subject}",
             "raw_file": str(_first_split(path)),
             "bids_root": str(root),
+            "datatype": datatype,
         }
         for column, value in (
             ("visit", path.session),
@@ -314,6 +315,29 @@ def _subject(session) -> str:
     return session["subject"] if session.get("subject") else session["id"]
 
 
+def data_datatype(info) -> str | None:
+    """The BIDS data type of data: ``meg`` if it has MEG channels, ``eeg``
+    if it has EEG and no MEG channels, else None (e.g. parcel time courses,
+    which keep the type of the data they came from)."""
+    if info is None:
+        return None
+    import mne
+
+    if len(mne.pick_types(info, meg=True, ref_meg=False, exclude=[])):
+        return "meg"
+    if len(mne.pick_types(info, eeg=True, exclude=[])):
+        return "eeg"
+    return None
+
+
+def file_datatype(path) -> str | None:
+    """The BIDS data type in a file's name (``..._eeg.fif`` is ``eeg``)."""
+    if path is None:
+        return None
+    match = re.search(r"_(meg|eeg)\.[^_]+$", Path(path).name)
+    return match.group(1) if match else None
+
+
 def _label(value) -> str:
     """A BIDS label: letters and digits only (``sub-01`` gives ``01``)."""
     value = re.sub(r"^(sub|ses|task|acq|run)-", "", str(value))
@@ -369,6 +393,36 @@ class BIDSLayout(Layout):
         super().__init__(outdir, preproc_dir, surfaces_dir)
         self.datatype = datatype
 
+    def settings(self) -> dict:
+        return {**super().settings(), "datatype": self.datatype}
+
+    # The data type
+
+    def datatype_of(self, session) -> str:
+        """The data type of a session's derivatives (``meg`` or ``eeg``): the
+        folder and suffix of its data files. It is the type of the data the
+        stages write (see :meth:`adopt_datatype`), which starts as the
+        session's ``datatype`` (that of the recording), else the layout's."""
+        return session.get("datatype") or self.datatype
+
+    def adopt_datatype(self, session, data) -> None:
+        """Take the data type of the data a stage is about to write: EEG
+        selected from a MEG+EEG recording is ``eeg``; data with MEG channels
+        stays ``meg`` (with or without EEG, as BIDS has simultaneous
+        recordings)."""
+        kind = data_datatype(getattr(data, "info", None))
+        if kind is not None:
+            session["datatype"] = kind
+
+    def stage_paths(self, session, stage, context=None, input_file=None) -> dict:
+        """As for :class:`~osl_ephys.pipeline.layout.Layout`; a stage that
+        reads a data file of this dataset writes the same data type
+        (``..._eeg.fif`` -> ``eeg/``)."""
+        kind = file_datatype(input_file)
+        if kind is not None and self._inside(input_file):
+            session["datatype"] = kind
+        return super().stage_paths(session, stage, context, input_file)
+
     # BIDS names
 
     def entities(self, session) -> list[tuple[str, str]]:
@@ -397,7 +451,7 @@ class BIDSLayout(Layout):
         folder = self.subject_dir(session, root)
         if session.get("visit"):
             folder = folder / f"ses-{_label(session['visit'])}"
-        return folder / self.datatype
+        return folder / self.datatype_of(session)
 
     def _head_model_dir(self, session) -> Path:
         """The folder of a session's head model: the session's own when it
@@ -406,10 +460,10 @@ class BIDSLayout(Layout):
         if head_model == session["id"]:
             return self.data_dir(session)
         if head_model == session.get("subject"):
-            return self.subject_dir(session) / self.datatype
+            return self.subject_dir(session) / self.datatype_of(session)
         return (
             self.subject_dir(session)
-            / self.datatype
+            / self.datatype_of(session)
             / f"headmodel-{_label(head_model)}"
         )
 
@@ -459,8 +513,8 @@ class BIDSLayout(Layout):
 
     # The files of a stage
 
-    def raw_ftype(self, stage) -> str:
-        return self.datatype
+    def raw_ftype(self, stage, session=None) -> str:
+        return self.datatype_of(session or {})
 
     def preproc_file(self, session, stage) -> Path:
         name = _name(stage)
@@ -468,7 +522,7 @@ class BIDSLayout(Layout):
             return Path(session["preproc_file"])
         return (
             self.session_dir(session, name)
-            / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype}.fif"
+            / f"{self.stem(session)}_desc-{_label(name)}_{self.datatype_of(session)}.fif"
         )
 
     def outbase(self, session, stage) -> str:
@@ -494,7 +548,7 @@ class BIDSLayout(Layout):
         entities.append(f"desc-{_camel(method, 'orth' if orth else None, repeated)}")
         return (
             self.data_dir(session)
-            / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype}.fif"
+            / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype_of(session)}.fif"
         )
 
     # Group stages
@@ -532,7 +586,11 @@ class BIDSLayout(Layout):
     def prepare(self, sessions) -> None:
         """Check that the sessions have unique BIDS names, and write
         ``dataset_description.json``, ``participants.tsv`` and
-        ``.bidsignore``."""
+        ``.bidsignore``. Sessions that are all EEG recordings make ``eeg``
+        the data type of the results over sessions (e.g. ``by: subject``)."""
+        kinds = {s.get("datatype") for s in sessions}
+        if len(kinds) == 1 and None not in kinds:
+            self.datatype = kinds.pop()
         stems = {}
         for session in sessions:
             stems.setdefault(self.stem(session), []).append(session["id"])
@@ -618,7 +676,7 @@ class BIDSLayout(Layout):
                 continue
             if path.suffix in (".png", ".npy", ".yml", ".txt"):
                 continue
-            if path.name.endswith(f"_{self.datatype}.fif"):
+            if path.name.endswith(f"_{self.datatype_of(session)}.fif"):
                 self._data_sidecars(path, session, stage, outputs, uris)
             else:
                 description = f"{_DESCRIPTIONS.get(kind, kind)}, from the osl-ephys stage '{_name(stage)}'"

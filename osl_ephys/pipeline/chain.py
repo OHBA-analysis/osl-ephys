@@ -191,6 +191,22 @@ def _as_session(session) -> dict:
 RECORDED_COLUMNS = ("subject", "head_model_id", "visit", "task", "acquisition", "run")
 
 
+def recorded_session(layout, id) -> dict:
+    """What the session's record knows of it: the columns of
+    ``RECORDED_COLUMNS`` and its BIDS ``datatype`` (the latest of each)."""
+    known = {}
+    for entry in provenance.read_records(layout.record_file({"id": id})):
+        if entry["section"] == "session":
+            known.update(
+                {
+                    k: v
+                    for k, v in entry.items()
+                    if k in RECORDED_COLUMNS or k == "datatype"
+                }
+            )
+    return known
+
+
 def _record_session(layout, session):
     """Note the session's subject and head model in its record file.
     A later run that is given only the session ids (e.g. for a group stage)
@@ -409,12 +425,25 @@ def _run_preproc(stage, meta, dataset, inputs, layout, qc_dir, extra_funcs, over
             logger.info(
                 f"Not saved by stage '{stage.name}': {', '.join(sorted(unsaved))}"
             )
+        # The data decides its BIDS data type (EEG picked from MEG+EEG is
+        # eeg), which the session's record keeps for later runs, the ICA
+        # review and the report
+        datatype = session.get("datatype")
+        layout.adopt_datatype(
+            session,
+            dataset["raw"] if dataset["raw"] is not None else dataset["epochs"],
+        )
+        if session.get("datatype") != datatype:
+            provenance.write_record(
+                layout.record_file(session),
+                provenance.record("session", datatype=session["datatype"]),
+            )
         layout.session_dir(session, stage).mkdir(parents=True, exist_ok=True)
         outnames = write_dataset(
             dataset,
             layout.outbase(session, stage),
             session["id"],
-            ftype=layout.raw_ftype(stage),
+            ftype=layout.raw_ftype(stage, session),
             overwrite=overwrite,
             skip=list(RUNNER_KEYS) + sorted(unsaved),
         )

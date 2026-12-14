@@ -235,3 +235,63 @@ def test_bids_names_must_tell_the_sessions_apart(tmp_path):
         run_batch(
             "preproc:\n  - resample: {sfreq: 100}", sessions, tmp_path, layout="bids"
         )
+
+
+def test_eeg_picked_from_meg_and_eeg_is_written_as_eeg(dataset, tmp_path):
+    from osl_ephys.pipeline import run_batch
+    from osl_ephys.pipeline.bids import load_bids
+
+    root, _ = dataset
+    sessions = load_bids(root, runs="01")
+    out = tmp_path / "derivatives"
+    # The recording's EOG and EMG channels stand in for its EEG; the first
+    # stage keeps only them, the second reads that data
+    config = [
+        {
+            "preproc": [
+                {"set_channel_types": {"EOG061": "eeg", "EMG064": "eeg"}},
+                {"pick": {"picks": "eeg"}},
+                {"resample": {"sfreq": 100}},
+            ]
+        },
+        {
+            "preproc": {
+                "name": "stats",
+                "steps": [{"filter": {"l_freq": 1, "h_freq": None}}],
+            }
+        },
+    ]
+    results = run_batch(config, sessions, out, layout="bids", n_workers=1)
+    assert {s for _, s, _, _ in results} == {"ok"}, results
+    base = "sub-01_ses-meg_task-test_run-01"
+    eeg = out / "sub-01" / "ses-meg" / "eeg"
+    for desc in ("preproc", "stats"):
+        assert (eeg / f"{base}_desc-{desc}_eeg.fif").exists()
+        assert (eeg / f"{base}_desc-{desc}_eeg.json").exists()
+        assert (eeg / f"{base}_desc-{desc}_channels.tsv").exists()
+    assert not (out / "sub-01" / "ses-meg" / "meg").exists()
+    # Without a pick the data keeps its MEG channels and stays meg
+    meg_out = tmp_path / "meg"
+    run_batch(
+        "preproc:\n  - resample: {sfreq: 100}",
+        sessions,
+        meg_out,
+        layout="bids",
+        n_workers=1,
+    )
+    assert (
+        meg_out / "sub-01" / "ses-meg" / "meg" / f"{base}_desc-preproc_meg.fif"
+    ).exists()
+
+
+def test_the_data_type_of_a_file_and_of_data():
+    from osl_ephys.pipeline.bids import data_datatype, file_datatype
+
+    assert file_datatype("sub-01_task-x_desc-preproc_eeg.fif") == "eeg"
+    assert file_datatype("/a/sub-01_task-x_meg.fif") == "meg"
+    assert file_datatype("sub-01_preproc-raw.fif") is None
+    raw = mne.io.read_raw_fif(files.test_data.elekta, verbose=False)
+    assert data_datatype(raw.info) == "meg"
+    eeg = raw.copy().set_channel_types({"EOG061": "eeg"}).pick("eeg")
+    assert data_datatype(eeg.info) == "eeg"
+    assert data_datatype(raw.copy().pick("stim").info) is None

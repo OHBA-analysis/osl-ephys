@@ -152,9 +152,9 @@ def run_batch(
     stages, pipeline = record.resolve(
         cfg.stages(config), record.load(layout.pipeline_file), overwrite, extra_funcs
     )
-    record.save(layout.pipeline_file, pipeline, layout.settings())
     # The files that describe the output directory (a BIDS dataset's)
     layout.prepare(sessions)
+    record.save(layout.pipeline_file, pipeline, layout.settings())
 
     osl_logger.set_up(level=verbose, startup=False)
     logger.info(

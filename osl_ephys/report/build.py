@@ -185,27 +185,16 @@ def _light(colour: str, amount: float = 0.84) -> str:
 def complete_sessions(sessions: list[dict], outdir: Path | None) -> list[dict]:
     """The sessions with their subject and head model, also when the run was
     given only their ids: then they are read from the session's record."""
-    from osl_ephys.pipeline import provenance
-
     out = []
     for session in sessions:
         session = dict(session)
         if outdir is not None and not {"subject", "head_model_id"} <= set(session):
-            from osl_ephys.pipeline.chain import RECORDED_COLUMNS
+            from osl_ephys.pipeline.chain import recorded_session
 
-            recorded = next(
-                (
-                    e
-                    for e in provenance.read_records(
-                        make_layout(outdir).record_file(session)
-                    )
-                    if e["section"] == "session"
-                ),
-                {},
-            )
-            for key in RECORDED_COLUMNS:
-                if key in recorded and key not in session:
-                    session[key] = recorded[key]
+            for key, value in recorded_session(
+                make_layout(outdir), session["id"]
+            ).items():
+                session.setdefault(key, value)
         session.setdefault("subject", session["id"])
         session.setdefault("head_model_id", session["id"])
         out.append(session)

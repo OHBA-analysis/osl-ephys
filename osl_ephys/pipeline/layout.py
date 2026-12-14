@@ -124,12 +124,13 @@ LAYOUTS = ("stages", "bids")
 
 
 # What pipeline.json records about the layout of its output directory
-SETTINGS = ("layout", "preproc_dir", "surfaces_dir")
+SETTINGS = ("layout", "datatype", "preproc_dir", "surfaces_dir")
 
 
 def recorded_settings(outdir) -> dict:
     """The layout settings an output directory's ``pipeline.json`` records:
-    ``layout``, and ``preproc_dir`` and ``surfaces_dir`` if they were given."""
+    ``layout``, ``datatype`` for the BIDS layout, and ``preproc_dir`` and
+    ``surfaces_dir`` if they were given."""
     path = Path(outdir) / "pipeline.json"
     if not path.exists():
         return {}
@@ -142,7 +143,7 @@ def recorded_layout(outdir) -> str | None:
     return recorded_settings(outdir).get("layout")
 
 
-def make_layout(outdir, kind=None, datatype="meg", preproc_dir=None, surfaces_dir=None):
+def make_layout(outdir, kind=None, datatype=None, preproc_dir=None, surfaces_dir=None):
     """The layout of an output directory.
 
     Parameters
@@ -154,7 +155,9 @@ def make_layout(outdir, kind=None, datatype="meg", preproc_dir=None, surfaces_di
         ``stages`` (:class:`Layout`). ``bids`` is a BIDS derivatives dataset
         (:class:`osl_ephys.pipeline.bids.BIDSLayout`).
     datatype : {"meg", "eeg"}, optional
-        The data type, for the BIDS layout.
+        The data type of the BIDS layout, where a session's own is not known
+        (see :meth:`~osl_ephys.pipeline.bids.BIDSLayout.datatype_of`): by
+        default the one ``pipeline.json`` records, else ``meg``.
     preproc_dir, surfaces_dir : str or Path, optional
         Folders outside the output directory for the preprocessed data and
         the surfaces; by default those ``pipeline.json`` records, if any.
@@ -170,6 +173,7 @@ def make_layout(outdir, kind=None, datatype="meg", preproc_dir=None, surfaces_di
     if kind == "bids":
         from osl_ephys.pipeline.bids import BIDSLayout
 
+        datatype = datatype or recorded.get("datatype") or "meg"
         return BIDSLayout(outdir, datatype=datatype, **dirs)
     return Layout(outdir, **dirs)
 
@@ -318,7 +322,11 @@ class Layout:
             return Path(session["preproc_file"])
         return self.session_dir(session, name) / f"{session['id']}_{name}-raw.fif"
 
-    def raw_ftype(self, stage) -> str:
+    def adopt_datatype(self, session, data) -> None:
+        """Note the data type of the data a stage is about to write, for the
+        layouts that name files after it (BIDS); nothing here."""
+
+    def raw_ftype(self, stage, session=None) -> str:
         """The end of the name of a preproc stage's data file:
         ``<stage>-raw`` (``<id>_<stage>-raw.fif``)."""
         return f"{_name(stage)}-raw"
