@@ -9,8 +9,8 @@ other preprocessing stages below are only a NATVIEW EEG-fMRI example, chosen
 because its noisy recording makes the ICA review useful to demonstrate. This
 tutorial shares the NATVIEW ``sub-01/ses-01`` input and pre-ICA stages with the
 EEG-fMRI tutorial. ``manual_ica`` fits and displays components without
-excluding them; after browser review, a separate command creates the cleaned
-file.
+excluding them; after browser review, ``osl-ephys ica apply`` removes the
+components labelled bad from the preprocessed file.
 
 For **ordinary EEG**, as no TR or provided slice timing: the Local/Global
 dominance score of Gradient Artifact (GA L/G) won't appear, while all the
@@ -96,28 +96,25 @@ pf = Pathfinder(
         ),
         'checker_preproc': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checker/{subject}{session}/'
+            + '/checker/preproc/{subject}{session}/'
             + '{subject}{session}_preproc-raw.fif'
         ),
         'checkerout_preproc': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checkerout/{subject}{session}/'
+            + '/checkerout/preproc/{subject}{session}/'
             + '{subject}{session}_preproc-raw.fif'
         ),
+        # The run's output directory has a folder per stage, with a folder
+        # per recording in it (see the pipeline documentation)
         'checker_manual_preproc': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checker_manual/{subject}{session}/'
+            + '/checker_manual/preproc/{subject}{session}/'
             + '{subject}{session}_preproc-raw.fif'
         ),
         'checker_manual_ica': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checker_manual/{subject}{session}/'
+            + '/checker_manual/preproc/{subject}{session}/'
             + '{subject}{session}_ica.fif'
-        ),
-        'checker_manual_after_ica': (
-            SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checker_manual/{subject}{session}/'
-            + '{subject}{session}_after_ica-raw.fif'
         ),
     },
     id='{subject:d}{session:1d}',
@@ -137,8 +134,9 @@ print('future manual output:', pf.id2path(
 # -----------------------------------------
 #
 # These acquisition values are the values derived for NATVIEW in the EEG-fMRI
-# tutorial. The initializer is the same: it attaches acquisition timing,
-# project paths, the recording ID, and optional QA metrics.
+# tutorial. The initializer is the same: it attaches acquisition timing and
+# optional QA metrics. (The pipeline gives every step the recording's ID and
+# output folders itself.)
 
 #%%
 from functools import partial
@@ -146,7 +144,7 @@ from pathlib import Path
 
 import numpy as np
 
-from osl_ephys.preproc import run_proc_batch
+from osl_ephys.pipeline import run_batch
 from osl_ephys.preproc.semp.metric import psd_band_ratio
 
 TR_INTERVAL = 2.1
@@ -163,11 +161,7 @@ def initialize(dataset, userargs):
     )
     dataset['tr_event_key'] = userargs.get('tr_event_key', TR_EVENT_KEY)
     dataset['he_event_key'] = userargs.get('he_event_key', HE_EVENT_KEY)
-    dataset['target_pth'] = userargs['target_pth']
     dataset['pf'] = pf
-    dataset['subject'] = pf.path2id(
-        dataset['raw'].filenames[0], 'checker'
-    )
     dataset['orig_sfreq'] = dataset['raw'].info['sfreq']
     si = dataset['slice_interval']
     dataset['tracer'] = {
@@ -187,9 +181,9 @@ def initialize(dataset, userargs):
     return dataset
 
 
+# The run's output directory; the review pages go to its qc/ica_review
 target_pth = Path(SEMP_TUTORIAL_RESULTS_ROOT) / 'checker_manual'
-ica_review_pth = Path(SEMP_TUTORIAL_RESULTS_ROOT) / 'checker_manual_ica_review'
-target_pth.parent.mkdir(parents=True, exist_ok=True)
+ica_review_pth = target_pth / 'qc' / 'ica_review'
 
 # Only ``manual_ica`` is specific to this review workflow. All other stages
 # here are one example of *any OSL-Ephys EEG preprocessing pipeline*: replace
@@ -198,7 +192,7 @@ target_pth.parent.mkdir(parents=True, exist_ok=True)
 # omits the EEG-fMRI-only GA L/G score; no timing arguments are required.
 config = {
     'preproc': [
-        {'initialize': {'target_pth': target_pth}},
+        {'initialize': {}},
         {'init_tracer': {}},
         {'set_channel_types': {
             'ECG': 'ecg', 'EOGL': 'eog', 'EOGU': 'eog',
@@ -252,7 +246,6 @@ config = {
             'detect_zeros': False,
         }},
         {'manual_ica': {
-            'outdir': ica_review_pth,
             'n_components': 0.999,
             'picks': 'eeg',
             'l_freq': 1.0,
@@ -261,36 +254,37 @@ config = {
             'eog_threshold': 0.35,  # Absolute Pearson correlation.
             'psd_resolution': 0.05,
         }},
-        # This removes non-signal QA objects before run_proc_batch serializes
+        # This removes non-signal QA objects before the pipeline saves
         # the dataset. It does not alter the fitted ICA or preprocessed Raw.
         {'cleanup': {'keywords': ['noise_', 'pf']}},
     ]
 }
 
-subject_list = [file_id]
-file_list = [str(pf.id2path(file_id, 'checker'))]
+# One session per recording: its ID and its file
+sessions = [{'id': file_id, 'raw_file': str(pf.id2path(file_id, 'checker'))}]
 
-# Set this to True and run the cell before starting osl-ica-review; the batch
+# Set this to True and run the cell before starting the review; the run
 # creates both the fitted ICA and the HTML review pages.
 RUN_BATCH = False
 if RUN_BATCH:
-    run_proc_batch(
+    run_batch(
         config,
-        file_list,
-        subjects=subject_list,
-        outdir=str(target_pth),
+        sessions,
+        target_pth,
         extra_funcs=[initialize],
-        gen_report=False,
         overwrite=False,
         random_seed=42,
     )
 
 #%%
-# The fit batch intentionally stops here. It writes:
+# The run intentionally stops here. It writes:
 #
-# - ``checker_manual/11/11_preproc-raw.fif``;
-# - ``checker_manual/11/11_ica.fif``;
-# - ``checker_manual_ica_review/11/`` containing the review pages and labels.
+# - ``checker_manual/preproc/11/11_preproc-raw.fif``;
+# - ``checker_manual/preproc/11/11_ica.fif``, and the labels next to it
+#   (``11_ica-labels.txt``);
+# - ``checker_manual/qc/ica_review/11/``, the review pages;
+# - ``checker_manual/qc/report.html``, the QC report (with the checkpoint
+#   figures in ``checker_manual/qc/preproc/11/checkpoints``).
 #
 # It does not run ``ica_autoreject``, ``slice_reject``, a second bad-channel
 # pass, interpolation, or re-referencing. ``manual_ica`` displays EOG, ECG, and
@@ -308,12 +302,11 @@ print('Review page:', review_page)
 print('Exists:', review_page.is_file())
 
 #%%
-# Serve the review root:
+# Serve the review pages of the run:
 #
 # .. code-block:: bash
 #
-#     cd /path/to/semp_tutorial_results/checker_manual_ica_review
-#     osl-ica-review 8000
+#     osl-ephys ica review /path/to/semp_tutorial_results/checker_manual --browser
 #
 # Open ``http://localhost:8000/11/single_ic.html`` and label every component
 # ``good``, ``bad``, or ``unsure``. Bad time intervals can also be recorded.
@@ -324,26 +317,24 @@ print('Exists:', review_page.is_file())
 # 4. Apply the reviewed decisions
 # --------------------------------
 #
-# Apply subject 11 after every component has a label. The notebook uses the
-# paths already defined above; there is no need to copy folder names.
+# Apply recording 11 after every component has a label:
 #
-# This reads ``11_preproc-raw.fif`` and ``11_ica.fif``, applies components
-# labelled bad, adds reviewed bad intervals as annotations, and writes
-# ``11_after_ica-raw.fif``. Incomplete or malformed reviews are skipped.
+# .. code-block:: bash
+#
+#     osl-ephys ica apply /path/to/semp_tutorial_results/checker_manual 11
+#
+# This removes the components labelled bad from ``11_preproc-raw.fif`` (the
+# file is overwritten), adds the reviewed bad intervals as ``BAD_manual``
+# annotations, saves the ICA with the removed components, records the removal
+# in the data, and updates the QC report's ICA plots. Incomplete or malformed
+# reviews are skipped. The same in Python:
 
 #%%
-import subprocess
+from osl_ephys.preproc.ica.apply import apply_review
 
 RUN_APPLY = False  # Set True after completing the browser review.
-OVERWRITE_REVIEWED_OUTPUT = False  # Set True only when re-applying revised labels.
 if RUN_APPLY:
-    command = ['osl-ica-apply', str(ica_review_pth), str(target_pth), file_id]
-    if OVERWRITE_REVIEWED_OUTPUT:
-        command.append('--overwrite')
-    result = subprocess.run(command, check=True, capture_output=True, text=True)
-    print(result.stdout)
-    if '{}: ok ---'.format(file_id) not in result.stdout:
-        raise RuntimeError('ICA review was not applied; inspect the output above.')
+    print(apply_review(target_pth, file_id))
 
 #%%
 # 5. Interpolate and re-reference after review
@@ -359,7 +350,7 @@ import mne
 
 RUN_FINISH = False
 if RUN_FINISH:
-    cleaned_path = pf.id2path(file_id, 'checker_manual_after_ica')
+    cleaned_path = pf.id2path(file_id, 'checker_manual_preproc')
     cleaned = mne.io.read_raw_fif(cleaned_path, preload=True)
     cleaned.interpolate_bads()
     cleaned.set_eeg_reference('average', projection=False)
@@ -375,6 +366,7 @@ if RUN_FINISH:
 # rather than a frontal channel that may have been marked bad.
 
 #%%
+from osl_ephys.pipeline import provenance
 from osl_ephys.preproc.semp import psd_plot, temp_plot
 
 try:
@@ -385,12 +377,22 @@ if _ip is not None and hasattr(_ip, 'kernel'):
     _ip.run_line_magic('matplotlib', 'inline')
 
 reviewed_path = Path(pf.id2path(
-    file_id, 'checker_manual_after_ica', require_existence=False,
+    file_id, 'checker_manual_preproc', require_existence=False,
 ))
-if not reviewed_path.exists():
+reviewed = (
+    mne.io.read_raw_fif(reviewed_path, preload=True)
+    if reviewed_path.exists() else None
+)
+# ``osl-ephys ica apply`` records the removal in the data
+applied = reviewed is not None and any(
+    'apply_manual_ica' in step
+    for entry in provenance.read_blocks(reviewed.info, 'preproc')
+    for step in (entry.get('config') or {}).get('preproc', [])
+    if isinstance(step, dict)
+)
+if not applied:
     print('No reviewed output yet. Complete sections 2–4, then rerun this cell: {}'.format(reviewed_path))
 else:
-    reviewed = mne.io.read_raw_fif(reviewed_path, preload=True)
     # RUN_FINISH may still be False. Match the intended final state in memory
     # for plotting; only section 5 writes that state to disk.
     if reviewed.info['bads']:
@@ -411,21 +413,3 @@ else:
         reviewed, channel='Pz', start=round(40 * plot_sfreq),
         length=round(20 * plot_sfreq), name='reviewed checker | Pz, 40–60 s',
     )
-
-#%%
-# The public Python API provides the same apply operation when a project needs
-# custom orchestration:
-
-#%%
-from osl_ephys.preproc.manual_ica import apply_manual_ica
-
-RUN_PYTHON_APPLY = False
-if RUN_PYTHON_APPLY:
-    status = apply_manual_ica(
-        ica_review_pth,
-        target_pth,
-        file_id,
-        overwrite=False,
-        purge_svgs=False,
-    )
-    print(status)

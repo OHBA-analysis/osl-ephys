@@ -98,12 +98,12 @@ pf = Pathfinder(
         ),
         'checker_preproc': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checker/{subject}{session}/'
+            + '/checker/preproc/{subject}{session}/'
             + '{subject}{session}_preproc-raw.fif'
         ),
         'checkerout_preproc': (
             SEMP_TUTORIAL_RESULTS_ROOT
-            + '/checkerout/{subject}{session}/'
+            + '/checkerout/preproc/{subject}{session}/'
             + '{subject}{session}_preproc-raw.fif'
         ),
     },
@@ -165,11 +165,12 @@ print('paired checker/checkerout recordings:', len(paired_ids))
 #
 # Values supplied by the project or the loaded recording:
 #
-# - ``target_pth``: output root passed to ``initialize``; used for checkpoint
-#   and summary files.
+# - ``target_pth``: where the checkpoint and summary figures go when the
+#   stages are run one at a time (section 3); a pipeline run puts them in its
+#   QC folder instead.
 # - ``pf``: Pathfinder constructed in Part 1; used for file and ID lookup.
 # - ``subject``: ``pf.path2id`` applied to the input filename; used to name
-#   per-recording outputs.
+#   per-recording outputs. A pipeline run uses the session's ID.
 # - ``orig_sfreq``: ``raw.info['sfreq']``; preserves the original sampling rate.
 # - ``tracer``: optional data-cleanliness monitors, such as variance, a PSD
 #   slice-frequency peak, or PSD kurtosis.
@@ -352,6 +353,8 @@ print('HE_EVENT_KEY:', HE_EVENT_KEY)
 
 #%%
 from functools import partial
+from pathlib import Path
+
 from osl_ephys.preproc.semp.metric import psd_band_ratio
 
 def initialize(dataset, userargs):
@@ -359,11 +362,17 @@ def initialize(dataset, userargs):
     dataset['slice_interval'] = userargs.get('slice_interval', SLICE_INTERVAL)
     dataset['tr_event_key'] = userargs.get('tr_event_key', TR_EVENT_KEY)
     dataset['he_event_key'] = userargs.get('he_event_key', HE_EVENT_KEY)
-    dataset['target_pth'] = userargs['target_pth']
     # Use the shared Pathfinder imported above; do not pass it through
-    # the batch config/userargs, which are deep-copied by run_proc_batch.
+    # the config's options, which the pipeline copies for every step.
     dataset['pf'] = pf
-    dataset['subject'] = dataset['pf'].path2id(dataset['raw'].filenames[0], 'checker')
+    # Where the checkpoint figures go when the stages are run one at a time
+    # below. (In a pipeline run they go to the run's QC folder, and the
+    # pipeline gives the steps the recording's ID.)
+    if 'target_pth' in userargs:
+        dataset['target_pth'] = Path(userargs['target_pth'])
+    dataset.setdefault(
+        'subject', dataset['pf'].path2id(dataset['raw'].filenames[0], 'checker')
+    )
     dataset['orig_sfreq'] = dataset['raw'].info['sfreq']
     si = dataset['slice_interval']
     dataset['tracer'] = {
@@ -419,7 +428,7 @@ temp_plot(rawout, channel='Pz', name='checkerout | Pz')
 # subtract the gradient template, filter and resample, detect bad data, apply
 # one ICA fit, then interpolate and re-reference.
 #
-# ``find_func`` resolves both SEMP stages and ordinary MNE/OSL stages, so every
+# ``find_function`` resolves both SEMP stages and ordinary MNE/OSL stages, so every
 # call below uses the same stage name and arguments as the final config.
 
 #%%
@@ -431,7 +440,7 @@ temp_plot(rawout, channel='Pz', name='checkerout | Pz')
 #%%
 from pathlib import Path
 
-from osl_ephys.preproc.batch import find_func
+from osl_ephys.pipeline.registry import find_function
 
 RESULTS_ROOT = SEMP_TUTORIAL_RESULTS_ROOT
 PLOT_CHANNEL = 'Pz'
@@ -443,9 +452,7 @@ dataset = {
 
 def stage(name, **kwargs):
     """Run one stage directly, without a config or batch runner."""
-    func = find_func(name, extra_funcs=[initialize])
-    if func is None:
-        raise RuntimeError('Could not resolve stage: {}'.format(name))
+    func = find_function(name, 'preproc', extra_funcs=[initialize]).func
     print('-- {} {}'.format(name, kwargs))
     dataset.update(func(dataset, kwargs))
     return dataset
@@ -747,14 +754,14 @@ print('median slice-band / beta ratio: {:.3f} -> {:.3f}'.format(
 # been applied.
 
 #%%
-from osl_ephys.preproc import run_proc_batch
+from osl_ephys.pipeline import run_batch
 
 # This is the same order used above. If you have downloaded more subjects, you can run this for a batch process
 target_pth = Path(RESULTS_ROOT) / 'checker'
 target_pth.parent.mkdir(parents=True, exist_ok=True)
 config = {
     'preproc': [
-        {'initialize': {'target_pth': target_pth}},
+        {'initialize': {}},
         {'init_tracer': {}},
         {'set_channel_types': {'ECG': 'ecg', 'EOGL': 'eog', 'EOGU': 'eog'}},
         {'notch_filter': {'freqs': '60 120'}},
@@ -809,12 +816,16 @@ config = {
 
 # Keep the first run bounded to the recording explored above. Add IDs only
 # after checking the one-recording result.
-subject_list = [file_id]
-file_list = [str(pf.id2path(file_id, 'checker')) for file_id in subject_list]
+# One session per recording: its ID and its file
+sessions = [
+    {'id': file_id, 'raw_file': str(pf.id2path(file_id, 'checker'))}
+    for file_id in [file_id]
+]
 RUN_BATCH = False
 if RUN_BATCH:
-    run_proc_batch(
-        config, file_list, subjects=subject_list, outdir=str(target_pth),
-        extra_funcs=[initialize], gen_report=True, overwrite=False,
-        random_seed=42,
+    # The preprocessed data goes to checker/preproc/<id>/, the QC report with
+    # the checkpoint figures to checker/qc/
+    run_batch(
+        config, sessions, target_pth,
+        extra_funcs=[initialize], overwrite=False, random_seed=42,
     )
