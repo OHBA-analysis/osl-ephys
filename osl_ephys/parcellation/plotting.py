@@ -83,9 +83,9 @@ def save_qc_plots(
     id: str,
     parc_fif: str,
     parcellation_file: str,
-    power_maps: bool = False,
+    power_maps: bool = True,
     show: bool = False,
-    cmap: str = "hot",
+    cmap: str = "viridis",
     summary: dict | None = None,
     folder: str = "parc",
 ) -> None:
@@ -95,8 +95,8 @@ def save_qc_plots(
     looks for them:
 
     - ``psd_topo.webp``: PSD topography plot
-    - ``power_maps.webp``: composite band power maps (only if
-      ``power_maps=True``)
+    - ``power_maps.webp``: glass brains of the relative power in the
+      canonical bands (see :func:`plot_band_power_maps`)
 
     Parameters
     ----------
@@ -109,7 +109,7 @@ def save_qc_plots(
     parcellation_file : str
         Parcellation file name.
     power_maps : bool, optional
-        Whether to create band power map plots. Default is False.
+        Whether to draw the band power maps. Default is True.
     show : bool, optional
         Whether to display the plots interactively. Default is False.
     cmap : str, optional
@@ -177,43 +177,106 @@ def _save_qc_plots(
     if not power_maps:
         return
 
-    # Band power maps — render each band and composite into a single image
-    bands = {
-        "delta": [1, 4],
-        "theta": [4, 8],
-        "alpha": [8, 13],
-        "beta": [13, 30],
-        "gamma": [30, 45],
-    }
-    band_images = []
-    for band_name, freq_range in bands.items():
-        band_power = power.variance_from_spectra(f, psd, frequency_range=freq_range)
-        fig, ax = plot_brain_surface(
-            band_power,
-            parcellation_file=parcellation_file,
-            title=f"{band_name} ({freq_range[0]}-{freq_range[1]} Hz)",
-            cmap=cmap,
-            symmetric_cbar=False,
-        )
-        fig.canvas.draw()
-        img = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8)
-        img = img.reshape(fig.canvas.get_width_height()[::-1] + (4,))
-        band_images.append(img)
-        plt.close(fig)
-
-    composite_fig, axes = plt.subplots(1, 5, figsize=(30, 6))
-    for ax, img in zip(axes, band_images):
-        ax.imshow(img)
-        ax.axis("off")
-    composite_fig.tight_layout()
-    composite_fig.savefig(
-        str(output_dir / "power_maps.webp"),
-        dpi=100,
-        bbox_inches="tight",
-        pil_kwargs={"quality": 80},
+    plot_band_power_maps(
+        f,
+        psd,
+        parcellation_file,
+        cmap=cmap,
+        filename=str(output_dir / "power_maps.webp"),
     )
     if not show:
-        plt.close(composite_fig)
+        plt.close("all")
+
+
+# The canonical frequency bands of the band power maps
+BANDS = {
+    "delta": (1, 4),
+    "theta": (4, 8),
+    "alpha": (8, 13),
+    "beta": (13, 30),
+    "gamma": (30, 45),
+}
+
+
+def plot_band_power_maps(
+    f, psd, parcellation_file, bands=None, cmap="viridis", filename=None
+):
+    """Glass brains of each parcel's relative power in the canonical bands.
+
+    Relative power is the band's share of the power from the lowest to the
+    highest band edge (1-45 Hz by default), so the maps show where each band
+    is strong regardless of the overall scale of the beamformed signal (which
+    grows with depth). Each band is drawn from the side, the front and the
+    top (nilearn's ``ortho`` glass brain) with its own colour scale.
+
+    Parameters
+    ----------
+    f : np.ndarray
+        The frequencies of the spectra.
+    psd : np.ndarray
+        The power spectra, (n_parcels, n_frequencies).
+    parcellation_file : str
+        The parcellation (a NIfTI file; others are not drawn).
+    bands : dict, optional
+        ``{name: (low, high)}``; :data:`BANDS` by default.
+    cmap : str, optional
+        The colour map.
+    filename : str, optional
+        Where to save the figure.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure or None
+    """
+    from osl_ephys.parcellation.parcellation import parcel_vector_to_nifti
+    from osl_ephys.utils import spectral as power
+
+    if not str(parcellation_file).endswith((".nii", ".nii.gz")):
+        return None
+    bands = bands or BANDS
+    lowest = min(lo for lo, _ in bands.values())
+    highest = max(hi for _, hi in bands.values())
+    total = power.variance_from_spectra(
+        f, psd, frequency_range=[lowest, highest], method="sum"
+    )
+    # A row per band (nilearn draws its three views in the row's area)
+    fig = plt.figure(figsize=(10, 2.2 * len(bands) + 0.5))
+    height = (1 - 0.5 / fig.get_figheight()) / len(bands)
+    for i, (name, (lo, hi)) in enumerate(bands.items()):
+        relative = (
+            power.variance_from_spectra(f, psd, frequency_range=[lo, hi], method="sum")
+            / total
+        )
+        ax = fig.add_axes(
+            [0, 1 - 0.5 / fig.get_figheight() - (i + 1) * height, 1, height]
+        )
+        plot_glass_brain(
+            parcel_vector_to_nifti(relative, parcellation_file),
+            display_mode="ortho",
+            axes=ax,
+            cmap=cmap,
+            vmin=float(np.min(relative)),
+            vmax=float(np.max(relative)),
+            colorbar=True,
+            plot_abs=False,
+            annotate=False,
+            black_bg=False,
+            title=f"{name} ({lo}-{hi} Hz)",
+        )
+    fig.suptitle(
+        "Relative power per parcel: the band's share of the power from "
+        f"{lowest} to {highest} Hz",
+        x=0.01,
+        y=0.995,
+        ha="left",
+        va="top",
+        fontsize=11,
+    )
+    if filename is not None:
+        from osl_ephys.report import save_figure
+
+        save_figure(fig, filename)
+    return fig
 
 
 def plot_correlation(parc_ts, filename):

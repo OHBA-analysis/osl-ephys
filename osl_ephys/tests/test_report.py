@@ -399,3 +399,32 @@ def test_the_surfaces_can_be_elsewhere(tmp_path):
     report = generate_report(tmp_path / "qc", [row], tmp_path / "osl").read_text()
     assert "MNI overlap" in report
     assert (tmp_path / "qc" / "surfaces" / "sub-01" / "surfaces.webp").exists()
+
+
+def test_the_covariance_plot_and_the_band_power_maps(tmp_path):
+    import mne
+    import numpy as np
+
+    from osl_ephys.parcellation.plotting import plot_band_power_maps
+    from osl_ephys.source_recon.qc import plot_covariances
+
+    rng = np.random.default_rng(0)
+    info = mne.create_info([f"m{i}" for i in range(4)], 100, "mag")
+    data = mne.Covariance(
+        np.cov(rng.normal(size=(4, 500))) * 1e-24, info.ch_names, [], [], 500
+    )
+    noise = mne.Covariance(np.full(4, 1e-24), info.ch_names, [], [], 1e10)
+    assert plot_covariances(data, noise, info, tmp_path / "cov.webp") is not None
+    assert (tmp_path / "cov.webp").exists()
+
+    f = np.arange(0, 50, 0.5)
+    psd = rng.uniform(1, 2, size=(52, len(f)))
+    fig = plot_band_power_maps(
+        f,
+        psd,
+        "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz",
+        filename=tmp_path / "maps.webp",
+    )
+    assert fig is not None and (tmp_path / "maps.webp").exists()
+    # Not drawn for a surface parcellation
+    assert plot_band_power_maps(f, psd, "lh.aparc.annot") is None

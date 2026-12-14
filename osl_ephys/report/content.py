@@ -386,8 +386,8 @@ PLOTS = {
     ),
     "power_maps": (
         "Power in the frequency bands, per parcel",
-        "The power of each parcel in the standard frequency bands.",
-        "Alpha strongest at the back; one parcel standing out in every band is suspect.",
+        "Glass brains (from the side, the front and the top) of each parcel's relative power in the canonical bands: the band's share of the power from 1 to 45 Hz, each band with its own colour scale.",
+        "Alpha strongest at the back and beta around the central sulcus; one parcel standing out in every band is suspect.",
     ),
     "sign_flip": (
         "Sign flipping",
