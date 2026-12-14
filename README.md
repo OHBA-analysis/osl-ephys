@@ -96,6 +96,6 @@ If you find this toolbox useful, please cite the [paper](https://doi.org/10.3389
 
 and the version of the software you used, archived on Zenodo (this DOI always points to the latest version; each version has its own):
 
-> **Quinn, A. J., van Es, M. W. J., Gohil, C., Woolrich, M. W., et al. OHBA Software Library: Electrophysiological Data Analysis Toolbox (version 3.x). Zenodo. [https://doi.org/10.5281/zenodo.23543782](https://doi.org/10.5281/zenodo.23543782)**
+> **Gohil, C., van Es, M. W. J., Quinn, A. J., Woolrich, M. W., et al. OHBA Software Library: Electrophysiological Data Analysis Toolbox (version 3.x). Zenodo. [https://doi.org/10.5281/zenodo.23543782](https://doi.org/10.5281/zenodo.23543782)**
 
 osl-ephys builds on [MNE-Python](https://mne.tools), and the source reconstruction on [FSL](https://fsl.fmrib.ox.ac.uk/fsl). Please cite those packages as well when you use them.
