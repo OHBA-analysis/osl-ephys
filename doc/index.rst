@@ -12,11 +12,11 @@
      </div>
    </div>
 
-osl-ephys is a Python toolbox for analysing electrophysiological data (MEG, EEG and OPM) from the raw recording to parcellated source-space time courses. It builds on `MNE-Python <https://mne.tools>`_ and adds:
+osl-ephys is a Python toolbox for analyzing electrophysiological data (MEG, EEG and OPM) from the raw recording to parcellated source-space time courses. It builds on `MNE-Python <https://mne.tools>`_ and adds:
 
 - Preprocessing driven by a YAML config, run on one session or batched over a dataset in parallel.
 - A MaxFilter wrapper for Elekta/MEGIN data.
-- Coregistration and volumetric source reconstruction with RHINO: surface extraction with FSL, coregistration to the head shape, forward modelling, LCMV beamforming and minimum norm.
+- Coregistration and volumetric source reconstruction with RHINO: surface extraction with FSL, coregistration to the head shape, forward modeling, LCMV beamforming and minimum norm.
 - Parcellation with spatial leakage correction and sign flipping across sessions.
 - Quality control reports across sessions.
 - Sensor-level statistics with GLM-Spectrum and GLM-Epochs permutation testing.
@@ -46,6 +46,7 @@ Contents
    How the pipeline works <pipeline>
    FAQ <faq>
    Coming from osl-ephys 2 <coming_from_v2>
+   How to contribute <contributing>
    API Reference <autoapi/osl_ephys/index>
 
 

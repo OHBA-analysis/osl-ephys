@@ -91,7 +91,7 @@ new ones:
      - beamform: {chantypes: [mag, grad], rank: {meg: 60}}
    parcellation:
      - parcellate: {parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz,
-                    orthogonalisation: symmetric}
+                    orthogonalization: symmetric}
    group:
      - sign_flip: {}
 
@@ -118,6 +118,29 @@ osl-ephys 2                          osl-ephys 3
 An option a step does not know is an error, so a misspelt or outdated
 option is caught before the run starts.
 ``osl_ephys.pipeline.registry.registered()`` lists every step by section.
+
+Why are some names spelled differently?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+osl-ephys now uses American English throughout, as osl-dynamics, MNE-Python
+and most scientific Python packages do. The old names still work, with a
+warning:
+
+==========================================  ==========================================
+osl-ephys 2                                 osl-ephys 3
+==========================================  ==========================================
+``orthogonalisation`` (config option)       ``orthogonalization``
+``detect_artefacts``                        ``detect_artifacts``
+``plot_digitisation``                       ``plot_digitization``
+``plot_artefact_scan``                      ``plot_artifact_scan``
+``local_orthogonalise``                     ``local_orthogonalize``
+``glm_spectrum(standardise_data=...)``      ``glm_spectrum(standardize_data=...)``
+``simulate_data(num_realisations=...)``     ``simulate_data(num_realizations=...)``
+``SPMMEEG.mark_artefacts_as_bad``           ``SPMMEEG.mark_artifacts_as_bad``
+==========================================  ==========================================
+
+The QC report's plot of the digitized points is ``digitization.webp``; the
+report still shows the ``digitisation.webp`` of a run made before.
 
 Can I run the same section twice, e.g. preprocessing and then a GLM?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -210,7 +233,7 @@ in each:
 In version 2 the preprocessed file was ``outdir/<id>/<id>_preproc-raw.fif``
 and the parcellated one ``outdir/<id>/parc/parc-raw.fif``. The parcel
 files now say how they were made in their names (the atlas, the source
-estimator, orthogonalisation, sign flipping). A BIDS derivatives layout
+estimator, orthogonalization, sign flipping). A BIDS derivatives layout
 is also available (``layout="bids"``). See
 "The output directory" in :doc:`pipeline`.
 
@@ -266,14 +289,14 @@ What should I do about the ICA?
 
 FastICA, the default, does not always converge, and its components then
 differ from run to run. For results that can be reproduced (and for a
-list of components labelled by hand that stays valid), fit with Picard
+list of components labeled by hand that stays valid), fit with Picard
 and a fixed seed:
 
 .. code-block:: yaml
 
    - ica_raw: {picks: meg, n_components: 40, method: picard, random_state: 42}
 
-Components can be labelled automatically (``ica_autoreject``, or
+Components can be labeled automatically (``ica_autoreject``, or
 ``ica_label`` with mne-icalabel), or by hand: in a GUI (``osl-ephys ica
 review outdir``) or in the browser (the ``manual_ica`` step, then
 ``osl-ephys ica review outdir --browser`` and ``osl-ephys ica apply
@@ -332,7 +355,7 @@ What can version 3 do that version 2 could not?
   outdir)``), and write a BIDS derivatives dataset (``layout="bids"``),
   with the optional ``mne-bids`` (``pip install osl-ephys[bids]``).
 - **MaxFilter in the config** (the ``maxfilter`` section), with MEGIN's
-  MaxFilter or, without a licence, MNE's (the ``maxwell_filter`` step). See
+  MaxFilter or, without a license, MNE's (the ``maxwell_filter`` step). See
   "MaxFilter: licensed or MNE" in :doc:`pipeline`.
 - **Simultaneous EEG-fMRI** preprocessing (the SEMP steps) and a browser
   review of ICA components.
