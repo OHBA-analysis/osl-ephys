@@ -4,6 +4,7 @@ adjacency (from the atlas) and plots the significant clusters on the brain."""
 
 import pickle
 
+import glmtools
 import mne
 import numpy as np
 import pytest
@@ -94,7 +95,6 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
         "raw_file": str(tmp_path / "none.fif"),
     }
     outdir = tmp_path / "stats"
-    # Seeded: the permutation test must find the planted effect every run
     results = run_batch(
         CONFIG, parcel_sessions + [failing], outdir, qc_dir=False, random_seed=0
     )
@@ -115,9 +115,21 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
 
     with open(outdir / "group" / "group_glm_perm.pkl", "rb") as f:
         perm = pickle.load(f)
-    # The responding parcels are significant
-    clusters, _ = perm.get_sig_clusters(95)
-    assert len(clusters) > 0
+    # The group t-stats show the planted response: the 10 responding parcels
+    # peak at about 150 ms, far above every other parcel. Whether the
+    # permutations make it significant is not checked: glmtools draws them
+    # from fresh entropy, so that depends on the run
+    tstats = glmtools.fit.OLSModel(perm.perms._design, perm.perm_data).get_tstats()
+    tstats = np.abs(tstats[perm.gl_con])
+    peaks = tstats.max(axis=0)
+    assert peaks[:10].min() > 5 * peaks[10:].max()
+    peak_times = perm.times[tstats[:, :10].argmax(axis=0)]
+    assert np.all((peak_times >= 0.12) & (peak_times <= 0.18))
+    # The permutation test ran on the Mean contrast: glmtools does not permute
+    # the design for the first of its null values, the observed max-stat
+    assert perm.perms.nulls.shape == (50,)
+    assert perm.perms.nulls[0] == pytest.approx(tstats.max())
+    assert (outdir / "group" / "group_glm_permsig95.png").exists()
 
     # The recorded parcellation travels from the parcel files into the group GLM
     with open(outdir / "group" / "group_glm.pkl", "rb") as f:

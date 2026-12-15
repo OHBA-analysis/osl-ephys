@@ -82,7 +82,6 @@ osl-ephys is developed by the Oxford Centre for Human Brain Activity (OHBA) Meth
    Getting Started <getting_started>
    How the Pipeline Works <pipeline>
    Tutorials <tutorials>
-   Parcellations <parcellations/index>
    FAQ <faq>
    Contributing <contributing>
    API Reference <autoapi/osl_ephys/index>

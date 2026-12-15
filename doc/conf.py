@@ -77,11 +77,17 @@ def fetch_parcellation_docs():
             for stem in skipped:
                 text = re.sub(rf"^- \[.*\]\({stem}\.md\)\n", "", text, flags=re.M)
             text = re.sub(r"^### .*\n+(?=#)", "", text, flags=re.M)
-            # The index is in the main toctree, a hidden toctree makes the
-            # individual pages part of the section (for the sidebar)
+            # The index is reached from a homepage panel, not the navbar, so
+            # it is in no toctree (orphan). Its hidden toctree includes the
+            # individual pages.
             text = (
-                f"(parcellations)=\n\n{text}\n\n"
+                f"---\norphan: true\n---\n\n(parcellations)=\n\n{text}\n\n"
                 "```{toctree}\n:hidden:\n:glob:\n\n*\n```\n"
+            )
+        else:
+            # Outside the navbar the pages have no sidebar to return by
+            text = re.sub(
+                r"^(# .*\n)", r"\1\n[← All parcellations](index.md)\n", text, count=1
             )
 
         page.write_text(text)
@@ -188,7 +194,7 @@ html_js_files = ["sidebar-state.js"]
 html_theme_options = {
     "github_url": "https://github.com/OHBA-analysis/osl-ephys",
     "show_nav_level": 1,
-    "header_links_before_dropdown": 8,
+    "header_links_before_dropdown": 7,
     "logo": {"text": "osl-ephys"},
     "secondary_sidebar_items": {"**": ["page-toc"]},
 }
@@ -203,6 +209,7 @@ html_sidebars = {
     "faq": [],
     "coming_from_v2": [],
     "contributing": [],
+    "parcellations/*": [],
 }
 
 # Show e.g. "run_batch()" in a page's table of contents, not "osl_ephys.pipeline.run_batch()"

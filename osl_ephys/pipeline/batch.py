@@ -20,6 +20,7 @@ from osl_ephys.pipeline import config as cfg
 from osl_ephys.pipeline import manifest, provenance, record, registry, runner
 from osl_ephys.pipeline.layout import make_layout, recorded_layout
 from osl_ephys.utils import logger as osl_logger
+from osl_ephys.utils.misc import set_random_seed
 
 logger = logging.getLogger("osl_ephys")
 
@@ -89,7 +90,9 @@ def run_batch(
         and replace a stage of an earlier run that this config changed (see
         :mod:`osl_ephys.pipeline.record`).
     random_seed : 'auto', int or None, optional
-        Seed for Python and NumPy in every worker; 'auto' draws one.
+        Seed for Python and NumPy in every worker and group stage; 'auto'
+        draws one. glmtools reseeds NumPy from the operating system for each
+        permutation, so the permutations of a group GLM differ between runs.
     verbose, mneverbose : str, optional
         Logging levels of osl-ephys and MNE.
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
@@ -175,8 +178,6 @@ def run_batch(
     _fetch_data(config, sessions)
 
     if random_seed == "auto":
-        from osl_ephys.utils.misc import set_random_seed
-
         random_seed = set_random_seed()
 
     common = dict(
@@ -209,6 +210,7 @@ def run_batch(
                 extra_funcs,
                 overwrite,
                 qc_dir,
+                random_seed,
             )
             continue
         # Steps that run once per subject go first, on the first session of
@@ -402,7 +404,15 @@ class MissingInputs(ValueError):
 
 
 def _run_group(
-    stage, sessions, failed, layout, pipeline, extra_funcs, overwrite, qc_dir
+    stage,
+    sessions,
+    failed,
+    layout,
+    pipeline,
+    extra_funcs,
+    overwrite,
+    qc_dir,
+    random_seed=None,
 ):
     """Run a group stage: once on all sessions, or with ``by`` once per unit
     (e.g. per subject).
@@ -494,6 +504,9 @@ def _run_group(
         }
         given = set(dataset)
         made_by = {}
+        # Each unit starts from the seed, as each session does in its worker
+        if random_seed is not None:
+            set_random_seed(random_seed)
         try:
             for name, userargs in stage.steps:
                 userargs = {**deepcopy(userargs), "run_on_group": True}
