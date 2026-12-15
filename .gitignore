@@ -12,4 +12,5 @@ doc/build
 doc/tutorials_build
 doc/autoapi
 doc/sg_execution_times.rst
+doc/parcellations
 build

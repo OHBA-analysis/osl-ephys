@@ -127,7 +127,8 @@ The pipeline has six **sections**, one for each kind of processing:
 ``source_recon``
     The forward model and the beamformer (or minimum norm).
 ``parcellation``
-    Parcel time courses.
+    Parcel time courses (see the :doc:`parcellations <parcellations/index>`
+    available).
 ``group``
     Steps on all the sessions together: sign flipping, group GLMs.
 

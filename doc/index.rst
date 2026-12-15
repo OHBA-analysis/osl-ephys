@@ -43,6 +43,12 @@ OSL Electrophysiology Toolbox
 
       Preprocessing, source reconstruction and statistics on real data, as scripts and notebooks you can download.
 
+   .. grid-item-card:: :octicon:`apps` Parcellations
+      :link: parcellations/index
+      :link-type: doc
+
+      The brain parcellations available in osl-ephys, with labels, MNI coordinates and pictures.
+
    .. grid-item-card:: :octicon:`question` FAQ
       :link: faq
       :link-type: doc
@@ -76,6 +82,7 @@ osl-ephys is developed by the Oxford Centre for Human Brain Activity (OHBA) Meth
    Getting Started <getting_started>
    How the Pipeline Works <pipeline>
    Tutorials <tutorials>
+   Parcellations <parcellations/index>
    FAQ <faq>
    Contributing <contributing>
    API Reference <autoapi/osl_ephys/index>
