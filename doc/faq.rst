@@ -184,7 +184,7 @@ How do I use the Study class for finding my data?
 Where are the parcellations and templates?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-They are downloaded from `osl-files <https://github.com/OHBA-analysis/osl-files>`_ on first use and cached (``osl-ephys download-data`` fetches them all, for working offline). A parcellation is named in a config by its file name, e.g. ``atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz``; :mod:`osl_ephys.files` lists them.
+They are downloaded from `osl-files <https://github.com/OHBA-analysis/osl-files>`_ on first use and cached (``osl-ephys download-data`` fetches them all, for working offline). A parcellation is named in a config by its file name, e.g. ``atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz``; the :doc:`parcellations page <parcellations/index>` lists them, with the labels, MNI coordinates and a picture of each one.
 
 Other
 -----

@@ -7,5 +7,6 @@ sphinx-sitemap
 sphinx-design
 sphinx-reredirects
 pydata-sphinx-theme
+myst-parser
 
 -e .
