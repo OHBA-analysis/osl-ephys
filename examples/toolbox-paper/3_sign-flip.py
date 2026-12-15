@@ -1,46 +1,33 @@
-
 import os
-from glob import glob
-from dask.distributed import Client
 
-from osl_ephys import source_recon, utils
-
-source_recon.setup_fsl("~/fsl")
-
-# Directory containing source reconstructed data
-proc_dir = "ds117/processed"
-src_files = sorted(utils.Study(os.path.join(proc_dir, 
-"sub{sub_id}-run{run_id}/parc/parc-raw.fif")).get())
+from osl_ephys.pipeline import run_batch
 
 if __name__ == "__main__":
-    utils.logger.set_up(level="INFO")
+  basedir = "/Users/matsvanes/Data/wakeman_henson"
 
-    subjects = [f"sub{i+1:03d}-run{j+1:02d}" for i in range(19) for j in range(6)]
-         
-    # Find a good template subject to match others to
-    template = source_recon.find_template_subject(
-        proc_dir, subjects, n_embeddings=15, standardize=True,
-    )
-
-    # Settings
-    config = f"""
-        source_recon:
-        - fix_sign_ambiguity:
-            template: {template}
-            n_embeddings: 15
-            standardize: True
-            n_init: 3
-            n_iter: 3000
-            max_flips: 20
+  # The template is the session whose time-embedded covariance correlates best
+  # with the others' on average, and every session is flipped to match it.
+  # The paper picked the template with find_template_subject and ran a
+  # random search (n_init, n_iter, max_flips); in this version both are
+  # replaced by a deterministic search. Add `template: <id>` to pin the
+  # template session.
+  config = """
+    group:
+      - sign_flip: {n_embeddings: 15, standardize: True}
     """
 
-    # Setup parallel processing
-    client = Client(n_workers=16, threads_per_worker=1)
+  # The sessions: the parcel time courses that 2_source-reconstruct.py wrote
+  # are read. The subject is not needed for the sign flip, but the QC report
+  # is rebuilt from these sessions and finds each subject's surfaces by it
+  sessions = [
+    {"id": f"sub{i:03d}-run{j:02d}", "subject": f"sub{i:03d}"}
+    for i in range(1, 20)
+    for j in range(1, 7)
+  ]
 
-    # Run sign flipping
-    source_recon.run_src_batch(config, proc_dir, subjects, dask_client=True, random_seed=3116145039)
+  # The sign-flipped data is written next to the parcel time courses, with
+  # Sflip in its name:
+  # processed/parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrthSflip_parc-raw.fif
+  outdir = os.path.join(basedir, "processed")
 
-
-
-
-
+  run_batch(config, sessions, outdir)

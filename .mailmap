@@ -1,0 +1,29 @@
+# One name per person in the git history (git shortlog, and the contributors
+# that tools/update_citation.py checks AUTHORS against)
+Mats van Es <mats.vanes@psych.ox.ac.uk> Mats <mats.vanes@psych.ox.ac.uk>
+Mats van Es <mats.vanes@psych.ox.ac.uk> matsvanes <mats.vanes@psych.ox.ac.uk>
+Mats van Es <mats.vanes@psych.ox.ac.uk> psyc1435 <mats.vanes@psych.ox.ac.uk>
+Mats van Es <mats.vanes@psych.ox.ac.uk> mvanes <mvanes@hbaws38.ohba.ox.ac.uk>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> cgohil8 <chetan.gohil@psych.ox.ac.uk>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> cgohil8 <53237863+cgohil8@users.noreply.github.com>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> Chetan Gohil <chetan.gohil@ndcn.ox.ac.uk>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> cgohil <cgohil@hbaws46.localdomain>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> cgohil <cgohil@hbaws45.localdomain>
+Chetan Gohil <chetan.gohil@psych.ox.ac.uk> cgohil <cgohil@hbaws45.ohba.ox.ac.uk>
+Andrew Quinn <andrew.quinn@psych.ox.ac.uk> Andrew Quinn <aquinn501@gmail.com>
+Andrew Quinn <andrew.quinn@psych.ox.ac.uk> AJQuinn <AJQuinn@users.noreply.github.com>
+Andrew Quinn <andrew.quinn@psych.ox.ac.uk> Andrew Quinn (Psychology) <quinna@bear-pg0105u03b.bear.cluster>
+Andrew Quinn <andrew.quinn@psych.ox.ac.uk> Andrew Quinn (Psychology) <quinna@bear-pg0206u03b.bear.cluster>
+Andrew Quinn <andrew.quinn@psych.ox.ac.uk> Andrew Quinn (Psychology) <quinna@bear-pg0210u31a.bear.cluster>
+Mark Woolrich <woolrich@fmrib.ox.ac.uk> woolrich <woolrich@fmrib.ox.ac.uk>
+Mark Woolrich <woolrich@fmrib.ox.ac.uk> woolrich <woolrich>
+Rob Seymour <robbyseymour@gmail.com> Robert Seymour <robbyseymour@gmail.com>
+Sungjun Cho <sungjun.cho@psych.ox.ac.uk> scho97 <sungjun.cho@psych.ox.ac.uk>
+Sungjun Cho <sungjun.cho@psych.ox.ac.uk> scho97 <sungjun.cho@ndcn.ox.ac.uk>
+Sungjun Cho <sungjun.cho@psych.ox.ac.uk> SungJun Cho <sungjun.cho@ndcn.ox.ac.uk>
+Hongyu Qian <qhy960729@gmail.com> Hongyu Qian <92574797+HQian96@users.noreply.github.com>
+Hongyu Qian <qhy960729@gmail.com> HQian96 <qhy960729@gmail.com>
+Marco Fabus <marco.fabus@ndcn.ox.ac.uk> marcoFabus <marco.fabus@ndcn.ox.ac.uk>
+Sven Braeutigam <91743051+sbraeut@users.noreply.github.com>
+Evan Roberts <evanr70@users.noreply.github.com>
+Miguel Farinha <mf.farinha@hotmail.com>

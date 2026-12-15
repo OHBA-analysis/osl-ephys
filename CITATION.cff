@@ -1,10 +1,7 @@
-cff-version: 2.4.0
+cff-version: 1.2.0
 message: "If you use this software, please cite the software itself, as well as the paper listed in the preferred-citation field. osl-ephys is based on MNE-Python and the Source Recon module on FSL/FreeSurfer. Please cite these packages appropriately."
-title: "osl-ephys"
-version: 2.4.0
-date-released: "2025-09-28"
-commit: 2201385db8ed1f238b36361b6ea864d342c2293f
-doi: 10.5281/zenodo.6875060
+title: "OHBA Software Library: Electrophysiological Data Analysis Toolbox"
+doi: 10.5281/zenodo.23543782
 keywords:
   - MEG
   - magnetoencephalography
@@ -14,28 +11,46 @@ keywords:
   - neuroimaging
   - data analysis
 authors:
-  - family-names: Quinn
-    given-names: Andrew J.
-    orcid: https://orcid.org/0000-0003-2267-9897
-  - family-names: van Es
-    given-names: Mats W.J.
-    orcid: https://orcid.org/0000-0002-7133-509X
   - family-names: Gohil
     given-names: Chetan
     orcid: https://orcid.org/0000-0002-0888-1207
+  - family-names: van Es
+    given-names: Mats W.J.
+    orcid: https://orcid.org/0000-0002-7133-509X
+  - family-names: Quinn
+    given-names: Andrew J.
+    orcid: https://orcid.org/0000-0003-2267-9897
   - family-names: Woolrich
     given-names: Mark W.
     orcid: https://orcid.org/0000-0001-8460-8854
+  - family-names: Seymour
+    given-names: Rob
+  - family-names: Qian
+    given-names: Hongyu
+  - family-names: Cho
+    given-names: Sungjun
+  - family-names: Zhang
+    given-names: Jize
+  - family-names: Csaky
+    given-names: Richard
+  - family-names: Ritz
+    given-names: Harrison
+  - family-names: Braeutigam
+    given-names: Sven
+  - family-names: Fabus
+    given-names: Marco
+  - family-names: Farinha
+    given-names: Miguel
+  - family-names: Roberts
+    given-names: Evan
 preferred-citation:
   title: "osl-ephys: a Python toolbox for the analysis of electrophysiology data"
   journal: "Frontiers in Neuroscience"
   type: article
   year: 2025
   volume: 19
-  issue: 
   start: 1522675
-  end: 
-  doi: https://doi.org/10.3389/fnins.2025.1522675
+  doi: 10.3389/fnins.2025.1522675
   authors:
   - family-names: van Es
     given-names: Mats W.J.

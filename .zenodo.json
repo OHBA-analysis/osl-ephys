@@ -1,0 +1,71 @@
+{
+  "title": "OHBA Software Library: Electrophysiological Data Analysis Toolbox",
+  "upload_type": "software",
+  "description": "<p>osl-ephys (the OHBA Software Library for electrophysiological data) is a Python toolbox for the analysis of M/EEG data, built on MNE-Python: preprocessing, coregistration and source reconstruction, parcellation, sign flipping and statistics, from one config, with a QC report.</p>",
+  "creators": [
+    {
+      "name": "Gohil, Chetan",
+      "orcid": "0000-0002-0888-1207"
+    },
+    {
+      "name": "van Es, Mats W.J.",
+      "orcid": "0000-0002-7133-509X"
+    },
+    {
+      "name": "Quinn, Andrew J.",
+      "orcid": "0000-0003-2267-9897"
+    },
+    {
+      "name": "Woolrich, Mark W.",
+      "orcid": "0000-0001-8460-8854"
+    },
+    {
+      "name": "Seymour, Rob"
+    },
+    {
+      "name": "Qian, Hongyu"
+    },
+    {
+      "name": "Cho, Sungjun"
+    },
+    {
+      "name": "Zhang, Jize"
+    },
+    {
+      "name": "Csaky, Richard"
+    },
+    {
+      "name": "Ritz, Harrison"
+    },
+    {
+      "name": "Braeutigam, Sven"
+    },
+    {
+      "name": "Fabus, Marco"
+    },
+    {
+      "name": "Farinha, Miguel"
+    },
+    {
+      "name": "Roberts, Evan"
+    }
+  ],
+  "keywords": [
+    "MEG",
+    "magnetoencephalography",
+    "EEG",
+    "electroencephalography",
+    "electrophysiology",
+    "neuroimaging",
+    "data analysis"
+  ],
+  "license": "Apache-2.0",
+  "related_identifiers": [
+    {
+      "identifier": "10.3389/fnins.2025.1522675",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ]
+}

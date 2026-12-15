@@ -1,13 +1,17 @@
 import os
-from dask.distributed import Client
 
-import osl_ephys
-
+from osl_ephys.pipeline import run_batch
+from osl_ephys.io import Study
 
 if __name__ == "__main__": 
-  client = Client(n_workers=16, threads_per_worker=1) # specify to enable parallel processing
-  basedir = "ds117"
+  basedir = "/Users/matsvanes/Data/wakeman_henson"
 
+  # The ICA is fitted with Picard and a fixed random_state, unlike the paper
+  # (FastICA with a random start): FastICA did not converge for about a third
+  # of the sessions, and its result then changed from run to run even with
+  # the same data and seed. Picard converges, and gives the same components
+  # every time, so that the analysis (and any list of components labeled
+  # by hand) can be reproduced.
   config = """
     meta:
       event_codes:
@@ -32,25 +36,32 @@ if __name__ == "__main__":
       - bad_segments: {segment_len: 500, picks: grad, mode: diff}
       - bad_channels: {picks: mag, significance_level: 0.1}
       - bad_channels: {picks: grad, significance_level: 0.1}
-      - ica_raw: {picks: meg, n_components: 40}
-      - ica_autoreject: {picks: meg, ecgmethod: correlation, eogmethod: correlation,
+      - ica_raw: {picks: meg, n_components: 40, method: picard, random_state: 42}
+      - ica_autoreject: {picks: meg, ecgmethod: ctps, eogmethod: correlation,
             eogthreshold: 0.35, apply: False}
       - interpolate_bads: {reset_bads: False}
       """
 
   # Study utils enables selection of existing paths using various wild cards
-  study = osl_ephys.utils.Study(os.path.join(basedir, "sub{sub_id}/MEG/run_{run_id}_raw.fif"))
-  inputs = sorted(study.get())
-  
-  # specify session names and output directory
-  subjects = [f"sub{i+1:03d}-run{j+1:02d}" for i in range(19) for j in range(6)]
+  study = Study(os.path.join(basedir, "sub{sub_id}/MEG/run_{run_id}_raw.fif"))
+
+  # The sessions: 6 runs of subjects 1-19, each a dict with an id and its raw file
+  sessions = [
+    {"id": f"sub{i:03d}-run{j:02d}", "raw_file": study.get(sub_id=f"{i:03d}", run_id=f"{j:02d}")[0]}
+    for i in range(1, 20)
+    for j in range(1, 7)
+  ]
+  print("Found {} sessions:".format(len(sessions)))
+
+  # The output directory. Each stage writes to its own folder in it: the
+  # preprocessed data, ICA and events to processed/preproc/<id>/, the logs to
+  # processed/logs/preproc/ and the QC report to processed/qc/report.html
   outdir = os.path.join(basedir, "processed")
 
-  osl_ephys.preprocessing.run_proc_batch(
+  run_batch(
     config,
-    inputs,
-    subjects,
+    sessions,
     outdir,
-    dask_client=True,
+    n_workers=6,
     random_seed=2280431064,
   )

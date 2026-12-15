@@ -1,68 +1,61 @@
 import os
-import numpy as np
-from dask.distributed import Client
-from osl_ephys import source_recon, utils
 
-source_recon.setup_fsl("~/fsl") # FSL needs to be installed
+from osl_ephys.pipeline import run_batch
+from osl_ephys.io import Study
+from osl_ephys.rhino import setup_fsl
 
-def fix_headshape_points(outdir, subject):
-    filenames = source_recon.rhino.get_coreg_filenames(outdir, subject)
-
-    # Load saved headshape and nasion files
-    hs = np.loadtxt(filenames["polhemus_headshape_file"])
-    nas = np.loadtxt(filenames["polhemus_nasion_file"])
-    lpa = np.loadtxt(filenames["polhemus_lpa_file"])
-    rpa = np.loadtxt(filenames["polhemus_rpa_file"])
-
-    # Remove headshape points on the nose
-    remove = np.logical_and(hs[1] > max(lpa[1], rpa[1]), hs[2] < nas[2])
-    hs = hs[:, ~remove]
-
-    # Overwrite headshape file
-    utils.logger.log_or_print(f"overwritting {filenames['polhemus_headshape_file']}")
-    np.savetxt(filenames["polhemus_headshape_file"], hs)
+# FSL needs to be installed (setup_fsl does not expand "~", hence expanduser)
+setup_fsl(os.path.expanduser("~/fsl"))
 
 if __name__ == "__main__":
-    utils.logger.set_up(level="INFO")
-    client = Client(n_workers=16, threads_per_worker=1)
+  basedir = "/Users/matsvanes/Data/wakeman_henson"
 
-    config = """
-        source_recon:
-        - extract_polhemus_from_info: {}
-        - fix_headshape_points: {}
-        - compute_surfaces:
-            include_nose: False
-        - coregister:
-            use_nose: False
-            use_headshape: True
-        - forward_model:
-            model: Single Layer
-        - beamform_and_parcellate:
-            freq_range: [1, 45]
-            chantypes: [mag, grad]
-            rank: {meg: 60}
-            parcellation_file: Glasser52_binary_space-MNI152NLin6_res-8x8x8.nii.gz
-            method: spatial_basis
-            orthogonalisation: symmetric
+  # The headshape points on the nose are removed before the coregistration,
+  # which does not use the nose (the paper's custom fix_headshape_points
+  # function is now the remove_stray_headshape_points step). The surfaces
+  # are extracted once per subject and shared by its six runs.
+  config = """
+    coreg:
+      - extract_surfaces: {include_nose: False}
+      - extract_fiducials_and_headshape: {}
+      - remove_stray_headshape_points: {nose: True, neck: False, far: False}
+      - coregister: {use_nose: False, use_headshape: True}
+    source_recon:
+      - forward_model: {model: Single Layer}
+      - beamform: {chantypes: [mag, grad], rank: {meg: 60}, frequency_range: [1, 45]}
+    parcellation:
+      - parcellate:
+          parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
+          orthogonalization: symmetric
     """
 
-    basedir = "ds117"
-    proc_dir = os.path.join(basedir, "processed")
+  # The structural MRI of each subject
+  smri = Study(os.path.join(basedir, "sub{sub_id}/anatomy/highres001.nii.gz"))
 
-    # Define inputs
-    subjects = [f"sub{i+1:03d}-run{j+1:02d}" for i in range(19) for j in range(6)]
-    preproc_files = sorted(utils.Study(os.path.join(proc_dir, "sub{sub_id}-    run{run_id}/sub{sub_id}-run{run_id}_preproc-raw.fif")).get())
-    smri_files = np.concatenate([[smri_file]*6 for smri_file in sorted(utils.Study(os.path.join(basedir, "sub{sub_id}/anatomy/highres001.nii.gz"))).get()])
+  # The sessions: the ids of 1_preprocessing.py, with the subject they belong
+  # to and its structural MRI. The preprocessed data is read from
+  # processed/preproc/<id>/<id>_preproc-raw.fif
+  sessions = [
+    {
+      "id": f"sub{i:03d}-run{j:02d}",
+      "subject": f"sub{i:03d}",
+      "smri_file": smri.get(sub_id=f"{i:03d}")[0],
+    }
+    for i in range(1, 20)
+    for j in range(1, 7)
+  ]
 
-    # Run source batch
-    source_recon.run_src_batch(
-        config,
-        outdir=proc_dir,
-        subjects=subjects,
-        preproc_files=preproc_files,
-        smri_files=smri_files,
-        extra_funcs=[fix_headshape_points],
-        dask_client=True,
-        random_seed=1392754308,
-    )
+  # Each stage writes to its own folder: the surfaces to
+  # processed/coreg/surfaces/<subject>/, the coregistration to
+  # processed/coreg/<id>/, the forward model and filters to
+  # processed/source_recon/<id>/ and the parcel time courses to
+  # processed/parcellation/<id>/<id>_atlas-Glasser52_desc-lcmvOrth_parc-raw.fif
+  outdir = os.path.join(basedir, "processed")
 
+  run_batch(
+    config,
+    sessions,
+    outdir,
+    n_workers=6,
+    random_seed=1392754308,
+  )
