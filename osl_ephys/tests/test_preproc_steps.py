@@ -108,3 +108,21 @@ def test_filtering_a_rectified_signal_warns(recordings, caplog):
     with caplog.at_level("WARNING", logger="osl_ephys"):
         run_chain({"preproc": [{"filter": {"l_freq": 1, "h_freq": 40}}]}, raw)
     assert "rectified" in caplog.text
+
+
+def test_set_montage_from_a_file_and_by_name(recordings):
+    from osl_ephys import files
+
+    config = f"""
+preproc:
+  - set_montage: {{montage: {files.test_data.eeg_montage}}}
+"""
+    raw = run_chain(config, recordings["eeg"])["raw"]
+    assert len(raw.info["dig"]) == 3 + 62
+
+    config = """
+preproc:
+  - set_montage: {montage: easycap-M1, on_missing: ignore}
+"""
+    raw = run_chain(config, recordings["eeg"])["raw"]
+    assert raw.get_montage() is not None

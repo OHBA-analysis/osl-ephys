@@ -110,3 +110,19 @@ preproc:
     assert not (outdir / "qc" / "ica_review" / id_ / "label.txt").exists()
     assert sessions_with_ica(outdir) == [id_]
     assert apply_review(outdir, id_).startswith("ok")
+
+
+def test_importing_the_package_keeps_the_matplotlib_backend():
+    """The ICA GUI chooses its interactive backend when it opens, not on import
+    (which broke inline plots in notebooks and headless workers)."""
+    import subprocess
+    import sys
+
+    code = (
+        "import matplotlib; matplotlib.use('Agg'); "
+        "import osl_ephys.preproc.ica; from osl_ephys.pipeline import run_batch; "
+        "print(matplotlib.get_backend())"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip().lower() == "agg"

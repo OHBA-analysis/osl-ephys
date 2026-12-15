@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import logging
+import os
 
 import mne
 import numpy as np
@@ -178,6 +179,23 @@ def set_channel_types(dataset, userargs):
     """MNE ``set_channel_types``; the options are the channel-to-type mapping."""
     _, obj = _target(dataset, userargs)
     obj.set_channel_types(userargs)
+    return dataset
+
+
+@step("preproc")
+def set_montage(dataset, userargs):
+    """Set the sensor positions. ``montage`` is the name of one of MNE's
+    standard montages (e.g. ``easycap-M1``) or a file of digitized positions:
+    a FIF file, or any format :func:`mne.channels.read_custom_montage`
+    reads. The other options go to MNE's ``set_montage``."""
+    _, obj = _target(dataset, userargs)
+    montage = userargs.pop("montage")
+    if isinstance(montage, str) and os.path.isfile(montage):
+        if montage.endswith(".fif"):
+            montage = mne.channels.read_dig_fif(montage, verbose="error")
+        else:
+            montage = mne.channels.read_custom_montage(montage)
+    obj.set_montage(montage, **userargs)
     return dataset
 
 

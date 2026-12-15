@@ -158,6 +158,8 @@ Which beamformer options should I use for EEG?
 
 Use ``forward_model: {model: Triple Layer}``, since EEG needs the scalp and skull surfaces as well as the brain, and ``beamform: {chantypes: eeg, rank: {eeg: <rank>}}`` with the rank of the data after referencing and any interpolation or ICA. ``reduce_rank`` then defaults to False: for MEG the weakest (radial) orientation of each dipole mostly carries noise and is removed from the lead field by default, but EEG is sensitive to all three orientations, so nothing is removed (see `the MNE-Python documentation <https://mne.tools/stable/generated/mne.beamformer.make_lcmv.html>`_ and section 3.3 of `Westner et al., 2022 <https://doi.org/10.1016/j.neuroimage.2021.118789>`_). Set ``reduce_rank`` explicitly to override the default for either modality.
 
+A recording without electrode positions gets them from the ``set_montage`` step, with a standard montage (``set_montage: {montage: easycap-M1}``) or a file of digitized positions (``set_montage: {montage: /path/to/positions.fif}``, or any format MNE reads); ``extract_fiducials_and_headshape: {include_eeg_as_headshape: true}`` then uses the electrodes for the coregistration. The beamformer needs the average reference as a projection (``set_eeg_reference: {ref_channels: average, projection: true}``), and the rank of the data is the number of channels minus one for the reference and one per interpolated channel. The forward model is for the EEG sensors when the data has no MEG channels.
+
 Which sign flipping method should I use?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

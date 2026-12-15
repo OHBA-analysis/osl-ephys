@@ -67,6 +67,8 @@ dependencies = [
     "parse",
     "pooch",
     "pyside6",
+    # The ICA method the docs recommend (ica_raw: {method: picard})
+    "python-picard",
     "pyvista",
     "pyvistaqt",
     "pyyaml",

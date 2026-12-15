@@ -94,7 +94,10 @@ def test_group_glm_on_parcels(parcel_sessions, tmp_path):
         "raw_file": str(tmp_path / "none.fif"),
     }
     outdir = tmp_path / "stats"
-    results = run_batch(CONFIG, parcel_sessions + [failing], outdir, qc_dir=False)
+    # Seeded: the permutation test must find the planted effect every run
+    results = run_batch(
+        CONFIG, parcel_sessions + [failing], outdir, qc_dir=False, random_seed=0
+    )
     status = {id_: s for id_, s, _, _ in results}
     assert status.pop("sub-05_run-01") == "failed"
     assert set(status.values()) == {"ok"}, results

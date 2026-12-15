@@ -8,8 +8,10 @@ from mne import channel_type
 
 import matplotlib
 
-# Force matplotlib to use an interactive backend:
-backends_to_try = [
+# The GUI needs an interactive backend. It is chosen when a window is opened,
+# not on import, so that importing the package leaves the backend of a
+# notebook or of a headless worker alone.
+_INTERACTIVE_BACKENDS = [
     "Qt5Agg",
     "QtAgg",
     "GTK3Agg",
@@ -20,12 +22,19 @@ backends_to_try = [
     "GTK4Cairo",
     "wxAgg",
 ]
-for backend in backends_to_try:
-    try:
-        matplotlib.use(backend, force=True)
-        break
-    except ImportError:
-        continue
+
+
+def _use_interactive_backend():
+    """Switch to the first interactive backend that imports, if the current
+    backend is not interactive."""
+    if matplotlib.get_backend().lower() in {b.lower() for b in _INTERACTIVE_BACKENDS}:
+        return
+    for backend in _INTERACTIVE_BACKENDS:
+        try:
+            matplotlib.use(backend, force=True)
+            return
+        except ImportError:
+            continue
 
 
 # Configure logging
@@ -120,6 +129,8 @@ def plot_ica(
         message=".*This figure was using a layout engine that is incompatible with subplots_adjust.*",
     )
 
+    if show:
+        _use_interactive_backend()
     exclude = ica.exclude
     picks = _picks_to_idx(ica.n_components_, picks, "all")
 
