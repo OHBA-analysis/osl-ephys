@@ -4,6 +4,8 @@ sphinx
 sphinx-gallery
 sphinx-autoapi
 sphinx-sitemap
+sphinx-design
+sphinx-reredirects
 pydata-sphinx-theme
 
 -e .

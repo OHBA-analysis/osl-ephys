@@ -52,7 +52,7 @@ sessions = [
 run_batch(config, sessions, "derivatives", n_workers=2)
 ```
 
-The same run from the terminal, with the sessions in a CSV file: `osl-ephys run config.yml sessions.csv derivatives --n-workers 2`. The parcel time courses end up in `derivatives/<id>/`, the report in `derivatives/qc/report.html`.
+The same run from the terminal, with the sessions in a CSV file: `osl-ephys run config.yml sessions.csv derivatives --n-workers 2`. The parcel time courses end up in `derivatives/parcellation/<id>/`, the report in `derivatives/qc/report.html`.
 
 ## Installation
 

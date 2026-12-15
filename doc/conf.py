@@ -23,6 +23,13 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 # Add any Sphinx extension module names here, as strings. They can be extensions
 # coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
+intersphinx_mapping = {
+    "mne": ("https://mne.tools/stable", None),
+    "numpy": ("https://numpy.org/doc/stable", None),
+    "scipy": ("https://docs.scipy.org/doc/scipy", None),
+}
+intersphinx_timeout = 30
+
 extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.todo",
@@ -35,7 +42,14 @@ extensions = [
     "sphinx_gallery.gen_gallery",
     "autoapi.extension",
     "sphinx_sitemap",
+    "sphinx_design",
+    "sphinx_reredirects",
 ]
+
+# Pages that moved
+redirects = {
+    "documentation": "getting_started.html",
+}
 
 autodoc_typehints = "description"
 
@@ -95,20 +109,33 @@ sitemap_url_scheme = "{link}"
 # Extra files to copy to the root of the documentation site
 html_extra_path = ["llms.txt"]
 
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]
+# Keeps the left sidebar collapsed across pages once the reader collapses it
+html_js_files = ["sidebar-state.js"]
+
 html_theme_options = {
     "github_url": "https://github.com/OHBA-analysis/osl-ephys",
-    "show_nav_level": 2,
-    "logo": {"text": "OSL Ephys"},
+    "show_nav_level": 1,
+    "header_links_before_dropdown": 6,
+    "logo": {"text": "osl-ephys"},
+    "secondary_sidebar_items": {"**": ["page-toc"]},
 }
 
-# Remove "Section Navigation"
+# Remove the left "Section Navigation" sidebar on pages that are a section by
+# themselves. The Tutorials and API Reference sections keep it.
 html_sidebars = {
+    "index": [],
     "install": [],
     "getting_started": [],
-    "documentation": [],
-    "tutorials_build/*": [],
+    "pipeline": [],
     "faq": [],
+    "coming_from_v2": [],
+    "contributing": [],
 }
+
+# Show e.g. "run_batch()" in a page's table of contents, not "osl_ephys.pipeline.run_batch()"
+toc_object_entries_show_parents = "hide"
 
 # Remove "This Page; Show Source"
 html_show_sourcelink = False

@@ -1,12 +1,7 @@
-Welcome to the osl tutorials
-============================
-
-The following tutorials illustrate basic usage and analysis that can be done with osl.
-For the tutorials we will use the publicly available multimodal dataset (Wakeman & Henson, 2014). 
-This dataset contains simultaneous MEG, EEG, (and fMRI) data from 19 subjects (6 sessions each) 
-performing a simple visual task. Subject were watching pictures of famous, unfamiliar, and scrambled
-faces. They had to indicate whether the picture was symettrical or not.
-
-
-Preprocessing
+All tutorials
 =============
+
+Every tutorial, in order. The tutorials use the publicly available multimodal
+dataset of Wakeman & Henson (2015): simultaneous MEG and EEG from 19 subjects
+(6 sessions each) watching pictures of famous, unfamiliar and scrambled faces.
+See :doc:`Tutorials <../tutorials>` for the tutorials by topic.
