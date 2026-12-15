@@ -14,7 +14,7 @@ OSL Electrophysiology Toolbox
 
 .. rst-class:: lead
 
-   A Python toolbox for analyzing electrophysiological data (MEG, EEG and OPM), from the raw recording to parcellated source-space time courses: one config for the whole pipeline, run in parallel over a dataset, with a quality control report and a record of how every file was made. It builds on `MNE-Python <https://mne.tools>`_.
+   A Python toolbox for analyzing electrophysiological data (MEG, EEG and OPM), from the raw recording to parcellated source-space time courses: one config for the whole pipeline, run in parallel over a dataset, with a quality control report and a record of how every file was made. It builds on `MNE-Python <https://mne.tools>`_. Used osl-ephys 2 before? See :doc:`coming_from_v2`.
 
 .. grid:: 1 2 3 3
    :gutter: 3
@@ -49,12 +49,6 @@ OSL Electrophysiology Toolbox
 
       Common questions on the config, preprocessing, coregistration, source reconstruction and parcellation.
 
-   .. grid-item-card:: :octicon:`arrow-switch` Coming from osl-ephys 2
-      :link: coming_from_v2
-      :link-type: doc
-
-      What changed in version 3, where things went, and how to move an analysis across.
-
    .. grid-item-card:: :octicon:`code` API Reference
       :link: autoapi/osl_ephys/index
       :link-type: doc
@@ -83,6 +77,5 @@ osl-ephys is developed by the Oxford Centre for Human Brain Activity (OHBA) Meth
    How the Pipeline Works <pipeline>
    Tutorials <tutorials>
    FAQ <faq>
-   Coming from osl-ephys 2 <coming_from_v2>
    Contributing <contributing>
    API Reference <autoapi/osl_ephys/index>

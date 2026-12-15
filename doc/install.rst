@@ -30,6 +30,8 @@ Then download the file and create the environment from it. This fills your platf
     conda activate osle
     rm "$platform.yml"
 
+Activate the environment with :code:`conda activate osle` in every new terminal. If that fails with a :code:`conda init` error inside a job on a cluster, use :code:`source activate osle` instead.
+
 Check the installation with :code:`osl-ephys check`, which imports the package, reports the versions of its main dependencies and runs a short preprocessing chain on a test recording.
 
 Pip installation
