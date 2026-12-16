@@ -84,3 +84,40 @@ def beamform(dataset, userargs):
         except Exception as e:
             logger.warning(f"The beamformer QC was not saved: {e}")
     return dataset
+
+
+@step("source_recon")
+def beamform_eyes(dataset, userargs):
+    """The horizontal and vertical activity of each eye, reconstructed from
+    the MEG with the session's LCMV filters (made by ``beamform``), saved as
+    ``eog`` channels in ``<id>_eyes-raw.fif`` (see
+    :meth:`osl_ephys.pipeline.layout.Layout.eyes_file`). Bad segments are
+    zeros, as in a parcel file.
+
+    Options: those of
+    :func:`osl_ephys.source_recon.beamforming.eye_time_courses`
+    (``head_model``, ``reg``, ``reject_by_annotation``) and ``extra_chans``
+    (``stim`` by default), the channel types copied from the sensor data.
+    ``eyes: true`` in ``parcellate`` adds the same channels to the parcel
+    file.
+    """
+    import mne
+
+    from osl_ephys.parcellation.parcellation import convert_to_mne_raw
+    from osl_ephys.source_recon.beamforming.eyes import EYE_CHANNELS
+
+    session = Session.from_dataset(dataset)
+    extra_chans = userargs.pop("extra_chans", "stim")
+    data = mne.io.read_raw_fif(session.preproc_file, preload=True, verbose=False)
+    eye_raw = convert_to_mne_raw(
+        beamforming.eye_time_courses(session, data, **userargs),
+        data,
+        ch_names=EYE_CHANNELS,
+        extra_chans=extra_chans,
+    )
+    eye_raw.set_channel_types({ch: "eog" for ch in EYE_CHANNELS})
+    eyes_file = dataset["paths"]["eyes_file"]
+    eyes_file.parent.mkdir(parents=True, exist_ok=True)
+    eye_raw.save(str(eyes_file), overwrite=True, verbose=False)
+    dataset.setdefault("outputs", {})["eyes"] = str(eyes_file)
+    return dataset

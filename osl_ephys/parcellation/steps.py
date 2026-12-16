@@ -42,8 +42,8 @@ def parcellate(dataset, userargs):
 
     ``eyes: true`` adds the horizontal and vertical activity of each eye,
     reconstructed from the MEG, as ``eog`` channels after the parcels (see
-    :func:`osl_ephys.source_recon.beamforming.eye_time_courses`, whose
-    options it also takes, e.g. ``eyes: {head_model: bem}``). It needs
+    :func:`osl_ephys.source_recon.steps.beamform_eyes`, whose options it
+    also takes, e.g. ``eyes: {head_model: bem}``). It needs
     ``source_method: lcmv`` on the RHINO route.
     """
     session = Session.from_dataset(dataset)

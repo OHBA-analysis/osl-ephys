@@ -381,6 +381,12 @@ class Layout:
             / f"{session['id']}_{'_'.join(entities)}_parc-raw.fif"
         )
 
+    def eyes_file(self, session, stage) -> Path:
+        """The eye time courses a source_recon stage writes for a session
+        (see :func:`osl_ephys.source_recon.steps.beamform_eyes`):
+        ``source_recon/<id>/<id>_eyes-raw.fif``."""
+        return self.session_dir(session, stage) / f"{session['id']}_eyes-raw.fif"
+
     def flipped_file(self, parc_file, stage=None, session=None) -> Path:
         """Where the sign-flipped version of a data file goes: next to the
         original, with ``Sflip`` added to its ``desc``
@@ -459,7 +465,8 @@ class Layout:
             forward model and filters it uses (``surfaces_dir``,
             ``freesurfer_dir``, ``coreg_dir``, ``forward_dir``, ``src_dir``); the data it reads
             (``input_file``) and the data it writes (``preproc_file`` for a
-            preproc stage, ``parc_file`` for a parcellation stage); for a
+            preproc stage, ``eyes_file`` for a source_recon stage,
+            ``parc_file`` for a parcellation stage); for a
             preproc stage, ``review_dir`` for ICA review pages and
             ``ica_label_file`` and ``bad_segments_file`` for the review's
             decisions. For a
@@ -490,6 +497,8 @@ class Layout:
             )
         else:
             paths["preproc_file"] = paths["input_file"]
+        if stage.section == "source_recon":
+            paths["eyes_file"] = self.eyes_file(session, stage)
         if stage.section == "parcellation":
             paths["parc_file"] = self.parc_file(session, stage)
         return paths

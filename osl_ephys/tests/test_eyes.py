@@ -33,10 +33,10 @@ coreg:
   - coregister: {use_nose: false, allow_mri_scaling: true}
 source_recon:
   - forward_model: {model: Single Layer, gridstep: 12}
+  - beamform: {chantypes: [mag, grad], rank: {meg: 60}}
+  - beamform_eyes: {}
 parcellation:
-  - beamform_and_parcellate:
-      chantypes: [mag, grad]
-      rank: {meg: 60}
+  - parcellate:
       parcellation_file: atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz
       orthogonalization: symmetric
       eyes: true
@@ -73,6 +73,18 @@ def test_parcel_file_has_the_eyes_after_the_parcels(outdir):
     # Parcel steps (e.g. sign flipping) leave the eyes out
     assert data_picks(raw.info) == [f"parcel_{i}" for i in range(52)]
     assert get_parcellation(raw.info)["eyes"] is True
+
+
+def test_beamform_eyes_writes_the_eyes_of_the_parcel_file(outdir):
+    (parc_file,) = (outdir / "parcellation").rglob("*_parc-raw.fif")
+    eyes_file = outdir / "source_recon" / "elekta" / "elekta_eyes-raw.fif"
+    parc = mne.io.read_raw_fif(parc_file, verbose=False)
+    eyes = mne.io.read_raw_fif(eyes_file, verbose=False)
+    assert eyes.get_channel_types(picks=EYE_CHANNELS) == ["eog"] * 4
+    assert eyes.n_times == parc.n_times
+    np.testing.assert_allclose(
+        eyes.get_data(picks=EYE_CHANNELS), parc.get_data(picks=EYE_CHANNELS)
+    )
 
 
 @pytest.mark.parametrize("head_model", ["sphere", "bem"])

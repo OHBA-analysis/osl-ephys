@@ -582,6 +582,13 @@ class BIDSLayout(Layout):
             / f"{self.stem(session)}_{'_'.join(entities)}_{self.datatype_of(session)}.fif"
         )
 
+    def eyes_file(self, session, stage) -> Path:
+        repeated = stage.name if stage.name != "source_recon" else None
+        return (
+            self.data_dir(session)
+            / f"{self.stem(session)}_desc-{_camel('eyes', repeated)}_{self.datatype_of(session)}.fif"
+        )
+
     # Group stages
 
     def group_outbase(self, stage, unit=None, by=None, values=None) -> str:
