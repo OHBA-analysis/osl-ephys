@@ -126,3 +126,50 @@ def test_importing_the_package_keeps_the_matplotlib_backend():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().lower() == "agg"
+
+
+def test_the_gui_opens_and_a_new_label_replaces_the_old(run):
+    """The review window draws with current MNE and NumPy, and labeling a
+    component a second time replaces its first label."""
+    from types import SimpleNamespace
+
+    from osl_ephys.preproc.ica.gui import plot_ica
+
+    _, raw, ica = run
+    fig = plot_ica(ica, raw, show=False, stop=5)
+    # What a click on the component's trace does
+    fig.mne.info["bads"].append(ica._ica_names[2])
+    for key in ("3", "5"):  # labeled emg, then other
+        fig._keypress(SimpleNamespace(key=key, inaxes=None, x=0, y=0))
+    fig._close(None)
+    assert ica.exclude == [2]
+    assert {k: list(v) for k, v in ica.labels_.items() if len(v)} == {
+        "other/manual": [2]
+    }
+
+
+def test_the_data_is_found_in_the_output_directory_given(
+    run, tmp_path_factory, monkeypatch
+):
+    """The record keeps output paths as the run gave them (relative to where
+    it ran). Reviewed from elsewhere, or as a copy, the run's own data is
+    used: not a missing file, nor the original run's."""
+    import json
+
+    from osl_ephys.preproc.ica.files import session_files
+
+    outdir, raw, _ = run
+    recorded = "first_run/preproc/elekta/elekta_preproc-raw.fif"
+    (outdir / "provenance").mkdir()
+    (outdir / "provenance" / "elekta.json").write_text(
+        json.dumps([{"section": "preproc", "outputs": {"raw": recorded}}])
+    )
+    own = outdir / "preproc" / "elekta" / "elekta_preproc-raw.fif"
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    monkeypatch.chdir(elsewhere)
+    assert session_files(outdir, "elekta")[0] == own
+    # A copy whose original is still where the record points
+    original = elsewhere / recorded
+    original.parent.mkdir(parents=True)
+    raw.save(original, verbose=False)
+    assert session_files(outdir, "elekta")[0] == own

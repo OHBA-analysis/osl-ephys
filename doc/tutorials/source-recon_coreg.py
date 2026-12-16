@@ -86,7 +86,7 @@ def get_data(name):
     print('Data will be in directory {}'.format(os.getcwd()))
     if os.path.exists(f"{name}"):
         return f"{name} already downloaded. Skipping.."
-    os.system(f"osf -p zxb6c fetch SourceRecon/data/{name}.zip")
+    os.system(f"osf -p zxb6c fetch Data/3.SourceRecon/{name}.zip")
     os.system(f"unzip -o {name}.zip")
     os.remove(f"{name}.zip")
     return f"Data downloaded to: {name}"

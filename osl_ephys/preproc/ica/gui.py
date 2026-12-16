@@ -338,6 +338,8 @@ def _plot_sources(
         scrollbars_visible=show_scrollbars,
         scalebars_visible=False,
         window_title=title,
+        # annotations whose description matches are shown (MNE >= 1.13)
+        annotation_regex=".*",
     )
     if is_epo:
         params.update(
@@ -867,7 +869,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
                 label.set_color(color)
         # decim
         decim = np.ones_like(picks)
-        data_picks_mask = np.in1d(picks, self.mne.picks_data)
+        data_picks_mask = np.isin(picks, self.mne.picks_data)
         decim[data_picks_mask] = self.mne.decim
         # decim can vary by channel type, so compute different `times` vectors
         decim_times = {
@@ -895,7 +897,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
             epoch_ix = np.arange(epoch_ix[0], epoch_ix[1])
             epoch_nums = self.mne.inst.selection[epoch_ix[0] : epoch_ix[-1] + 1]
             visible_bad_epochs = epoch_nums[
-                np.in1d(epoch_nums, self.mne.bad_epochs).nonzero()
+                np.isin(epoch_nums, self.mne.bad_epochs).nonzero()
             ]
             while len(self.mne.epoch_traces):
                 _trace = self.mne.epoch_traces.pop(-1)
@@ -1112,6 +1114,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
         n_topos = len(picks)
 
         for i, ch_type in enumerate(chtypes):
+            titled = False
             for j in range(n_topos):
                 ax = ax_topo[i, j]
                 ax.clear()
@@ -1120,8 +1123,6 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
                 row_idx = picks[j]
                 # skip the EOG/ECG rows reliably
                 if _is_extra(row_idx):
-                    if j == 0:
-                        ax.set_title(f"{ch_type}")
                     continue
 
                 # map displayed row -> component index via name
@@ -1130,8 +1131,6 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
                     comp_idx = self.mne.ica._ica_names.index(ch_name)
                 except ValueError:
                     # not an ICA component (defensive)
-                    if j == 0:
-                        ax.set_title(f"{ch_type}")
                     continue
 
                 _plot_ica_topomap(
@@ -1153,10 +1152,9 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
                     allow_ref_meg=False,
                     sphere=None,
                 )
-                if j == 0:
-                    ax.set_title(f"{ch_type}")
-                else:
-                    ax.set_title("")
+                # The sensor type over the first map of each column
+                ax.set_title("" if titled else ch_type)
+                titled = True
 
     def _keypress(self, event):
         from mne.viz.utils import _events_off
@@ -1304,7 +1302,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
             self._toggle_time_format()
         # OSL ADDITION: labeling artifact type of bad components
         elif str(key).isnumeric() and (
-            int(key) in range(len(self.mne.bad_labels_list) + 1)
+            int(key) in range(1, len(self.mne.bad_labels_list) + 1)
         ):
             if (
                 len(self.mne.info["bads"]) > 0
@@ -1313,24 +1311,12 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
                 last_bad_component = self.mne.ica._ica_names.index(
                     self.mne.info["bads"][-1]
                 )
-                all_labels = list(self.mne.ica.labels_.keys())
 
-                # first remove from a the key it was in before, if applicable:
-                if (
-                    len(list(self.mne.ica.labels_.values())) > 0
-                    and last_bad_component in list(self.mne.ica.labels_.values())[0]
-                ):
-                    ix = np.where(
-                        [
-                            last_bad_component in self.mne.ica.labels_[k]
-                            for k in self.mne.ica.labels_.keys()
-                        ]
-                    )[0]
-                    for ixx in ix:
-                        lbl = all_labels[ix]
-                        self.mne.ica.labels_[lbl] = np.setdiff1d(
-                            self.mne.ica.labels_[lbl], last_bad_component
-                        )
+                # The new label replaces any the component had before
+                for lbl in self.mne.ica.labels_:
+                    self.mne.ica.labels_[lbl] = [
+                        c for c in self.mne.ica.labels_[lbl] if c != last_bad_component
+                    ]
 
                 # create label based on label list and put it into MNE style
                 tmp_label = self.mne.bad_labels_list[int(key) - 1]
@@ -1424,7 +1410,7 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
 
         # write out bad epochs (after converting epoch numbers to indices)
         if self.mne.instance_type == "epochs":
-            bad_ixs = np.in1d(self.mne.inst.selection, self.mne.bad_epochs).nonzero()[0]
+            bad_ixs = np.isin(self.mne.inst.selection, self.mne.bad_epochs).nonzero()[0]
             self.mne.inst.drop(bad_ixs)
         # write bad channels back to instance (don't do this for proj;
         # proj checkboxes are for viz only and shouldn't modify the instance)

@@ -40,7 +40,7 @@ def get_data(name, basedir):
     localname = os.path.join(basedir, name)
     if os.path.exists(localname):
         return f"{localname} already downloaded. Skipping.."
-    os.system(f"osf -p zxb6c fetch '2.GeneralLinearModelling/{name}' {localname}")
+    os.system(f"osf -p zxb6c fetch 'old/2.GeneralLinearModelling/{name}' {localname}")
     if localname.endswith('.zip'):
         os.system(f"unzip -o {localname}.zip")
         os.remove(f"{localname}.zip")

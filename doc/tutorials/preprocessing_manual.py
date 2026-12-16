@@ -7,7 +7,7 @@ In this tutorial we will build a preprocessing pipeline using functions from MNE
 From our experience, preprocessing pipelines are rarely directly generalizable between different datasets. This can be due to different study designs, different sources of noise, different study populations, etc. As such, we recommend to always interact with your data initially. 
 This can for example be done by applying preprocessing steps one by one and visualizing the data each time to see what effects every step has on your data. In this section we will do just that; starting from the raw data.
 
-**Note**: the data we'll use has already had a MaxFilter applied to it. MaxFilter is Elekta licensed software, and is also only needed for Elekta/Megin data. It is used to remove external noise (e.g., environmental noise) and do head movement compensation. 
+**Note**: the data we'll use has not had a MaxFilter applied to it; the :doc:`ICA tutorial <preprocessing_ica>` uses MaxFiltered data. MaxFilter is Elekta licensed software, and is also only needed for Elekta/Megin data. It is used to remove external noise (e.g., environmental noise) and do head movement compensation. 
 Maxfilter uses some extra reference sensors in the MEG together with Signal Space Separation (SSS) to achieve this. MaxFilter has various settings, which we will not go into here, but osl-ephys does have a `wrapper <https://osl-ephys.readthedocs.io/en/latest/autoapi/osl_ephys/maxfilter/index.html>`_ for the 
 Elekta software with some explanations of settings. Furthermore, `MNE-Python also has a maxfilter that doesn't require a license <https://mne.tools/stable/generated/mne.preprocessing.maxwell_filter.html>`_. Besides these references, also have a look at the 
 `MaxFilter user manual <https://ohba-analysis.github.io/osl-docs/downloads/maxfilter_user_guide.pdf>`_ and at `these guidelines <https://lsr-wiki-01.mrc-cbu.cam.ac.uk/meg/maxpreproc>`_).
@@ -51,9 +51,10 @@ def get_data(name):
     extension = "fif"
     if any(Path(name).glob(f"*.{extension.lstrip('.')}")):
         return pprint(f"{name} already downloaded. Skipping..")
-    os.system(f"osf -p zxb6c fetch '1.Preprocessing/data/data.zip'")
-    os.system(f"unzip -o {name}/data.zip")
-    os.remove(f"{name}/data.zip")
+    zipname = os.path.join(basedir, "data.zip")
+    os.system(f"osf -p zxb6c fetch Data/1.Preprocessing/data.zip {zipname}")
+    os.system(f"unzip -o {zipname} -d {basedir}")
+    os.remove(zipname)
     return pprint(f"Data downloaded to: {name}")
 
 # Download the dataset (~2.2 GB)
@@ -297,7 +298,7 @@ fig = raw_badchan.plot(duration=100, n_channels=50)
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 # As we can see in the data browser, there are still some sources of high variance present in the data. Channel MEG0143 has a strong rhythmic spiking present, and there are other high variance transient events. The former is most likely due to cardiac activity (the heart contains an electrical pacemaker, and is also a muscle), which has a strong effect on the MEG signal (less so in EEG). Since this is a regular signal that is present in many channels, removing it with bad segment/channel detection is unfeasible. Instead, Independent Component Analysis is a common technique for removing this type of noise.
 # Similarly, eye blink and saccades have a big influence on the MEG (and EEG) data. Again due to eye muscle activity, but also because the eye itself is polarized (the cornea is net positive, and the retina net negative), and thus moving the eye changes the magnetic field.
-# When running ICA, it is recommended to have a high pass filter beforehand, because ICA doesn't work well when there are slow drifts in the signal. A 1 Hz high pass is thus used below (see here fore more info). Further, we have to specify the amount of components. MaxFilter effectively reduces the rank of our data from 306 (i.e. all MEG channels) to about ~70 (when we used the default options). It doesn't make sense to look at more components than that.
+# When running ICA, it is recommended to have a high pass filter beforehand, because ICA doesn't work well when there are slow drifts in the signal. A 1 Hz high pass is thus used below (see here fore more info). Further, we have to specify the amount of components. This data has not been MaxFiltered, so its rank is 306 (all MEG channels), and we fit 64 components. After MaxFilter the rank is only about 70, and it doesn't make sense to fit more components than that (see the :doc:`ICA tutorial <preprocessing_ica>`).
 # We can fit ICA using the following two lines (This takes a couple of minutes to run though (of course ``random_state=42`` is not essential!).
 
 ica = mne.preprocessing.ICA(n_components=64, random_state=42)

@@ -91,7 +91,7 @@ def apply_review(outdir, id, exclude=None, run=1, purge=False):
         record_review(raw.info, ica.exclude)
         raw.save(preproc_file, overwrite=True, verbose=False)
         ica.save(ica_file, overwrite=True, verbose=False)
-        message = f"ok: removed {len(ica.exclude)} components {sorted(ica.exclude)}"
+        message = f"ok: removed {len(ica.exclude)} components {sorted(int(c) for c in ica.exclude)}"
     logger.info(f"{id}: {message}")
     session_qc = qc_dir / "preproc" / id
     if session_qc.is_dir():

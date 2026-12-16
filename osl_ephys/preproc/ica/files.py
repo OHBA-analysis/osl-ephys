@@ -19,6 +19,24 @@ def _session(layout, id):
     return recorded_session(layout, id) | {"id": id}
 
 
+def _in_outdir(path, outdir):
+    """A recorded output path, found under the output directory.
+
+    The record keeps paths as the run gave them (e.g. relative to where it
+    ran), so for a run reviewed from another directory, or copied, the
+    recorded path would miss the file or point at another run's. The file
+    is looked for under ``outdir`` by the end of its path, longest first;
+    the recorded path is the fallback.
+    """
+    path = Path(path)
+    parts = path.parts
+    for k in range(1 if path.is_absolute() else 0, len(parts)):
+        candidate = Path(outdir) / Path(*parts[k:])
+        if candidate.exists():
+            return candidate
+    return path
+
+
 def session_files(outdir, id):
     """The preprocessed file of a session and its QC directory."""
     layout = make_layout(outdir)
@@ -27,9 +45,11 @@ def session_files(outdir, id):
         provenance.stage_of(e): e.get("outputs") or {}
         for e in provenance.read_records(layout.record_file(session))
     }
-    preproc_file = Path(
-        recorded.get("preproc", {}).get("raw")
-        or layout.preproc_file(session, "preproc")
+    raw = recorded.get("preproc", {}).get("raw")
+    preproc_file = (
+        _in_outdir(raw, outdir)
+        if raw
+        else Path(layout.preproc_file(session, "preproc"))
     )
     if not preproc_file.exists():
         raise FileNotFoundError(f"No preprocessed data for '{id}': {preproc_file}")

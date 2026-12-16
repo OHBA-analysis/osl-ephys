@@ -36,6 +36,12 @@ From the raw recording to clean sensor data: filtering, bad segments and channel
 
       A config over a dataset, in parallel, with a log per session and the report.
 
+   .. grid-item-card:: Removing eye and heart artifacts with ICA
+      :link: tutorials_build/preprocessing_ica
+      :link-type: doc
+
+      Choosing the number of components, finding the artifacts, what they look like, and checking the result.
+
 Simultaneous EEG-fMRI
 ---------------------
 
