@@ -101,7 +101,9 @@ def eye_time_courses(
     # SSP projectors, as it does for the data)
     whitener = filters["whitener"]
     L = whitener @ _eye_leadfields(session, filters["ch_names"], head_model)
-    data_cov = mne.pick_channels_cov(filters["data_cov"], include=filters["ch_names"])
+    data_cov = mne.pick_channels_cov(
+        filters["data_cov"], include=filters["ch_names"], ordered=True
+    )
     C = whitener @ data_cov._get_square() @ whitener.T
     C_inv, _, _ = _reg_pinv(C, reg, filters["rank"])
 

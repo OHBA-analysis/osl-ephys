@@ -41,10 +41,12 @@ def parcellate(dataset, userargs):
     ``pick_ori``.
 
     ``eyes: true`` adds the horizontal and vertical activity of each eye,
-    reconstructed from the MEG, as ``eog`` channels after the parcels (see
-    :func:`osl_ephys.source_recon.steps.beamform_eyes`, whose options it
-    also takes, e.g. ``eyes: {head_model: bem}``). It needs
-    ``source_method: lcmv`` on the RHINO route.
+    reconstructed from the MEG, as ``eog`` channels after the parcels, as
+    :func:`osl_ephys.source_recon.steps.beamform_eyes` does in a file of their
+    own. ``eyes`` also takes the options of
+    :func:`osl_ephys.source_recon.beamforming.eye_time_courses`, e.g.
+    ``eyes: {head_model: bem}``. It needs ``source_method: lcmv`` on the
+    RHINO route.
     """
     session = Session.from_dataset(dataset)
     source_method = str(userargs.pop("source_method", "lcmv")).lower()
@@ -99,12 +101,11 @@ def parcellate(dataset, userargs):
     parc_file.parent.mkdir(parents=True, exist_ok=True)
     n_parcels = parcel_data.shape[0]
     if eyes:
-        eye_data = eye_time_courses(
-            session,
-            data,
-            reject_by_annotation=userargs.get("reject_by_annotation", "omit"),
+        eye_options = {
+            "reject_by_annotation": userargs.get("reject_by_annotation", "omit"),
             **(eyes if isinstance(eyes, dict) else {}),
-        )
+        }
+        eye_data = eye_time_courses(session, data, **eye_options)
         parcel_data = np.concatenate([parcel_data, eye_data])
         names = (names or [f"parcel_{i}" for i in range(n_parcels)]) + EYE_CHANNELS
     parc_raw = parcellation.convert_to_mne_raw(

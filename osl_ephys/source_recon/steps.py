@@ -4,6 +4,7 @@ FreeSurfer surface steps (coreg)."""
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from osl_ephys.source_recon import beamforming, freesurfer
 from osl_ephys.pipeline.registry import step
@@ -107,6 +108,10 @@ def beamform_eyes(dataset, userargs):
     from osl_ephys.source_recon.beamforming.eyes import EYE_CHANNELS
 
     session = Session.from_dataset(dataset)
+    if not Path(session.filters_file).exists():
+        raise FileNotFoundError(
+            "beamform_eyes needs the LCMV filters: run beamform first."
+        )
     extra_chans = userargs.pop("extra_chans", "stim")
     data = mne.io.read_raw_fif(session.preproc_file, preload=True, verbose=False)
     eye_raw = convert_to_mne_raw(
