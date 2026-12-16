@@ -2,138 +2,120 @@
 Source reconstruction of one session
 ====================================
 
-In this tutorial, we will step through how to do source reconstruction (and parcellation) on a single session of data from a subject in the Wakeman-Henson task MEG dataset. This is a public dataset consisting of 19 healthy individuals who performed a simple visual perception task. See `Wakeman & Henson <https://www.nature.com/articles/sdata20151>`_ for more details.
+In this tutorial, we will step through how to do source reconstruction (and parcellation) on a single session of data from a subject in the Wakeman-Henson task MEG dataset. This is a public dataset of 16 healthy individuals (on OpenNeuro) who performed a simple visual perception task. See `Wakeman & Henson <https://www.nature.com/articles/sdata20151>`_ for more details.
  
 The steps we will follow are:
  
-1. Downloading the data from OSF
-2. Setup file names
-3. Compute surfaces, perform coregistration, and compute forward model using batching
-4. Temporal Filtering
-5. Compute beamformer weights
-6. Apply beamformer weights
-7. Parcellation
-8. Epoching
+1. Downloading the data
+2. Preprocessing, surfaces, coregistration and forward model using batching
+3. Temporal Filtering
+4. Compute beamformer weights
+5. Apply beamformer weights
+6. Parcellation
+7. Epoching
 
-Note that most of these steps can be carried out more simply over multiple subjects using batching. See the "Group Analysis of Source-space Data" tutorial for an example of this. Here we break the steps down and run them manually, to give you insight into how it all works.
+Note that most of these steps can be carried out more simply over multiple subjects using batching. See the :doc:`next tutorial <2-3_source_reconstruction_batch>` for an example of this. Here we break the steps down and run them manually, to give you insight into how it all works.
 
 To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages.
 
 
-1. Downloading the raw data from OSF
-************************************
+1. Downloading the data
+***********************
 
-The public Wakeman-Henson dataset provides MaxFiltered data. Note that the full dataset is available on `OpenNeuro <https://openneuro.org/datasets/ds000117/versions/1.0.4>`_. Here, we will work with just a single subject from this dataset, which can be downloaded from the OSF project website. 
-
-Let's download the data. Note, to download the dataset you need ``osfclient`` installed. This can be installed by executing the following code in a jupyter notebook cell:
-
-``!pip install osfclient``
-
-We can now download the data for the single subject we will look at. Note that this will be placed in your current working directory.
-
+We use the first run of subject 1: the recording MaxFiltered by the authors
+(about 900 MB) and the subject's structural MRI (defaced, so the coregistration
+should not use the nose). :py:func:`osl_ephys.datasets.wakeman_henson`
+downloads them the first time and returns one dict per recording, with its
+``id``, ``subject``, ``raw_file`` and ``smri_file``.
 """
-
-
-import os
-
-def get_data(name):
-    print('Data will be in directory {}'.format(os.getcwd()))
-    """Download a dataset from OSF."""
-    if os.path.exists(f"{name}"):
-        return f"{name} already downloaded. Skipping.."
-    os.system(f"osf -p zxb6c fetch Data/3.SourceRecon/{name}.zip")
-    os.system(f"unzip -o {name}.zip")
-    os.remove(f"{name}.zip")
-    return f"Data downloaded to: {name}"
-
-# Download the dataset
-get_data("wake_hen")
-
-#%%
-# 2. Setup File Names
-# *******************
-# Let's first setup all the file names we will need, for an example single session from a single subject from the Wakeman-Henson dataset. 
 
 import os.path as op
 from pprint import pprint
 
-from osl_ephys import io
+from osl_ephys import datasets
 
-# setup dirs
-data_dir = './wake_hen'
-recon_dir = op.join(data_dir, "recon")
-
-# structurals
-sub_name = "sub{sub_num}"
-smri_files = io.Study(op.join(data_dir, sub_name, "anatomy", "highres001.nii.gz")).get()
-
-# fif files
-subject = "{subject}"
-preproc_fif_files = io.Study(op.join(data_dir, subject + "_meg", subject + "_meg_preproc_raw.fif"))
-subjects = preproc_fif_files.fields['subject']
-preproc_fif_files = preproc_fif_files.get()
-
-print('subjects:')
-pprint(subjects)
-print('Structural files:')
-pprint(smri_files)
-print('Preproc fif files:')
-pprint(preproc_fif_files)
+session_files = datasets.wakeman_henson(subjects=1, runs=1)[0]
+pprint(session_files)
 
 #%%
-# 3. Compute Surfaces, Coregistration and Forward Modeling
-# *********************************************************
+# 2. Preprocessing, Surfaces, Coregistration and Forward Modeling
+# ****************************************************************
 #
 # Here, we set the options in the ``config``, and use :func:`~osl_ephys.pipeline.run_batch`.
-# See the tutorial on "Coregistration with RHINO" for more on how this works.
-# 
-# We do not use the nose and headshape points as these were not acquired for this dataset.
-# 
+# The preprocessing is that of the :doc:`preprocessing tutorials <1-2_preprocessing_config>`; see the :doc:`coregistration tutorial <2-1_coregistration>` for more on the ``coreg`` section.
+#
+# The MRIs are defaced, so we do not use the nose. The headshape points that were digitized on the nose are removed before the coregistration, which uses the rest of the headshape points.
+#
 # Setting ``gridstep: 10`` means that the data will be source reconstructed to each point on a regular 3D grid, with spacings of 10mm.
 
 from osl_ephys import rhino
 from osl_ephys.pipeline import run_batch
 
 config = """
-    coreg:
-    - extract_surfaces:
-        include_nose: false
-    - extract_fiducials_and_headshape: {}
-    - coregister:
-        use_nose: false
-        use_headshape: false
-    source_recon:
-    - forward_model:
-        model: Single Layer
-        gridstep: 10
+meta:
+  event_codes:
+    famous/first: 5
+    famous/immediate: 6
+    famous/last: 7
+    unfamiliar/first: 13
+    unfamiliar/immediate: 14
+    unfamiliar/last: 15
+    scrambled/first: 17
+    scrambled/immediate: 18
+    scrambled/last: 19
+preproc:
+  - find_events: {min_duration: 0.005}
+  - set_channel_types: {EEG061: eog, EEG062: eog, EEG063: ecg}
+  - filter: {l_freq: 0.5, h_freq: 125, method: iir, iir_params: {order: 5, ftype: butter}}
+  - notch_filter: {freqs: 50 100}
+  - resample: {sfreq: 250}
+  - bad_segments: {segment_len: 500, picks: mag}
+  - bad_segments: {segment_len: 500, picks: grad}
+  - bad_segments: {segment_len: 500, picks: mag, mode: diff}
+  - bad_segments: {segment_len: 500, picks: grad, mode: diff}
+  - bad_channels: {picks: mag, significance_level: 0.1}
+  - bad_channels: {picks: grad, significance_level: 0.1}
+  - ica_raw: {picks: meg, n_components: 40}
+  - ica_autoreject: {ecgmethod: correlation, eogmethod: correlation, eogthreshold: 0.35, apply: true}
+  - interpolate_bads: {reset_bads: false}
+coreg:
+  - extract_surfaces: {include_nose: false}
+  - extract_fiducials_and_headshape: {}
+  - remove_stray_headshape_points: {nose: true, neck: false, far: false}
+  - coregister: {use_nose: false, use_headshape: true}
+source_recon:
+  - forward_model: {model: Single Layer, gridstep: 10}
 """
 
+# Not needed when FSLDIR is set in your environment: change this to where you installed FSL
 fsl_dir = '~/fsl'
 rhino.setup_fsl(fsl_dir)
 
-sessions = [
-    {"id": subject, "subject": subject, "preproc_file": fif, "smri_file": smri}
-    for subject, fif, smri in zip(subjects, preproc_fif_files, smri_files)
-]
-run_batch(config, sessions, recon_dir)
-
-# The files of the session we reconstruct by hand below
-from osl_ephys.session import Session
-
-session = Session(
-    outdir=recon_dir,
-    id=subjects[0],
-    surfaces_dir=op.join(recon_dir, "surfaces", subjects[0]),
-    preproc_file=preproc_fif_files[0],
-)
+recon_dir = "./recon"
+run_batch(config, [session_files], recon_dir)
 
 #%%
-# 4. Temporal Filtering
+# ``run_batch`` writes each section's output to its own folder in ``recon_dir``: the preprocessed data in ``preproc/<id>``, the surfaces in ``coreg/surfaces/<subject>``, the coregistration in ``coreg/<id>`` and the forward model in ``source_recon/<id>``. A :class:`~osl_ephys.session.Session` holds these files for the steps we run by hand below.
+
+from osl_ephys.session import Session
+
+sid = session_files["id"]
+preproc_file = op.join(recon_dir, "preproc", sid, f"{sid}_preproc-raw.fif")
+session = Session(
+    outdir=recon_dir,
+    id=sid,
+    surfaces_dir=op.join(recon_dir, "coreg", "surfaces", session_files["subject"]),
+    preproc_file=preproc_file,
+)
+print(session)
+
+#%%
+# 3. Temporal Filtering
 # *********************
 # 
 # We temporally filter the data to focus on the oscillatory content that we are interest in. 
 # 
-# Here, we assume that we will be doing an evoked response (ERF) analysis on the epoched task data, and so we filter to the frequency range where the evoked response is typically contained, i.e. between 1 and 30 Hz.
+# Here, we assume that we will be doing an evoked response (ERF) analysis on the epoched task data, and so we filter to the frequency range where the evoked response is typically contained, here between 3 and 20 Hz.
 # 
 
 import mne
@@ -141,10 +123,10 @@ import mne
 chantypes = ["grad"]
 
 # Get and setup the data
-data = mne.io.read_raw_fif(preproc_fif_files[0], preload=True)
+data = mne.io.read_raw_fif(preproc_file, preload=True)
 data = data.pick(chantypes)
 
-# Filter to the beta band
+# Filter to 3-20 Hz
 print("Temporal Filtering")
 data = data.filter(
     l_freq=3,
@@ -155,7 +137,7 @@ data = data.filter(
 print("Completed")
 
 #%%
-# 5. Compute beamformer weights
+# 4. Compute beamformer weights
 # *****************************
 #
 # We now compute the beamformer weights (aka filters). These are computed using the (sensors x sensors) data covariance matrix estimated from the preprocessed and the temporally filtered MEG data (contained in *data*), and the forward model of the session. The filters are saved in the session's source directory (``session.filters_file``).
@@ -184,7 +166,7 @@ beamforming.lcmv_beamformer(
 )
 
 #%%
-# 6. Applying beamformer weights
+# 5. Applying beamformer weights
 # ******************************
 #
 # We now apply the beamformer filters to the data to project the data into source space, on the dipole grid in MNI space.
@@ -202,7 +184,7 @@ print("Completed")
 print("Dimensions of reconstructed timeseries in MNI space is (dipoles x all_tpts) = {}".format(recon_timeseries_mni.shape))
 
 #%%
-# 7. Parcellation
+# 6. Parcellation
 # ******************
 # 
 # At this point, the data has been source reconstructed to dipoles (in this case, a scalar value) at each point on a regular 3D grid, with spacings of 10mm. We could then analyze the data across all these dipoles.
@@ -241,20 +223,20 @@ parcel_ts = parcellation.parcellate(
 # We now put the parcel time courses into a new MNE raw object *parc_raw*. This will allow us to easily perform epoching using MNE.
 
 # reload raw data to ensure that the stim channel is in there
-raw = mne.io.read_raw_fif(preproc_fif_files[0])
+raw = mne.io.read_raw_fif(preproc_file)
 
 parc_raw = parcellation.convert_to_mne_raw(parcel_ts, raw, extra_chans="stim")
 print("Dimensions of parc_raw are (nparcels x all_tpts) = {}".format(parc_raw.get_data().shape))
 
 #%%
-# 8. Epoching
+# 7. Epoching
 # ***********
 # 
 # We can now perform epoching. Note that any epochs (aka trials) that contain any bad time segments will be rejected at this point.
 
 from osl_ephys import preproc
 
-dataset = preproc.read_dataset(preproc_fif_files[0])
+dataset = preproc.read_dataset(preproc_file)
 epochs = mne.Epochs(
     parc_raw,
     dataset["events"],

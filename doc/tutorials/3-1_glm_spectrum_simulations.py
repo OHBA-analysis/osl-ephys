@@ -114,9 +114,20 @@ plt.tight_layout()
 # Compute the short-time Fourier transform (unaveraged periodogram)
 pdg = sails.stft.periodogram(xx, nperseg=sample_rate, fs=sample_rate, average=None)
 
+
+def segment_times(pdg):
+    """The time (s) of the centre of each sliding window of a periodogram.
+
+    sails 1.13 leaves ``pdg.t`` empty when the windows are not averaged, so
+    we compute the times from the window length and overlap.
+    """
+    step = pdg.config.nperseg - pdg.config.noverlap
+    return (np.arange(pdg.spectrum.shape[0]) * step + pdg.config.nperseg / 2) / pdg.config.fs
+
+
 # Print out some helpful infoo
 print('-'*20)
-print('{} time segments'.format(len(pdg.t)))
+print('{} time segments'.format(len(segment_times(pdg))))
 print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
@@ -124,7 +135,7 @@ print('-'*20)
 # Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
-plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
+plt.pcolormesh(pdg.f, segment_times(pdg), pdg.spectrum, cmap='hot_r')
 plt.title("STFT")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Time (seconds)')
@@ -145,7 +156,7 @@ pdg = sails.stft.periodogram(xx, nperseg=sample_rate//4, fs=sample_rate, average
 
 # Print out some helpful infoo
 print('-'*20)
-print('{} time segments'.format(len(pdg.t)))
+print('{} time segments'.format(len(segment_times(pdg))))
 print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
@@ -153,7 +164,7 @@ print('-'*20)
 # Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
-plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
+plt.pcolormesh(pdg.f, segment_times(pdg), pdg.spectrum, cmap='hot_r')
 plt.title("STFT")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Time (seconds)')
@@ -177,7 +188,7 @@ pdg = sails.stft.periodogram(xx, nperseg=sample_rate*3, fs=sample_rate, average=
 
 # Print out some helpful infoo
 print('-'*20)
-print('{} time segments'.format(len(pdg.t)))
+print('{} time segments'.format(len(segment_times(pdg))))
 print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
@@ -185,7 +196,7 @@ print('-'*20)
 # Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
-plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
+plt.pcolormesh(pdg.f, segment_times(pdg), pdg.spectrum, cmap='hot_r')
 plt.title("STFT")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Time (seconds)')
@@ -228,7 +239,7 @@ pdg = sails.stft.periodogram(xx, nperseg=sample_rate*3, fs=sample_rate, average=
 
 # Print out some helpful infoo
 print('-'*20)
-print('{} time segments'.format(len(pdg.t)))
+print('{} time segments'.format(len(segment_times(pdg))))
 print('{} frequency bins'.format(len(pdg.f)))
 print('{}Hz frequency resolution'.format(np.diff(pdg.f)[0]))
 print('-'*20)
@@ -236,7 +247,7 @@ print('-'*20)
 # Simple visualization
 plt.figure(figsize=(18,9))
 plt.subplot(121)
-plt.pcolormesh(pdg.f, pdg.t, pdg.spectrum, cmap='hot_r')
+plt.pcolormesh(pdg.f, segment_times(pdg), pdg.spectrum, cmap='hot_r')
 plt.title("STFT")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Time (seconds)')

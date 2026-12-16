@@ -61,7 +61,7 @@ Here, we will demonstrate how to run RHINO on some example data from a CTF MEG s
 
 The steps we will follow in this tutorial are:
 
-1. Downloading the data from OSF
+1. Downloading the data
 2. Setting up the session's files
 3. Extracting the surfaces
 4. Coregistration
@@ -70,29 +70,23 @@ The steps we will follow in this tutorial are:
 
 To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages.
 
-1. Downloading the raw data from OSF
-************************************
+1. Downloading the data
+***********************
 
-Let's download the two subjects' data from the OSF project website.
-
-:note: To download the dataset you need ``osfclient`` installed: ``pip install osfclient``.
+We use resting-state recordings of two subjects from the CTF scanner in
+Nottingham, with their Polhemus headshapes and structural MRIs, hosted on the
+`OSL workshop OSF project <https://osf.io/zxb6c/>`_.
+:py:func:`osl_ephys.datasets.osf` downloads them the first time (about 190 MB)
+and returns the directory they were unzipped to.
 """
 
 import os
+import os.path as op
 
+from osl_ephys import datasets
 
-def get_data(name):
-    """Download a dataset from OSF."""
-    print('Data will be in directory {}'.format(os.getcwd()))
-    if os.path.exists(f"{name}"):
-        return f"{name} already downloaded. Skipping.."
-    os.system(f"osf -p zxb6c fetch Data/3.SourceRecon/{name}.zip")
-    os.system(f"unzip -o {name}.zip")
-    os.remove(f"{name}.zip")
-    return f"Data downloaded to: {name}"
-
-# Download the dataset
-get_data("notts_2subjects")
+data_dir = op.join(datasets.osf("notts_ctf"), "notts_2subjects")
+print(data_dir)
 
 #%%
 # 2. Setting up the session's files
@@ -100,7 +94,6 @@ get_data("notts_2subjects")
 # 
 # Let's find the structural MRIs and preprocessed fif files on your computer. A :class:`~osl_ephys.session.Session` holds the files RHINO reads and writes for one session: its preprocessed data, the directory of the surfaces extracted from its subject's MRI (``outdir/surfaces/<subject>``) and the coregistration, forward model and beamformer directories under ``outdir/<id>``.
 
-import os.path as op
 from pprint import pprint
 
 import numpy as np
@@ -108,8 +101,7 @@ import numpy as np
 from osl_ephys import io, rhino
 from osl_ephys.session import Session
 
-data_dir = './notts_2subjects'
-outdir = './notts_2subjects/recon'
+outdir = './recon'
 
 subject = '{subject}'
 smri_files = io.Study(op.join(data_dir, subject, subject + '_T1w.nii.gz')).get()
@@ -181,10 +173,10 @@ rhino.fsleyes([
 # 
 # However, in this practical the polhemus files have been provided in these locations:
 # 
-# * *./notts_2subjects/sub-not001/polhemus/polhemus_nasion.txt*
-# * *./notts_2subjects/sub-not001/polhemus/polhemus_rpa.txt*
-# * *./notts_2subjects/sub-not001/polhemus/polhemus_lpa.txt*
-# * *./notts_2subjects/sub-not001/polhemus/polhemus_headshape.txt*
+# * *<data_dir>/sub-not001/polhemus/polhemus_nasion.txt*
+# * *<data_dir>/sub-not001/polhemus/polhemus_rpa.txt*
+# * *<data_dir>/sub-not001/polhemus/polhemus_lpa.txt*
+# * *<data_dir>/sub-not001/polhemus/polhemus_headshape.txt*
 # 
 # These are ASCII text files that contain space separated (3 x num_coordinates) coordinates (e.g. *polhemus_nasion.txt* contains one column of 3 values). RHINO reads them from the session's coregistration directory, at the paths held by ``session.coreg``:
 # 
@@ -337,4 +329,4 @@ run_batch(config, sessions, outdir, extra_funcs=[copy_polhemus_files])
 # 
 # The QC report of the run has a row per session with the coregistration error, and tabs with the surfaces, the MNI registration and the coregistration of the selected session:
 
-print('View the report by opening the following file in a web browser:\n{}'.format(os.getcwd() + ('/notts_2subjects/recon/qc/report.html')))
+print('View the report by opening the following file in a web browser:\n{}'.format(op.abspath(op.join(outdir, 'qc', 'report.html'))))

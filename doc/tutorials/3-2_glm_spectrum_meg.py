@@ -29,26 +29,12 @@ import matplotlib.pyplot as plt
 # ********************************************
 # We're going to use two datasets in this practical. One preprocessed MEG dataset to illustrate first-level GLM-Spectrum estimation, and one folder of fitted first level GLM-Spectra to illustrate group-level GLM-Spectra.
 #
-# These are both available to download from the osl-ephys Workshop OSF page. The following code cell will download and unzip these files if they don't already exist on your computer. We're assuming that the current working directory of this notebook is the correct place to download the data. If you've already downloaded and unzipped the data by hand, then this cell should just tell you that everythiing is in place!
-#
-# You'll need ``osfclient`` to be installed in your python environment for this to work. This should be included as a dependency in the workshop environment
+# Both come from the `Cam-CAN <https://camcan-archive.mrc-cbu.cam.ac.uk/dataaccess/>`_ dataset and are hosted on the `OSL workshop OSF project <https://osf.io/zxb6c/>`_. :py:func:`osl_ephys.datasets.osf` downloads them the first time (about 700 MB) and returns the directory they were unzipped to; a second call finds them on disk.
 
-basedir = os.getcwd()
+from osl_ephys import datasets
 
-def get_data(name, basedir):
-    """Download a dataset from OSF."""
-    localname = os.path.join(basedir, name)
-    if os.path.exists(localname):
-        return f"{localname} already downloaded. Skipping.."
-    os.system(f"osf -p zxb6c fetch 'old/2.GeneralLinearModelling/{name}' {localname}")
-    if localname.endswith('.zip'):
-        os.system(f"unzip -o {localname}.zip")
-        os.remove(f"{localname}.zip")
-    return f"Data downloaded to: {localname}"
-
-# Download the dataset (~2.2 GB)
+basedir = os.path.join(datasets.osf("camcan_glm"), "data")
 name = "mf2pt2_sub-CC110037_ses-rest_task-rest_megtransdef_preproc-raw.fif"
-get_data(name, basedir)
 
 
 #%%
@@ -62,10 +48,10 @@ get_data(name, basedir)
 #
 # The same theory and principles from the simulations apply here. We'll plot the standard Welch's perioidogram before briefly explore the effect of changing the sliding window segment length (`nperseg`) on our real dataset. We will then build a more complex model that quantifies trends over time and accounts for how EOG artifacts might appear in our recording.
 #
-# We'll start by loading a single file and doing a little preparation. We're going to look at the first dataset from subject nine - but do come back and run through this section after selecting a different dataset to get an idea of between subject variability.
+# We'll start by loading a single file and doing a little preparation. We're going to look at the resting-state recording of participant CC110037 - but do come back and run through this section with the other recording (``mf2pt2_sub-CC220999_ses-rest_task-rest_megtransdef_preproc-raw.fif``) to get an idea of between subject variability.
 
 
-# Load in a single run from subject 9
+# Load in the recording of one participant
 raw = mne.io.read_raw_fif(os.path.join(basedir, name), preload=True)
 
 # Extract and filter the EOG - we'll use this later...
@@ -279,12 +265,8 @@ for ii in range(4):
 #
 # Let's run a group analysis to illustrate these principles. We start by finding the our datafiles on disk. These files contain first-level GLM-Spectra that have already been fitted for you.
 
-# Download the precomputed first level data for all datasets.
-name = "camcan_fl_data.npy"
-get_data(name, basedir)
-
-# Load the precomputed first level data for all datasets.
-fl_data = np.load(os.path.join(basedir, name))
+# Load the precomputed first level data for all datasets.
+fl_data = np.load(os.path.join(basedir, "camcan_fl_data.npy"))
 fl_contrast_names = ['Intercept', 'LinearTime', 'HeartRate', 'VEOG', 'BadSegments']
 
 # Load the MNE info and frequency vector for this data
@@ -347,13 +329,10 @@ plt.suptitle('First level EOG effect for 25 participants')
 # Building a group model
 # **********************
 #
-# Next we're going to specify our group level design matrix. We have 96 datasets in this analysis with 6 data recordings from each of 16 participants. Let's create some vectors in a dictionary that specify which participant and run each recording belongs to..
+# Next we're going to specify our group level design matrix. We have 557 datasets in this analysis: one resting-state recording from each of 557 Cam-CAN participants, aged 18 to 88. ``camcan_group_covs.csv`` has a row per participant with their age and brain volumes, which we load into a dictionary.
 
 
-name = "camcan_group_covs.csv"
-get_data(name, basedir)
-
-group_covs = pd.read_csv(os.path.join(basedir, name)).to_dict(orient='list')
+group_covs = pd.read_csv(os.path.join(basedir, "camcan_group_covs.csv")).to_dict(orient='list')
 
 # The main covariate that we will use contains the age of each participant
 print(group_covs['age'])
@@ -402,9 +381,9 @@ with plt.rc_context({'font.size': 10}):
     fig = gglmsp.design.plot_summary(figargs=figargs)
 
 #%%
-# The design matrix has 96 rows as expected, one for each dataset.
+# The design matrix has 557 rows as expected, one for each dataset.
 #
-# We see our 16 regressors quantifying the mean of the six runs for each participant and the parametric regressor looking at differences in runs in the final column. The first contrast combines across the 16 mean terms to make a group average and the second contrast simply isolates the final 'run' regressor.
+# We see our two regressors: the intercept, which models the group average, and the participants' z-scored age, which models how the spectra change with age. The first contrast isolates the intercept (the group average) and the second the age effect.
 #
 # Next we can take a look at the group data.
 
@@ -425,7 +404,7 @@ fig = gglmsp.data.plot_outliers()
 
 # So, we've seen the ingredients. Let's take a look at the group model.
 #
-# The 4-dimensonal array of group results has the expected shape. This is the same as the group data, but the 96 datasets in the first dimension have been reduced to 2 group level contrasts.
+# The 4-dimensonal array of group results has the expected shape. This is the same as the group data, but the 557 datasets in the first dimension have been reduced to 2 group level contrasts.
 
 
 
@@ -475,7 +454,7 @@ for ii in range(5):
 #
 # We see a broadly similar structure to the point estimates but now can see that the low frequency EOG effect is likely to be very strong. The linear trend and bad-segment effects are still substantial but have much smaller t-statistics.
 #
-# Finally, we can also explore the extent to which our first level parameter estimates varied across the six runs of each participant. Let's repeat our plot one more time but selecting the second group level contrast.
+# Finally, we can also explore how our first level parameter estimates change with age. Let's repeat our plot one more time but selecting the second group level contrast, the age effect.
 
 
 plt.figure(figsize=(16, 9))
@@ -489,15 +468,15 @@ for ii in range(5):
                               metric='tstats')
 
 #%%
-# The t-values here are much smaller but there is some structure. Perhaps the area around alpha in the change over runs of the mean spectrum shows an effect.
+# The age effect is strongest in the average spectrum (the first first-level contrast), with t-values from about -12 to +11 in the theta, alpha and beta ranges. The other first-level effects change much less with age.
 #
 # To formally assess an effect we need more than the t-value. It may have been the case that we were just lucky to observe a given effect with our data - but how can we quantify whether an effect was likely to have occurred by chance?
 #
 # We assess this using non-parametric permutation statistics. This is a numerical method for quantifying how often a particular result could have occurred according to a particular null hypothesis. This is a pragmatic approach which simulates models that remove structure in the design matrix in accordance with the null hypothesis. We can compute hundreds or thousands of these null models and place their statistical estimates into a 'null' distribution. Our observed statistic can then be compared to this null to create an estimate of how likely our result could have happened by chance.
 #
-# Let's take the group mean of the EOG effect as a specific example. Our null hypthesis is that the GLM-Spectra of the EOG effect is no different from zero. If this were true, we would expect the parameter estimates of the model to be randomly distributed around zero. In turn, if this is true - then flipping the sign of half our first-level parameter estimates will not change the group result.
+# Let's take the effect of age on the average spectrum as a specific example. Our null hypothesis is that the spectra are unrelated to the participants' ages. If this were true, then it would not matter which age belongs to which participant: shuffling the ages between participants would not change the group result.
 #
-# So, to assess this, we'll compute a few hundred 'null' models in which we flip the sign of the group-level mean regressor. If the real group mean is not different from zero then its value should fall well within this null distribution. If our real result would be very unlikely to have occurred by chances, then it should fall on the tails of the null distribution.
+# So, to assess this, we'll compute many 'null' models in which we shuffle the rows of the age regressor. If the real age effect is no different from what shuffled ages give, then its value should fall well within this null distribution. If our real result would be very unlikely to have occurred by chances, then it should fall on the tails of the null distribution.
 #
 # Here, we show an example permuted design matrix for a single 'null' model.
 
@@ -509,9 +488,9 @@ print('Original Ages : {}'.format(gglmsp.design.design_matrix[:10, 1]))
 print('Permutated Ages : {}'.format(perm_design.design_matrix[:10, 1]))
 
 #%%
-# Notice that half our mean regressor values have been flipped. Try running the previous cell multiple times to see how the permutations change.
+# Notice that the ages have been shuffled between participants. Try running the previous cell multiple times to see how the permutations change.
 #
-# Now we run our stats themselves. We'll create 250 null models and use cluster statistics to control for multiple comparisons. For each null we will
+# Now we run our stats themselves. We'll create 50 null models and use the maximum statistic to control for multiple comparisons. For each null we will
 #
 # - Permute the design matrix
 # - Re-fit the group model
@@ -541,7 +520,7 @@ plt.xlabel('Maximum t-statistic')
 plt.ylabel('Frequency')
 
 #%%
-# Most of the maximum statistics are between 3 and 5 but there is one massive one! this is our observed maximum statistics from the unpermuted design matrix. The original data is always included in the null distribution during non-parametric permutations.
+# Most of the maximum statistics are between 2 and 4 but there is one massive one, about 13! this is our observed maximum statistics from the unpermuted design matrix. The original data is always included in the null distribution during non-parametric permutations.
 #
 # We can compute the threshold for significance from the percentiles of this distribution. Let's use a standard alpha value of 5% and compute the critical value.
 
@@ -549,7 +528,7 @@ critical_value = P.perms.get_thresh(100 - 5)
 print(critical_value)
 
 #%%
-# The 95th percentile of the null distribution is around 4.6 (your precise value might vary..). Any observed t-values larger than this can be considered statistically significant in our test. We can apply this threshold to both tails of the data distribution eg a value of +5 and a value of -5 would be considered significant.
+# The 95th percentile of the null distribution is around 3.9 (your precise value might vary..). Any observed t-values larger than this can be considered statistically significant in our test. We can apply this threshold to both tails of the data distribution eg a value of +5 and a value of -5 would be considered significant.
 #
 # Next, we can overlay the whole distribution of observed t-values next to the null distribution to see how they line up. Notice again that we're plotting the absolute value of the t-statistics here which will combine the positive and negative t-values. We treat these the same to compute the equivalent of a two-tailed test.
 

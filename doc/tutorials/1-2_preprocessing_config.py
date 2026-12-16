@@ -19,19 +19,15 @@ from pprint import pprint
 
 import mne
 import osl_ephys
+from osl_ephys import datasets
 from osl_ephys.pipeline import run_chain
 
-basedir = os.getcwd()
-outdir = os.path.join(basedir, "preprocessed")
+outdir = os.path.join(os.getcwd(), "preprocessed")
 
-# There are multiple runs for each subject. We will first fetch all data using an osl-ephys utility
-name = '{subj}_ses-meg_task-facerecognition_{run}_meg'
-fullpath = os.path.join(basedir, 'data', name + '.fif')
-datafiles = osl_ephys.io.Study(fullpath)
-
-# load the first run of subject 1.
-sub1run1 = datafiles.get(subj='sub-01', run='run-01')[0]
-raw = mne.io.read_raw_fif(sub1run1, preload=True)
+# The first run of subject 1, as in the previous tutorial (downloaded the
+# first time, about 900 MB)
+session = datasets.wakeman_henson(subjects=1, runs=1, mri=False)[0]
+raw = mne.io.read_raw_fif(session["raw_file"], preload=True)
 
 #%%
 # The preprocessing ``config``
@@ -69,10 +65,12 @@ events = mne.find_events(raw, min_duration=0.005)
 
 # channel types
 raw.set_channel_types({"EEG061": "eog", "EEG062": "eog", "EEG063": "ecg"})
+raw = raw.pick(["meg", "eog", "ecg", "stim"])
 
 # filtering
 raw = raw.filter(l_freq=0.25, h_freq=100)
 raw = raw.notch_filter(freqs=(50, 100), picks='meg')
+raw, events = raw.resample(sfreq=250, events=events)
 
 # bad segments
 raw = osl_ephys.preproc.detect_bad_segments(raw, picks='grad', segment_len=100)
@@ -82,7 +80,7 @@ raw = osl_ephys.preproc.detect_bad_channels(raw, picks='grad')
 raw = osl_ephys.preproc.detect_bad_channels(raw, picks='mag')
 
 # ICA
-ica = mne.preprocessing.ICA(n_components=64, random_state=42)
+ica = mne.preprocessing.ICA(n_components=60, random_state=42)
 ica.fit(raw.copy().filter(l_freq=1, h_freq=None))
 
 ecg_indices, ecg_scores = ica.find_bads_ecg(raw, ch_name='EEG063', method='correlation', threshold='auto')
@@ -150,6 +148,7 @@ preproc:
   - set_channel_types:  {EEG061: eog, EEG062: eog, EEG063: ecg}
   - filter:             {l_freq: 0.25, h_freq: 100}
   - notch_filter:       {freqs: 50 100}
+  - resample:           {sfreq: 250}
   - bad_segments:       {segment_len: 100, picks: 'mag'}
   - bad_segments:       {segment_len: 100, picks: 'grad'}
   - bad_channels:       {picks: 'mag'}
@@ -170,7 +169,7 @@ preproc:
 
 
 help(run_chain)
-session = {"id": "sub001-ses01", "raw_file": sub1run1}
+# The session from datasets.wakeman_henson has the id "sub-01_run-01"
 dataset = run_chain(config_text, session, outdir=outdir, overwrite=True)
 
 
@@ -210,11 +209,11 @@ print(f"run_chain returned a dictionary with the following items: \n {dataset.ke
 # 
 # The ``dataset`` dictionary that is returned by ``run_chain`` contains different items depending on the preprocessing pipeline. For example ``dataset["epochs"]`` is only returned because we specified our pipeline to include creating epochs. If we're saving the data to disk (i.e., ``outdir`` is specified), every item in ``dataset`` is saved separately in ``outdir/preproc``. The filenames will look something like:
 #
-# - ``raw``: `sub001-ses01_preproc-raw.fif`
-# - ``events``: `sub001-ses01_events.npy` - numpy's way of saving data (load with `numpy.load()`)
-# - ``epochs``: `sub001-ses01_epo.fif`
-# - ``event_id``: `sub001-ses01_event-id.yml` - YAML file
-# - ``ica``: `sub001-ses01_ica.fif`
+# - ``raw``: `sub-01_run-01_preproc-raw.fif`
+# - ``events``: `sub-01_run-01_events.npy` - numpy's way of saving data (load with `numpy.load()`)
+# - ``epochs``: `sub-01_run-01_epo.fif`
+# - ``event_id``: `sub-01_run-01_event-id.yml` - YAML file
+# - ``ica``: `sub-01_run-01_ica.fif`
 # 
 # 
 # Adding custom functions to the pipeline
@@ -290,6 +289,7 @@ preproc:
   - set_channel_types:  {EEG061: eog, EEG062: eog, EEG063: ecg}
   - filter:             {l_freq: 0.25, h_freq: 100}
   - notch_filter:       {freqs: 50 100}
+  - resample:           {sfreq: 250}
   - bad_segments:       {segment_len: 1000, picks: 'mag'}
   - bad_segments:       {segment_len: 100, picks: 'grad'}
   - bad_channels:       {picks: 'mag'}
@@ -357,6 +357,7 @@ preproc:
   - set_channel_types:  {EEG061: eog, EEG062: eog, EEG063: ecg}
   - filter:             {l_freq: 0.25, h_freq: 100}
   - notch_filter:       {freqs: 50 100}
+  - resample:           {sfreq: 250}
   - bad_segments:       {segment_len: 100, picks: 'mag'}
   - bad_segments:       {segment_len: 100, picks: 'grad'}
   - bad_segments:       {segment_len: 500, picks: 'mag', mode: 'diff'}
@@ -383,10 +384,10 @@ run_chain(config_text, session, outdir=outdir, overwrite=True)
 # Now that we are happy with the preprocessing pipeline on this dataset, we could load in the data, make manual adjustments to the IC's that were labeled as bad (or at least check them), remove those from the data and save the clean data. We also might want to re-run the report with the updated ICA information.
 # In the previous tutorial we used an ICA plotting tool, but it doesn't work in each IDE. We also have a command for this, ``osl-ephys ica review``. You can use this from the terminal (make sure you're in an ``osle`` environment). It takes the output directory of the run and the ids of the sessions to review (every session with an ICA, if none is given), and ``--reject`` says what to do with the components marked as bad when the window is closed: nothing (the default; the labels are saved in the ICA file), ``manual`` (remove only the components labeled in this review; useful if the automatically detected ones were already removed), or ``all`` (remove every labeled component, automatic and manual, from the data). For example:
 # 
-# ``(osle) > osl-ephys ica review preprocessed sub001-ses01``
+# ``(osle) > osl-ephys ica review preprocessed sub-01_run-01``
 
 #%%
 # When we close the figure, the ICA object is saved with the labels, and the ICA plot of the report is updated.
 # If we haven't yet removed the components from the data, we can do so afterwards:
 #
-# ``(osle) > osl-ephys ica apply preprocessed sub001-ses01``
+# ``(osle) > osl-ephys ica apply preprocessed sub-01_run-01``
