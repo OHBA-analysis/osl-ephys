@@ -137,6 +137,8 @@ def test_the_gui_opens_and_a_new_label_replaces_the_old(run):
 
     _, raw, ica = run
     fig = plot_ica(ica, raw, show=False, stop=5)
+    # Moving the mouse over the window
+    fig._mouse_move(SimpleNamespace(inaxes=None, button=None, ydata=None))
     # What a click on the component's trace does
     fig.mne.info["bads"].append(ica._ica_names[2])
     for key in ("3", "5"):  # labeled emg, then other

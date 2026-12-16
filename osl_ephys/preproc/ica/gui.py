@@ -738,6 +738,9 @@ class osl_MNEBrowseFigure(MNEBrowseFigure):
             ax_vscroll=ax_vscroll,
             vsel_patch=vsel_patch,
             hsel_patch=hsel_patch,
+            # MNE's mouse handlers read these (set while a scrollbar is dragged)
+            vscroll_drag_offset=None,
+            hscroll_drag_offset=None,
             vline=vline,
             vline_hscroll=vline_hscroll,
             vline_text=vline_text,
