@@ -16,7 +16,7 @@ ICA works well for blinks, eye movements and the heartbeat (much stronger in
 MEG than in EEG). It is a poor tool for:
 
 - **muscle**: many small, focal components that overlap with brain activity in
-  frequency (Muthukumaraswamy, 2013);
+  frequency (`Muthukumaraswamy, 2013 <https://doi.org/10.3389/fnhum.2013.00138>`__);
 - **line noise and the head-position coils (cHPI)**: remove these with a notch
   filter or MaxFilter;
 - **sensor jumps and bad channels**: mark them bad before the fit.
@@ -163,11 +163,13 @@ print(f"{n_good} good samples ({n_good / raw.info['sfreq'] / 60:.1f} min); "
 # ---------------
 #
 # Slow drifts break the assumptions of ICA, so it is fitted on a copy of the
-# data high-pass filtered at 1 Hz (Winkler et al., 2015), and the components
+# data high-pass filtered at 1 Hz (`Winkler et al., 2015
+# <https://doi.org/10.1109/EMBC.2015.7319296>`__), and the components
 # are then removed from the data filtered at 0.5 Hz: ICA is a linear
 # transformation, so it can be applied to data filtered differently.
 #
-# We use Picard (Ablin et al., 2018), which converges more reliably than
+# We use Picard (`Ablin et al., 2018 <https://arxiv.org/abs/1706.08171>`__), which converges
+# more reliably than
 # FastICA, MNE's default; ``ortho=False, extended=True`` makes it compute
 # extended Infomax. Fix the seed so the decomposition, and any components
 # chosen by hand, can be reproduced. The magnetometers and gradiometers are
@@ -200,7 +202,7 @@ ica.plot_components(ch_type="grad", nrows=6, ncols=10)
 # A first pass compares each component's time course with the ECG and EOG:
 #
 # - :meth:`~mne.preprocessing.ICA.find_bads_ecg` with ``method="ctps"``
-#   (Dammers et al., 2008) measures how consistent the phase of a component is
+#   (`Dammers et al., 2008 <https://doi.org/10.1109/TBME.2008.926677>`__) measures how consistent the phase of a component is
 #   across heartbeats, in the 8-16 Hz band of the QRS complex (threshold 0.3).
 # - :meth:`~mne.preprocessing.ICA.find_bads_eog` correlates each component with
 #   each EOG channel, filtered at 1-10 Hz. We flag an absolute correlation
@@ -221,11 +223,11 @@ ica.plot_scores(eog_scores, exclude=eog_components, title="HEOG and VEOG (correl
 # (a heartbeat split over two components often has one below the threshold),
 # depends on the quality of the ECG and EOG, and can flag many components: in
 # the osl-ephys paper it flagged 27 as EOG in one session, most of them
-# spurious (van Es et al., 2025). Always check the components by eye.
+# spurious (`van Es et al., 2025 <https://doi.org/10.3389/fnins.2025.1522675>`__). Always check the components by eye.
 #
 # Without ECG or EOG channels, ``find_bads_ecg`` builds a synthetic ECG from
 # the magnetometers, and ``find_bads_eog`` can use a frontal MEG channel.
-# MEGnet (Treacher et al., 2021), in mne-icalabel, labels MEG components with
+# MEGnet (`Treacher et al., 2021 <https://doi.org/10.1016/j.neuroimage.2021.118402>`__), in mne-icalabel, labels MEG components with
 # a classifier trained on CTF and 4D data; on Elekta data treat its labels as
 # a second opinion.
 
@@ -528,8 +530,8 @@ print("Rank for the beamformer:", sss_info["nfree"] - len(ica.exclude))
 # What to report
 # --------------
 #
-# Following Gross et al. (2013) and the COBIDAS-MEEG guidelines (Pernet et al.,
-# 2020), report:
+# Following `Gross et al. (2013) <https://doi.org/10.1016/j.neuroimage.2012.10.001>`__ and the COBIDAS-MEEG
+# guidelines (`Pernet et al., 2020 <https://doi.org/10.1038/s41593-020-00709-0>`__), report:
 #
 # - the software and versions, and the ICA algorithm with its settings and
 #   seed;
@@ -569,24 +571,21 @@ print("Rank for the beamformer:", sss_info["nfree"] - len(ica.exclude))
 #
 # References:
 #
-# - Ablin et al. (2018). Faster independent component analysis by
-#   preconditioning with Hessian approximations. IEEE TSP.
-#   https://arxiv.org/abs/1706.08171
-# - Dammers et al. (2008). Integration of amplitude and phase statistics for
+# - Ablin et al. (2018). `Faster independent component analysis by
+#   preconditioning with Hessian approximations <https://arxiv.org/abs/1706.08171>`__. IEEE TSP.
+# - Dammers et al. (2008). `Integration of amplitude and phase statistics for
 #   complete artifact removal in independent components of neuromagnetic
-#   recordings. IEEE TBME. https://doi.org/10.1109/TBME.2008.926677
-# - Gross et al. (2013). Good practice for conducting and reporting MEG
-#   research. NeuroImage. https://doi.org/10.1016/j.neuroimage.2012.10.001
-# - Muthukumaraswamy (2013). High-frequency brain activity and muscle
-#   artifacts in MEG/EEG. Frontiers in Human Neuroscience.
-#   https://doi.org/10.3389/fnhum.2013.00138
-# - Pernet et al. (2020). Issues and recommendations from the OHBM COBIDAS
-#   MEEG committee. Nature Neuroscience. https://doi.org/10.1038/s41593-020-00709-0
-# - Treacher et al. (2021). MEGnet: automatic ICA-based artifact removal for
-#   MEG using spatiotemporal convolutional neural networks. NeuroImage.
-#   https://doi.org/10.1016/j.neuroimage.2021.118402
-# - van Es et al. (2025). osl-ephys: a Python toolbox for the analysis of
-#   electrophysiology data. Frontiers in Neuroscience.
-#   https://doi.org/10.3389/fnins.2025.1522675
-# - Winkler et al. (2015). On the influence of high-pass filtering on ICA-based
-#   artifact reduction in EEG-ERP. EMBC. https://doi.org/10.1109/EMBC.2015.7319296
+#   recordings <https://doi.org/10.1109/TBME.2008.926677>`__. IEEE TBME.
+# - Gross et al. (2013). `Good practice for conducting and reporting MEG
+#   research <https://doi.org/10.1016/j.neuroimage.2012.10.001>`__. NeuroImage.
+# - Muthukumaraswamy (2013). `High-frequency brain activity and muscle
+#   artifacts in MEG/EEG <https://doi.org/10.3389/fnhum.2013.00138>`__. Frontiers in Human Neuroscience.
+# - Pernet et al. (2020). `Issues and recommendations from the OHBM COBIDAS
+#   MEEG committee <https://doi.org/10.1038/s41593-020-00709-0>`__. Nature Neuroscience.
+# - Treacher et al. (2021). `MEGnet: automatic ICA-based artifact removal for
+#   MEG using spatiotemporal convolutional neural networks
+#   <https://doi.org/10.1016/j.neuroimage.2021.118402>`__. NeuroImage.
+# - van Es et al. (2025). `osl-ephys: a Python toolbox for the analysis of
+#   electrophysiology data <https://doi.org/10.3389/fnins.2025.1522675>`__. Frontiers in Neuroscience.
+# - Winkler et al. (2015). `On the influence of high-pass filtering on ICA-based
+#   artifact reduction in EEG-ERP <https://doi.org/10.1109/EMBC.2015.7319296>`__. EMBC.
