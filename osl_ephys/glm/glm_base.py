@@ -24,6 +24,7 @@ glm = lazy_import("glmtools")
 
 from ..parcellation import parcellation
 from ..parcellation.plotting import plot_source_topo
+from ..utils.workers import without_main
 
 
 def _parcellation_file(info):
@@ -338,16 +339,17 @@ class SensorMaxStatPerm(BaseSensorPerm):
         self.fl_contrast_name = glmsp.fl_contrast_names[fl_con]
         self.info = glmsp.info
 
-        self.perms = glm.permutations.MaxStatPermutation(
-            glmsp.design,
-            perm_data,
-            gl_con,
-            nperms,
-            nprocesses=nprocesses,
-            metric=metric,
-            pooled_dims=pooled_dims,
-            tstat_args=tstat_args,
-        )
+        with without_main():
+            self.perms = glm.permutations.MaxStatPermutation(
+                glmsp.design,
+                perm_data,
+                gl_con,
+                nperms,
+                nprocesses=nprocesses,
+                metric=metric,
+                pooled_dims=pooled_dims,
+                tstat_args=tstat_args,
+            )
 
     def get_sig_clusters(self, thresh):
         """Return the significant clusters at a given threshold.
@@ -539,17 +541,18 @@ class SensorClusterPerm(BaseSensorPerm):
             for y in np.array(glmsp.get_channel_adjacency())[self.picks]
         ]
 
-        self.perms = glm.permutations.MNEClusterPermutation(
-            glmsp.design,
-            perm_data,
-            gl_con,
-            nperms,
-            nprocesses=nprocesses,
-            metric=metric,
-            cluster_forming_threshold=cluster_forming_threshold,
-            tstat_args=tstat_args,
-            adjacency=adjacency,
-        )
+        with without_main():
+            self.perms = glm.permutations.MNEClusterPermutation(
+                glmsp.design,
+                perm_data,
+                gl_con,
+                nperms,
+                nprocesses=nprocesses,
+                metric=metric,
+                cluster_forming_threshold=cluster_forming_threshold,
+                tstat_args=tstat_args,
+                adjacency=adjacency,
+            )
 
     def get_sig_clusters(self, thresh):
         """Return the significant clusters at a given threshold.

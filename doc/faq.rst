@@ -103,7 +103,7 @@ In folders named after the stages and the sessions, with file names that say how
 How can I use multiple cores?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``run_batch(..., n_workers=4)`` processes four sessions at a time, each in its own process. Use fewer than half the cores of the computer, and on a shared system discuss the number with your IT support. Put the call under ``if __name__ == "__main__":`` in a script, as the worker processes import it.
+``run_batch(..., n_workers=4)`` processes four sessions at a time, each in its own process. Use fewer than half the cores of the computer, and on a shared system discuss the number with your IT support.
 
 Preprocessing
 -------------

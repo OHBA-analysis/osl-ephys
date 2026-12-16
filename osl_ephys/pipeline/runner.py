@@ -19,6 +19,7 @@ from pathlib import Path
 import cloudpickle
 
 from osl_ephys.utils.logger import SessionLogger
+from osl_ephys.utils.workers import without_main
 
 _THREAD_LIMIT_VARS = [
     "OMP_NUM_THREADS",
@@ -117,7 +118,7 @@ def _format_elapsed(seconds: float) -> str:
 
 
 def _worker(
-    args: tuple[bytes, str, object, Path, int],
+    args: tuple[bytes, str, Path, int],
 ) -> tuple[str, str, float, str]:
     """Wrapper that handles logging and error catching for a single item.
 
@@ -125,7 +126,7 @@ def _worker(
     in seconds and the warnings or the error.
     """
     global _logger
-    func_bytes, id, item, log_dir, n_items = args
+    call_bytes, id, log_dir, n_items = args
     log_file = log_dir / f"{id}.log"
     err_file = log_dir / f"{id}.log.err"
 
@@ -137,7 +138,7 @@ def _worker(
     with SessionLogger(id, log_dir) as logger:
         _logger = logger
         try:
-            func = cloudpickle.loads(func_bytes)
+            func, item = cloudpickle.loads(call_bytes)
             func(item)
             if logger.warnings:
                 status, message = "partial", "; ".join(
@@ -242,10 +243,9 @@ def run(
     """
     log_dir = Path(log_dir)
     # cloudpickle sends the functions defined in a notebook or in the script
-    # being run (in __main__) by value: a spawned worker cannot import them
-    func_bytes = cloudpickle.dumps(func)
+    # being run (in __main__) by value: the workers do not run either
     worker_args = [
-        (func_bytes, _get_id(item, i), item, log_dir, len(items))
+        (cloudpickle.dumps((func, item)), _get_id(item, i), log_dir, len(items))
         for i, item in enumerate(items)
     ]
 
@@ -257,7 +257,7 @@ def run(
         os.environ[var] = "1"
 
     ctx = mp.get_context("spawn")
-    with ctx.Pool(
+    with without_main(), ctx.Pool(
         processes=n_workers,
         maxtasksperchild=maxtasksperchild,
         initializer=_init_worker,

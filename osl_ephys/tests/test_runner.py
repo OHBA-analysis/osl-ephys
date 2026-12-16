@@ -78,3 +78,43 @@ def test_runner_runs_a_function_defined_in_a_notebook(tmp_path):
     )
     assert out.stdout.strip().splitlines()[-1] == "ok", out.stderr
     assert "ran a" in (tmp_path / "a.log").read_text()
+
+
+def test_a_script_needs_no_main_guard(tmp_path):
+    """The workers do not run the script that started them again: neither its
+    other lines, nor (recursively) its call to the runner."""
+    import subprocess
+    import sys
+    import textwrap
+
+    script = tmp_path / "script.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            from osl_ephys.pipeline import runner
+
+            print("script run")
+
+            class Session:
+                name = "from the script"
+
+            def process(item):
+                runner.log(item["session"].name)
+
+            items = [{{"id": i, "session": Session()}} for i in "ab"]
+            results = runner.run(
+                process, items, n_workers=1, log_dir={str(tmp_path)!r},
+                maxtasksperchild=1,
+            )
+            print(__file__)
+            print([r[1] for r in results])
+            """
+        )
+    )
+    out = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=300
+    )
+    lines = out.stdout.strip().splitlines()
+    assert lines[-2:] == [str(script), "['ok', 'ok']"], out.stderr
+    assert lines.count("script run") == 1
+    assert "from the script" in (tmp_path / "b.log").read_text()
