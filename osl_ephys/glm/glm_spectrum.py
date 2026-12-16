@@ -4,6 +4,7 @@ from pathlib import Path
 from itertools import compress
 
 import mne
+
 # MNE loads its submodules lazily: these private functions need their submodule imported
 from mne.viz import evoked as mne_evoked
 
@@ -384,20 +385,9 @@ class ClusterPermuteGLMSpectrum(SensorClusterPerm):
         title = "group-con: {}\nfirst-level-con: {}"
         title = title.format(self.gl_contrast_name, self.fl_contrast_name)
 
-        clu, obs_sel = self.perms.get_sig_clusters(
-            thresh, self.perm_data
-        )  # obs here is the selected data. We want to plot the full data
+        clu = self._clusters_to_plot(thresh, min_extent)
         obs = glm.fit.OLSModel(self.perms._design, self.perm_data)
         obs = obs.get_tstats(**self.perms.tstat_args)[self.gl_con, :, :]
-
-        to_plot = []
-        for c in clu:
-            to_plot.append(
-                False
-                if len(c[2][0]) < min_extent or len(c[2][1]) < min_extent
-                else True
-            )
-        clu = list(compress(clu, to_plot))
 
         plot_joint_spectrum_clusters(
             self.f, obs, clu, self.info, base=base, ax=ax, title=title, ylabel="t-stat"

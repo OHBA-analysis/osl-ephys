@@ -1,4 +1,5 @@
 import mne
+
 # MNE loads its submodules lazily: these private functions need their submodule imported
 from mne.viz import evoked as mne_evoked
 from mne.channels import channels as mne_channels
@@ -192,9 +193,7 @@ class GroupGLMBaseResult:
                 mne.channel_type(self.info, idx) for idx in range(self.info["nchan"])
             ]
             ch_type = channel_types[0]  # Assuming these are all the same!
-            adjacency, ch_names = mne_channels._compute_ch_adjacency(
-                self.info, ch_type
-            )
+            adjacency, ch_names = mne_channels._compute_ch_adjacency(self.info, ch_type)
         ntests = np.prod(self.data.data.shape[2:])
         ntimes = self.data.data.shape[3]
         print("{} : {}".format(ntimes, ntests))
@@ -430,6 +429,14 @@ class SensorMaxStatPerm(BaseSensorPerm):
         )
 
 
+class _Adjacency(csr_array):
+    """A sparse adjacency with the length glmtools asks for, which SciPy's
+    sparse arrays refuse to give."""
+
+    def __len__(self):
+        return self.shape[0]
+
+
 class SensorClusterPerm(BaseSensorPerm):
     """A class holding the result for sensor x frequency or sensor x time cluster stats computed
     from a group level GLM-Spectrum or GLM-Epochs"""
@@ -488,6 +495,8 @@ class SensorClusterPerm(BaseSensorPerm):
         self.perm_data = glmsp.get_fl_contrast(fl_con)
         self.perm_data.data = np.swapaxes(self.perm_data.data, 1, 2)
 
+        self.gl_con = gl_con
+        self.fl_con = fl_con
         self.gl_contrast_name = glmsp.contrast_names[gl_con]
         self.fl_contrast_name = glmsp.fl_contrast_names[fl_con]
         self.info = glmsp.info
@@ -524,22 +533,11 @@ class SensorClusterPerm(BaseSensorPerm):
         else:
             self.picks = np.arange(len(glmsp.info["ch_names"]))
 
-        # make selection of the data if needed
-        perm_data = deepcopy(self.perm_data)
-        if hasattr(self, "times"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.times >= self.tmin, self.times <= self.tmax), :
-            ]
-        if hasattr(self, "f"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.f >= self.fmin, self.f <= self.fmax), :
-            ]
-        perm_data.data = perm_data.data[:, :, self.picks]
+        perm_data = self._selected_data()
 
-        adjacency = [
-            [x for x in y if x in self.picks]
-            for y in np.array(glmsp.get_channel_adjacency())[self.picks]
-        ]
+        # Between the selected channels, in their order in the data
+        adjacency = csr_array(glmsp.get_channel_adjacency())
+        adjacency = _Adjacency(adjacency[self.picks][:, self.picks])
 
         with without_main():
             self.perms = glm.permutations.MNEClusterPermutation(
@@ -567,24 +565,48 @@ class SensorClusterPerm(BaseSensorPerm):
         clusters
             A list containing the significant clusters. Each list item contains
             a tuple of three items - the cluster statistic, the cluster
-            percentile relative to the null and the spatial/spectral indices of
-            the cluster.
+            percentile relative to the null and the indices of the cluster
+            (times or frequencies, channels) in the data that was tested.
         obs_stat
             The observed statistic.
         """
-        perm_data = deepcopy(self.perm_data)
-        if hasattr(self, "times"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.times >= self.tmin, self.times <= self.tmax), :
-            ]
-        if hasattr(self, "f"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.f >= self.fmin, self.f <= self.fmax), :
-            ]
-        perm_data.data = perm_data.data[:, :, self.picks]
+        perm_data = self._selected_data()
 
         clusters, obs_stat = self.perms.get_sig_clusters(thresh, perm_data)
+        # The null distribution is of absolute cluster statistics, so a negative
+        # cluster's percentile is that of its absolute value
+        clusters = [
+            (stat, stats.percentileofscore(self.perms.nulls, abs(stat)), inds)
+            for stat, _, inds in clusters
+        ]
         return clusters, obs_stat
+
+    def _selected_rows(self):
+        """Indices of the times or frequencies the test was run on."""
+        rows = np.ones(self.perm_data.data.shape[1], dtype=bool)
+        if hasattr(self, "times"):
+            rows &= (self.times >= self.tmin) & (self.times <= self.tmax)
+        if hasattr(self, "f"):
+            rows &= (self.f >= self.fmin) & (self.f <= self.fmax)
+        return np.flatnonzero(rows)
+
+    def _selected_data(self):
+        """The data the test was run on: the selected times or frequencies and
+        channels."""
+        data = deepcopy(self.perm_data)
+        data.data = data.data[:, self._selected_rows()][:, :, self.picks]
+        return data
+
+    def _clusters_to_plot(self, thresh, min_extent):
+        """The significant clusters of at least ``min_extent``, with their
+        indices into all of the data, which is what the plots show."""
+        rows = self._selected_rows()
+        clusters, _ = self.get_sig_clusters(thresh)
+        return [
+            (stat, percentile, (rows[inds[0]], self.picks[inds[1]]))
+            for stat, percentile, inds in clusters
+            if len(inds[0]) >= min_extent and len(inds[1]) >= min_extent
+        ]
 
     def plot_sig_clusters(self, thresh, ax=None, min_extent=1):
         """Plot the significant clusters at a given threshold.
@@ -599,21 +621,9 @@ class SensorClusterPerm(BaseSensorPerm):
         title = "group-con: {}\nfirst-level-con: {}"
         title = title.format(self.gl_contrast_name, self.fl_contrast_name)
 
-        clu, obs_sel = self.get_sig_clusters(
-            thresh
-        )  # obs here is the selected data. We want to plot the full data
+        clu = self._clusters_to_plot(thresh, min_extent)
         obs = glm.fit.OLSModel(self.perms._design, self.perm_data)
         obs = obs.get_tstats(**self.perms.tstat_args)[self.gl_con, :, :]
-
-        to_plot = []
-        for c in clu:
-            to_plot.append(
-                False
-                if len(c[2][0]) < min_extent or len(c[2][1]) < min_extent
-                else True
-            )
-
-        clu = list(compress(clu, to_plot))
 
         plot_joint_clusters(
             self.times, obs, clu, self.info, ax=ax, title=title, ylabel="t-stat"

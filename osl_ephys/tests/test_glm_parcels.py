@@ -223,3 +223,109 @@ def test_the_group_plot_draws_the_parcels_and_contrast_asked_for(monkeypatch):
     monkeypatch.setattr(glm_spectrum_module, "plot_joint_spectrum", plot_joint_spectrum)
     group.plot_joint_contrast(gcontrast=0, fcontrast=1, metric="tstats")
     np.testing.assert_allclose(drawn[0], group.model.tstats[0, 1].T)
+
+
+def _group_with_a_response(kind):
+    """A group GLM of 8 subjects where channel 20 and two of its neighbors
+    respond from 0.10 to 0.15 s, and channel 40 negatively later. Returns it
+    with the first three channels."""
+    from osl_ephys.glm import glm_epochs, group_glm_epochs
+    from osl_ephys.utils.simulate import simulate_raw_from_template
+
+    if kind == "parcels":
+        info = mne.create_info([f"parcel_{i}" for i in range(N_PARCELS)], 100.0, "misc")
+        adjacency = parcellation.spatial_dist_adjacency(
+            "atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz", dist=40
+        )
+    else:
+        info = simulate_raw_from_template(100).pick("mag").info
+        with info._unlock():
+            info["sfreq"] = 100.0
+            info["projs"] = []  # they would spread the response to other sensors
+        adjacency = mne.channels.find_ch_adjacency(info, "mag")[0].toarray()
+    others = [c for c in np.flatnonzero(adjacency[20]) if c not in (20, 40)]
+    channels = sorted([20, *(int(c) for c in others[-2:])])
+
+    rng = np.random.default_rng(0)
+    config = glmtools.design.DesignConfig()
+    config.add_regressor(name="Mean", rtype="Constant")
+    config.add_simple_contrasts()
+    first_levels = []
+    for _ in range(8):
+        data = rng.standard_normal((20, len(info.ch_names), 41))
+        data[:, channels, 20:26] += 6
+        data[:, 40, 32:36] -= 6
+        events = np.c_[np.arange(20), np.zeros(20, int), np.ones(20, int)]
+        epochs = mne.EpochsArray(data, info, events, tmin=-0.1, verbose=False)
+        first_levels.append(glm_epochs(config, epochs))
+    return group_glm_epochs(first_levels), channels
+
+
+@pytest.mark.parametrize("kind", ["parcels", "sensors"])
+def test_cluster_permutations_find_the_response(kind, monkeypatch):
+    """Neighboring channels form one cluster, in a time window and a selection
+    of channels too, and the plot shows it at its own times and channels."""
+    from osl_ephys.glm import SensorClusterPerm, glm_base
+
+    group, channels = _group_with_a_response(kind)
+    names = group.info["ch_names"]
+    # A selection that moves the channels to other positions in the data
+    picks = [n for i, n in enumerate(names) if i >= 10 or i in channels]
+    picked = [names.index(n) for n in picks]
+    drawn = {}
+    monkeypatch.setattr(
+        glm_base,
+        "plot_joint_clusters",
+        lambda times, obs, clusters, *args, **kwargs: drawn.update(clusters=clusters),
+    )
+    for window in ({}, {"tmin": 0.05, "tmax": 0.3, "picks": picks}):
+        perm = SensorClusterPerm(
+            group, 0, nperms=100, cluster_forming_threshold=20, **window
+        )
+        clusters, _ = perm.get_sig_clusters(95)
+        positive = [c for c in clusters if c[0] > 0]
+        negative = [c for c in clusters if c[0] < 0]
+        assert len(positive) == 1 and len(negative) == 1
+        # Relative to the null distribution of the absolute cluster statistic
+        assert positive[0][1] > 95 and negative[0][1] > 95
+
+        found = positive[0][2][1]
+        found = {picked[c] for c in found} if window else set(found.tolist())
+        assert found == set(channels)
+
+        perm.plot_sig_clusters(95)
+        times, chans = next(c[2] for c in drawn["clusters"] if c[0] > 0)
+        assert set(chans.tolist()) == set(channels)
+        assert group.times[times].min() == pytest.approx(0.10)
+        assert group.times[times].max() == pytest.approx(0.15)
+
+
+def test_cluster_permutations_of_a_spectrum_in_a_frequency_range(monkeypatch):
+    import importlib
+    from types import SimpleNamespace
+
+    from osl_ephys.glm import ClusterPermuteGLMSpectrum, group_glm_spectrum_from_array
+
+    # osl_ephys.glm.glm_spectrum is the function of that name
+    module = importlib.import_module("osl_ephys.glm.glm_spectrum")
+    info = mne.create_info([f"parcel_{i}" for i in range(N_PARCELS)], 100.0, "misc")
+    freqs = np.arange(1.0, 41.0)
+    data = np.random.default_rng(0).standard_normal((8, 1, N_PARCELS, len(freqs)))
+    data[:, 0, 20, 9:13] += 100
+    group = group_glm_spectrum_from_array(
+        data, spectrum_config=SimpleNamespace(freqvals=freqs), info=info
+    )
+    perm = ClusterPermuteGLMSpectrum(
+        group, 0, nperms=100, cluster_forming_threshold=20, fmin=5, fmax=30
+    )
+    drawn = []
+    monkeypatch.setattr(
+        module,
+        "plot_joint_spectrum_clusters",
+        lambda f, obs, clusters, *args, **kwargs: drawn.extend(clusters),
+    )
+    perm.plot_sig_clusters(95)
+    assert len(drawn) == 1
+    rows, channels = drawn[0][2]
+    assert set(channels.tolist()) == {20}
+    np.testing.assert_array_equal(np.unique(freqs[rows]), [10, 11, 12, 13])
