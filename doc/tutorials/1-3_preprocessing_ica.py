@@ -15,8 +15,9 @@ the review of the components by hand.
 ICA works well for blinks, eye movements and the heartbeat (much stronger in
 MEG than in EEG). It is a poor tool for:
 
-- **muscle**: many small, focal components that overlap with brain activity in
-  frequency (`Muthukumaraswamy, 2013 <https://doi.org/10.3389/fnhum.2013.00138>`__);
+- **muscle**: it is only partly effective, as muscle activity overlaps with
+  high-frequency brain activity in frequency and the cleaned data keep some of
+  it (`Muthukumaraswamy, 2013 <https://doi.org/10.3389/fnhum.2013.00138>`__);
 - **line noise and the head-position coils (cHPI)**: remove these with a notch
   filter or MaxFilter;
 - **sensor jumps and bad channels**: mark them bad before the fit.
@@ -37,8 +38,9 @@ before epoching and source reconstruction.
 # <https://doi.org/10.1038/sdata.2015.1>`_ face recognition dataset (`OpenNeuro
 # ds000117 <https://openneuro.org/datasets/ds000117>`_), recorded on an Elekta
 # VectorView with two EOG channels and an ECG channel. The download is about
-# 900 MB. Participants were asked to blink after each face, so the blinks are
-# time-locked to the task.
+# 900 MB. Participants were asked not to blink during the fixation cross or
+# the face, but to blink freely during the circle that followed, so many of the
+# blinks are time-locked to the task.
 
 import os
 
@@ -168,10 +170,10 @@ print(f"{n_good} good samples ({n_good / raw.info['sfreq'] / 60:.1f} min); "
 # are then removed from the data filtered at 0.5 Hz: ICA is a linear
 # transformation, so it can be applied to data filtered differently.
 #
-# We use Picard (`Ablin et al., 2018 <https://arxiv.org/abs/1706.08171>`__), which converges
-# more reliably than
-# FastICA, MNE's default; ``ortho=False, extended=True`` makes it compute
-# extended Infomax. Fix the seed so the decomposition, and any components
+# We use Picard (`Ablin et al., 2018 <https://arxiv.org/abs/1706.08171>`__),
+# which typically converges faster than FastICA (MNE's default) and Infomax;
+# with ``ortho=False, extended=True`` it fits the extended Infomax model (see
+# :class:`mne.preprocessing.ICA`). Fix the seed so the decomposition, and any components
 # chosen by hand, can be reproduced. The magnetometers and gradiometers are
 # fitted together: MNE scales each channel type to unit variance first.
 
@@ -202,8 +204,10 @@ ica.plot_components(ch_type="grad", nrows=6, ncols=10)
 # A first pass compares each component's time course with the ECG and EOG:
 #
 # - :meth:`~mne.preprocessing.ICA.find_bads_ecg` with ``method="ctps"``
-#   (`Dammers et al., 2008 <https://doi.org/10.1109/TBME.2008.926677>`__) measures how consistent the phase of a component is
-#   across heartbeats, in the 8-16 Hz band of the QRS complex (threshold 0.3).
+#   uses cross-trial phase statistics (`Dammers et al., 2008
+#   <https://doi.org/10.1109/TBME.2008.926677>`__): how consistent the phase
+#   of a component is across heartbeats, after filtering at 8-16 Hz. MNE's
+#   default threshold is 0.3.
 # - :meth:`~mne.preprocessing.ICA.find_bads_eog` correlates each component with
 #   each EOG channel, filtered at 1-10 Hz. We flag an absolute correlation
 #   above 0.35, as osl-ephys's ``ica_autoreject`` does.
@@ -222,8 +226,10 @@ ica.plot_scores(eog_scores, exclude=eog_components, title="HEOG and VEOG (correl
 # Automatic detection is a first pass, not the answer. It misses components
 # (a heartbeat split over two components often has one below the threshold),
 # depends on the quality of the ECG and EOG, and can flag many components: in
-# the osl-ephys paper it flagged 27 as EOG in one session, most of them
-# spurious (`van Es et al., 2025 <https://doi.org/10.3389/fnins.2025.1522675>`__). Always check the components by eye.
+# the osl-ephys paper it flagged 27 components in one session, 26 of them as
+# EOG, most of them spurious (`van Es et al., 2025
+# <https://doi.org/10.3389/fnins.2025.1522675>`__). Always check the
+# components by eye.
 #
 # Without ECG or EOG channels, ``find_bads_ecg`` builds a synthetic ECG from
 # the magnetometers, and ``find_bads_eog`` can use a frontal MEG channel.
@@ -530,11 +536,12 @@ print("Rank for the beamformer:", sss_info["nfree"] - len(ica.exclude))
 # What to report
 # --------------
 #
-# Following `Gross et al. (2013) <https://doi.org/10.1016/j.neuroimage.2012.10.001>`__ and the COBIDAS-MEEG
-# guidelines (`Pernet et al., 2020 <https://doi.org/10.1038/s41593-020-00709-0>`__), report:
+# Following `Gross et al. (2013) <https://doi.org/10.1016/j.neuroimage.2012.10.001>`__
+# and the `COBIDAS MEEG guidelines <https://osf.io/a8dhx/>`__ (`Pernet et al.,
+# 2020 <https://doi.org/10.1038/s41593-020-00709-0>`__), report:
 #
-# - the software and versions, and the ICA algorithm with its settings and
-#   seed;
+# - the software and versions, and the ICA algorithm with its settings (and
+#   its random seed, so the decomposition can be reproduced);
 # - the data the ICA was fitted on: filter, sampling rate, channel types, and
 #   how bad segments and channels were left out;
 # - the number of components fitted, and how it was chosen;
@@ -581,7 +588,10 @@ print("Rank for the beamformer:", sss_info["nfree"] - len(ica.exclude))
 # - Muthukumaraswamy (2013). `High-frequency brain activity and muscle
 #   artifacts in MEG/EEG <https://doi.org/10.3389/fnhum.2013.00138>`__. Frontiers in Human Neuroscience.
 # - Pernet et al. (2020). `Issues and recommendations from the OHBM COBIDAS
-#   MEEG committee <https://doi.org/10.1038/s41593-020-00709-0>`__. Nature Neuroscience.
+#   MEEG committee for reproducible EEG and MEG research
+#   <https://doi.org/10.1038/s41593-020-00709-0>`__. Nature Neuroscience. The
+#   full recommendations are in the `COBIDAS MEEG report
+#   <https://osf.io/a8dhx/>`__.
 # - Treacher et al. (2021). `MEGnet: automatic ICA-based artifact removal for
 #   MEG using spatiotemporal convolutional neural networks
 #   <https://doi.org/10.1016/j.neuroimage.2021.118402>`__. NeuroImage.
