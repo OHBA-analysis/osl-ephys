@@ -52,3 +52,29 @@ def test_runner_isolates_failures_and_summarizes(tmp_path):
     assert rows["partial"]["status"] == "partial"
     assert "no ICA components" in rows["partial"]["message"]
     assert rows["broken"]["message"].startswith("ValueError")
+
+
+def test_runner_runs_a_function_defined_in_a_notebook(tmp_path):
+    """A function defined in __main__ without a file reaches the workers."""
+    import subprocess
+    import sys
+    import textwrap
+
+    # python -c runs its code in a __main__ without a file, as a notebook
+    # does: a spawned worker cannot import a function defined there by name
+    code = textwrap.dedent(
+        f"""
+        from osl_ephys.pipeline import runner
+
+        def process(item):
+            runner.log("ran " + item["id"])
+
+        results = runner.run(process, [{{"id": "a"}}], n_workers=1, log_dir={str(tmp_path)!r})
+        print(results[0][1])
+        """
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=300
+    )
+    assert out.stdout.strip().splitlines()[-1] == "ok", out.stderr
+    assert "ran a" in (tmp_path / "a.log").read_text()

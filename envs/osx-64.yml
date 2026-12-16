@@ -5,6 +5,8 @@ channels:
 dependencies:
   - python=3.12
   - pip
+  # Sends the functions of a notebook or script to run_batch's workers
+  - cloudpickle
   - fslpy
   - h5io
   - ipyevents

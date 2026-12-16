@@ -45,6 +45,8 @@ classifiers = [
 # The same set as osl-dynamics without TensorFlow and the packages only its
 # models use, plus what the GLM module needs.
 dependencies = [
+    # Sends the functions of a notebook or script to run_batch's workers
+    "cloudpickle",
     "fslpy",
     "glmtools",
     "h5io",
