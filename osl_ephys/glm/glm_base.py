@@ -1,4 +1,8 @@
 import mne
+# MNE loads its submodules lazily: these private functions need their submodule imported
+from mne.viz import evoked as mne_evoked
+from mne.channels import channels as mne_channels
+from mne.stats import cluster_level as mne_cluster_level
 import pickle
 import numpy as np
 import matplotlib.pyplot as plt
@@ -187,13 +191,13 @@ class GroupGLMBaseResult:
                 mne.channel_type(self.info, idx) for idx in range(self.info["nchan"])
             ]
             ch_type = channel_types[0]  # Assuming these are all the same!
-            adjacency, ch_names = mne.channels.channels._compute_ch_adjacency(
+            adjacency, ch_names = mne_channels._compute_ch_adjacency(
                 self.info, ch_type
             )
         ntests = np.prod(self.data.data.shape[2:])
         ntimes = self.data.data.shape[3]
         print("{} : {}".format(ntimes, ntests))
-        return mne.stats.cluster_level._setup_adjacency(adjacency, ntests, ntimes)
+        return mne_cluster_level._setup_adjacency(adjacency, ntests, ntimes)
 
 
 class BaseSensorPerm:
@@ -1023,8 +1027,8 @@ def get_mne_sensor_cols(info):
     chs = [info["chs"][i] for i in range(len(info["chs"]))]
     locs3d = np.array([ch["loc"][:3] for ch in chs])
     x, y, z = locs3d.T
-    colors = mne.viz.evoked._rgb(x, y, z)
-    pos, outlines = mne.viz.evoked._get_pos_outlines(
+    colors = mne_evoked._rgb(x, y, z)
+    pos, outlines = mne_evoked._get_pos_outlines(
         info, range(len(info["chs"])), sphere=None
     )
 
@@ -1057,7 +1061,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
         # colors = colors[np.argsort(y), :]
     else:
         ref = [-5, -5, -3]
-        colors = mne.viz.evoked._rgb(x, y, z)
+        colors = mne_evoked._rgb(x, y, z)
         order = [
             np.argsort(np.sqrt(ref[i] - parc_centers[:, i]) ** 2) for i in range(3)
         ]
@@ -1087,9 +1091,9 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
     colors, pos, outlines = get_mne_sensor_cols(info)
     pos_x, pos_y = pos.T
-    mne.viz.evoked._prepare_topomap(pos, ax, check_nonzero=False)
+    mne_evoked._prepare_topomap(pos, ax, check_nonzero=False)
     ax.scatter(pos_x, pos_y, color=colors, s=size * 0.8, marker=marker, zorder=1)
-    mne.viz.evoked._draw_outlines(ax, outlines)
+    mne_evoked._draw_outlines(ax, outlines)
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):

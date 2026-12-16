@@ -4,6 +4,8 @@ from pathlib import Path
 from itertools import compress
 
 import mne
+# MNE loads its submodules lazily: these private functions need their submodule imported
+from mne.viz import evoked as mne_evoked
 
 from osl_ephys.utils.misc import renamed_arguments
 import numpy as np
@@ -1291,7 +1293,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
         # colors = colors[np.argsort(y), :]
     else:
         ref = [-5, -5, -3]
-        colors = mne.viz.evoked._rgb(x, y, z)
+        colors = mne_evoked._rgb(x, y, z)
         order = [
             np.argsort(np.sqrt(ref[i] - parc_centers[:, i]) ** 2) for i in range(3)
         ]
@@ -1322,8 +1324,8 @@ def get_mne_sensor_cols(info):
     chs = [info["chs"][i] for i in range(len(info["chs"]))]
     locs3d = np.array([ch["loc"][:3] for ch in chs])
     x, y, z = locs3d.T
-    colors = mne.viz.evoked._rgb(x, y, z)
-    pos, outlines = mne.viz.evoked._get_pos_outlines(
+    colors = mne_evoked._rgb(x, y, z)
+    pos, outlines = mne_evoked._get_pos_outlines(
         info, range(len(info["chs"])), sphere=None
     )
 
@@ -1350,9 +1352,9 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
     colors, pos, outlines = get_mne_sensor_cols(info)
     pos_x, pos_y = pos.T
-    mne.viz.evoked._prepare_topomap(pos, ax, check_nonzero=False)
+    mne_evoked._prepare_topomap(pos, ax, check_nonzero=False)
     ax.scatter(pos_x, pos_y, color=colors, s=size * 0.8, marker=marker, zorder=1)
-    mne.viz.evoked._draw_outlines(ax, outlines)
+    mne_evoked._draw_outlines(ax, outlines)
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):
