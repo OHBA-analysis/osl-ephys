@@ -4,7 +4,7 @@ The GLM-Spectrum on MEG data
 
 In the previous tutorial we introduced the concepts behind spectrum estimation and how this can be extended with General Linear Modeling. Here, we apply these principles to real MEG datasets.
 
-We will analyze the power spectra from the Wakeman & Henson face processing dataset used in the preprocessing tutorials. Though this is a task dataset, we will treat it as resting state for the purpose of this analysis.
+We will analyze the power spectra of resting-state recordings from the Cam-CAN dataset: one recording for the first-level analysis, then first-level results of 557 participants for the group analysis.
 
 We start with some preparation, let's import our modules as make the default font size for figures a little larger.
 """

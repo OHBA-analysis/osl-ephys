@@ -63,8 +63,7 @@ pprint(sessions)
 #   averaging over sessions.
 #
 # ``n_workers`` processes sessions at the same time (see the
-# :doc:`parallel preprocessing tutorial <1-4_preprocessing_batch>`), so the
-# script runs ``run_batch`` under ``if __name__ == "__main__":``.
+# :doc:`parallel preprocessing tutorial <1-4_preprocessing_batch>`).
 
 import os.path as op
 
@@ -120,9 +119,8 @@ rhino.setup_fsl(fsl_dir)
 
 outdir = "./wakeman_henson"
 
-if __name__ == "__main__":
-    results = run_batch(config, sessions, outdir, n_workers=3)
-    pprint(results)
+results = run_batch(config, sessions, outdir, n_workers=3)
+pprint(results)
 
 #%%
 # 3. The QC Report
@@ -151,7 +149,8 @@ print(
 # flip.
 #
 # We epoch the sign-flipped parcel time courses of each session around the
-# faces, and average them over the sessions.
+# faces, and average them over the sessions. In this dataset a picture appears
+# 34 ms after its trigger, so we shift the time axis to put the picture at 0 s.
 
 import matplotlib.pyplot as plt
 import mne
@@ -173,10 +172,11 @@ for session in sessions:
         dataset["event_id"],
         tmin=-0.2,
         tmax=0.5,
-        baseline=(None, 0),
+        baseline=None,
         picks="misc",
         preload=True,
     )
+    epochs.shift_time(-0.034)
     print(f"{sid}: {len(epochs)} epochs")
     evokeds.append(epochs[["famous", "unfamiliar"]].average(picks="misc"))
 
@@ -185,13 +185,25 @@ for session in sessions:
 # Averaging over the three sessions gives the evoked response to the faces.
 # Because the signs were aligned across sessions, the responses of a parcel
 # add up rather than cancel out.
+#
+# We subtract the mean of the 200 ms before the picture from each parcel
+# ourselves: MNE's baseline correction leaves ``misc`` channels as they are,
+# without a warning.
 
 grand_average = mne.grand_average(evokeds)
+times = grand_average.times
+response = grand_average.get_data(picks="misc")
+response -= response[:, (times >= -0.2) & (times < 0)].mean(axis=1, keepdims=True)
 
 fig, ax = plt.subplots()
-ax.plot(grand_average.times, grand_average.get_data(picks="misc").T, linewidth=0.8)
+ax.plot(times, response.T, linewidth=0.8)
 ax.axvline(0, color="k", linestyle="--")
 ax.set_xlabel("Time (s)")
 ax.set_ylabel("Parcel time course (a.u.)")
 ax.set_title("Evoked response to faces, one line per parcel")
 plt.show()
+
+#%%
+# Three sessions are too few to say anything about people in general. The
+# :doc:`group statistics tutorial <3-3_group_evoked_statistics>` tests the
+# response over all 16 subjects.

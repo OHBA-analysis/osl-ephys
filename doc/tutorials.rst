@@ -66,12 +66,12 @@ From preprocessed sensor data to parcel time courses: coregistration, forward mo
       :link: tutorials_build/2-3_source_reconstruction_batch
       :link-type: doc
 
-      The whole pipeline over a dataset, sign flipping, and a group GLM.
+      The whole pipeline over a dataset, with sign flipping, and the evoked response.
 
 3. Statistics
 -------------
 
-General linear modeling of spectra, with covariates, confounds and permutation testing.
+General linear modeling of spectra and evoked responses, with covariates, confounds and permutation testing.
 
 .. grid:: 1 2 2 2
    :gutter: 3
@@ -87,6 +87,12 @@ General linear modeling of spectra, with covariates, confounds and permutation t
       :link-type: doc
 
       First-level and group GLM-Spectra of resting-state MEG, with permutation tests.
+
+   .. grid-item-card:: 3-3 Group statistics of evoked responses
+      :link: tutorials_build/3-3_group_evoked_statistics
+      :link-type: doc
+
+      A GLM per subject and a group GLM on the parcel responses of 16 subjects to faces, with a permutation test.
 
 4. Simultaneous EEG-fMRI
 ------------------------
@@ -113,12 +119,12 @@ Datasets
 
 The tutorials download what they need with :py:mod:`osl_ephys.datasets`, into ``~/osl_ephys_data`` (or the folder in the ``OSL_EPHYS_DATA`` environment variable; see :doc:`faq`):
 
-- **Wakeman & Henson (2015)**: MEG of 16 subjects watching famous, unfamiliar and scrambled faces, from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117>`_ (the authors' MaxFiltered recordings and the structural MRIs). A recording is about 900 MB; the tutorials use runs of the first three subjects.
+- **Wakeman & Henson (2015)**: MEG of 16 subjects watching famous, unfamiliar and scrambled faces, from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117>`_ (the authors' MaxFiltered recordings and the structural MRIs). A recording is about 900 MB; the tutorials use runs of the first three subjects. The group statistics tutorial uses the parcel epochs of all 16, from our `OSL workshop project on OSF <https://osf.io/zxb6c/>`__ (about 450 MB).
 - **Cam-CAN**: resting-state MEG spectra of the GLM-Spectrum tutorial, from the `OSL workshop project on OSF <https://osf.io/zxb6c/>`_ (about 730 MB).
 - **Nottingham CTF**: two subjects' resting-state CTF recordings, MRIs and headshape points, for the coregistration tutorial, also on OSF (about 200 MB).
 - **NATVIEW**: simultaneous EEG-fMRI, for the EEG-fMRI tutorials, which say how to download it.
 
-To download the data of the tutorials up front (about 4 GB), e.g. before a workshop:
+To download the data of the tutorials up front (about 4.5 GB), e.g. before a workshop:
 
 .. code-block:: shell
 

@@ -90,14 +90,11 @@ pprint(results)
 # Parallelization
 # ^^^^^^^^^^^^^^^
 # ``run_batch`` processes ``n_workers`` sessions at the same time, each in its own process. As a rule of thumb, use half the cores of your computer; if you're working on a shared computing system, discuss the appropriate setting with your IT support.
-#
-# Because the sessions run in separate processes, the script has to be guarded by ``if __name__ == '__main__':``, so that the worker processes do not run it again when they import it:
 
-if __name__ == '__main__':
-    n_cores = 4  # we assume you at least have 4 cores, we'll use half of these
+n_cores = 4  # we assume you at least have 4 cores, we'll use half of these
 
-    results = run_batch(config, sessions, outdir, n_workers=n_cores // 2, overwrite=True)
-    pprint(results)
+results = run_batch(config, sessions, outdir, n_workers=n_cores // 2, overwrite=True)
+pprint(results)
 
 #%%
 # The same run from the terminal, with the sessions in a CSV file (columns ``id`` and ``raw_file``):
