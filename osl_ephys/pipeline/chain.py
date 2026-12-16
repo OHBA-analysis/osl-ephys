@@ -228,6 +228,39 @@ def _record_session(layout, session):
         )
 
 
+# Sections whose stages work on sensor data
+SENSOR_SECTIONS = ("coreg", "source_recon", "parcellation")
+
+
+def source_space_stages(pipeline) -> set:
+    """Names of the stages whose data is in source space.
+
+    A parcellation stage writes parcel time courses; a stage that reads
+    them (its ``input``, or else the stage before it) keeps them in source
+    space, e.g. the sign flip, or a preproc stage that epochs them. A
+    maxfilter stage is always in sensor space.
+
+    Parameters
+    ----------
+    pipeline : list of dict
+        The stages of the output directory, in order.
+
+    Returns
+    -------
+    names : set of str
+    """
+    names, previous = set(), None
+    for entry in pipeline:
+        options = (entry.get("config") or {}).get(entry["section"])
+        reads = options.get("input") if isinstance(options, dict) else None
+        if entry["section"] == "parcellation" or (
+            entry["section"] != "maxfilter" and (reads or previous) in names
+        ):
+            names.add(entry["name"])
+        previous = entry["name"]
+    return names
+
+
 def session_inputs(layout, session, pipeline, stage) -> dict:
     """The files a stage reads for a session.
 
@@ -235,6 +268,10 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
     ``epochs``, ... A stage reads, of each kind, the file that the stages
     before it (in the order of ``pipeline``) wrote last for the session. A
     stage with ``input`` reads the files of that stage instead.
+
+    A coreg, source_recon or parcellation stage needs sensor data, so it
+    reads the latest data in sensor space: it skips the data of parcellation
+    stages and of the stages that read theirs, such as the sign flip.
 
     When the stages before it wrote no data file, a coreg, source_recon,
     parcellation or group stage reads, in this order: the session's
@@ -268,9 +305,14 @@ def session_inputs(layout, session, pipeline, stage) -> dict:
         provenance.stage_of(e): e.get("outputs") or {}
         for e in provenance.read_records(layout.record_file(session))
     }
+    in_source_space = set()
+    if stage.input is None and stage.section in SENSOR_SECTIONS:
+        in_source_space = source_space_stages(pipeline)
     inputs = {}
     for name in before:
         for kind, path in outputs.get(name, {}).items():
+            if kind == "raw" and name in in_source_space:
+                continue
             if isinstance(path, str) and Path(path).exists():
                 inputs[kind] = Path(path)
     if stage.section in ("maxfilter", "preproc") or "raw" in inputs:

@@ -304,6 +304,11 @@ Stage                   Reads                                        Writes
 ``groupstats``          each session's first-level GLM               the group GLM
 ======================  ===========================================  ==========================================
 
+A ``coreg``, ``source_recon`` or ``parcellation`` stage needs sensor data,
+so it reads the latest data in sensor space, skipping the parcel time
+courses and what was made from them: a second parcellation after the sign
+flip reads the preprocessed data.
+
 ``input`` chooses another stage's output instead: a stage before it in the
 config, or in an earlier run in the same output directory. For example, to
 run the statistics on the parcel time courses before the sign flip:
