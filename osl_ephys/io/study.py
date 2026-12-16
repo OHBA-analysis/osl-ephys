@@ -135,12 +135,13 @@ class Study:
 
         fname = self.studydir.format(**keywords)
 
+        # Sorted, as the files in fields are: glob's order is the filesystem's
         # we only want the valid files
         if check_exist:
             return [
                 ff
-                for ff in glob.glob(fname)
+                for ff in sorted(glob.glob(fname))
                 if any(ff in ff_valid for ff_valid in self.match_files)
             ]
         else:
-            return glob.glob(fname)
+            return sorted(glob.glob(fname))
