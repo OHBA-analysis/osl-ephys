@@ -169,3 +169,57 @@ def test_the_design_plot_groups_the_regressors_of_one_covariate():
     fig = plot_design(design, {"Subject": names[1:4]})
     labels = [t.get_text() for t in fig.axes[0].get_xticklabels()]
     assert labels == ["Mean", "Subject (3)", "Age"]
+
+
+def _face_epochs(rng, effect):
+    """Epochs of 4 parcels with two conditions that differ in the first one."""
+    events = np.c_[np.arange(40) * 100, np.zeros(40, int), np.tile([1, 2], 20)]
+    data = rng.standard_normal((40, 4, 21))
+    data[::2, 0, 10:] += effect
+    info = mne.create_info([f"parcel_{i}" for i in range(4)], 100.0, "misc")
+    return mne.EpochsArray(data, info, events, tmin=-0.1, verbose=False)
+
+
+def test_glm_epochs_takes_concatenated_epochs(tmp_path):
+    """Epochs of several runs fit as one, and as a file they were saved to."""
+    from osl_ephys.glm import glm_epochs
+
+    rng = np.random.default_rng(0)
+    runs = [_face_epochs(rng, 3) for _ in range(2)]
+    epochs = mne.concatenate_epochs(runs, verbose=False)
+    epochs.save(tmp_path / "test-epo.fif", verbose=False)
+    config = glmtools.design.DesignConfig()
+    config.add_regressor(name="A", rtype="Categorical", codes=1)
+    config.add_regressor(name="B", rtype="Categorical", codes=2)
+    config.add_contrast(name="A-B", values={"A": 1, "B": -1})
+    for x in (epochs, tmp_path / "test-epo.fif"):
+        cope = glm_epochs(config, x).model.copes[0]
+        assert cope.shape == (4, 21)
+        assert cope[0, 10:].mean() == pytest.approx(3, abs=0.3)
+    with pytest.raises(TypeError, match="MNE epochs"):
+        glm_epochs(config, np.zeros(3))
+
+
+def test_the_group_plot_draws_the_parcels_and_contrast_asked_for(monkeypatch):
+    import importlib
+
+    from osl_ephys.glm import glm_epochs, group_glm_epochs
+
+    # osl_ephys.glm.glm_spectrum is the function of that name
+    glm_spectrum_module = importlib.import_module("osl_ephys.glm.glm_spectrum")
+    rng = np.random.default_rng(0)
+    config = glmtools.design.DesignConfig()
+    config.add_regressor(name="A", rtype="Categorical", codes=1)
+    config.add_regressor(name="B", rtype="Categorical", codes=2)
+    config.add_simple_contrasts()
+    group = group_glm_epochs([glm_epochs(config, _face_epochs(rng, 3)) for _ in "abc"])
+    drawn = []
+
+    def plot_joint_spectrum(xvect, psd, info, title=None, ax=None):
+        drawn.append(psd)
+        for _ in range(2):
+            ax.inset_axes([0, 0, 1, 1])
+
+    monkeypatch.setattr(glm_spectrum_module, "plot_joint_spectrum", plot_joint_spectrum)
+    group.plot_joint_contrast(gcontrast=0, fcontrast=1, metric="tstats")
+    np.testing.assert_allclose(drawn[0], group.model.tstats[0, 1].T)

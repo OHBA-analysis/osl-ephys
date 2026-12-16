@@ -1,4 +1,3 @@
-import os
 import pickle
 from copy import deepcopy
 from pathlib import Path
@@ -206,7 +205,9 @@ class GroupGLMEpochs(GroupGLMBaseResult):
         title : str
             Title for the plot
         """
-        evo = self.get_evoked_contrast(gcontrast=0, fcontrast=0, metric=metric)
+        evo = self.get_evoked_contrast(
+            gcontrast=gcontrast, fcontrast=fcontrast, metric=metric
+        )
 
         joint_args = {} if joint_args is None else joint_args
         if title is None:
@@ -215,14 +216,16 @@ class GroupGLMEpochs(GroupGLMBaseResult):
 
             title = gtitle + "\n" + ftitle
 
+        # MNE's plot of sensors, which the plot of parcels below does not take
+        sensor_args = dict(joint_args)
         if metric == "tstats":
-            joint_args["ts_args"] = {
+            sensor_args["ts_args"] = {
                 "scalings": dict(eeg=1, grad=1, mag=1),
                 "units": dict(eeg="tstats", grad="tstats", mag="tstats"),
             }
 
         try:
-            evo.plot_joint(title=title, **joint_args)
+            evo.plot_joint(title=title, **sensor_args)
         except:
             from .glm_spectrum import plot_joint_spectrum
             import matplotlib.pyplot as plt
@@ -303,6 +306,8 @@ def glm_epochs(config, epochs):
     -------
     :py:class:`GLMEpochsResult <glmtools.glm_epochs.GLMEpochsResult>`
     """
+    if isinstance(epochs, (str, Path)):
+        epochs = mne.read_epochs(epochs)
     data = read_mne_epochs(epochs)
     design = config.design_from_datainfo(data.info)
 
@@ -388,12 +393,12 @@ def read_mne_epochs(X, picks=None):
     :py:class:`glmtools.data.TrialGLMData <glmtools.data.TrialGLMData>`
         The data object used to fit the model.
     """
-    import mne
-
-    if isinstance(X, str) and os.path.isfile(X):
+    if isinstance(X, (str, Path)):
         epochs = mne.read_epochs(X)
-    elif isinstance(X, (mne.epochs.EpochsFIF, mne.Epochs)):
+    elif isinstance(X, mne.BaseEpochs):
         epochs = X
+    else:
+        raise TypeError(f"X must be a path or MNE epochs, not {type(X).__name__}.")
 
     d = glm.data.TrialGLMData(
         data=epochs.get_data(picks=picks),
