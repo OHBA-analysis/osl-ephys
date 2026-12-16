@@ -36,6 +36,8 @@ import logging
 from dataclasses import replace
 from pathlib import Path
 
+from osl_ephys.pipeline import config as cfg
+
 logger = logging.getLogger("osl_ephys")
 
 
@@ -129,6 +131,7 @@ def resolve(stages, recorded, overwrite=False, extra_funcs=None):
     """
     recorded = [dict(r) for r in recorded]
     earlier = list(range(len(recorded)))  # the stages of earlier runs
+    earlier_names = [r["name"] for r in recorded]
     resolved, renamed = [], {}
     taken = {r["name"] for r in recorded} | {s.name for s in stages if s.named}
     for stage in stages:
@@ -179,6 +182,7 @@ def resolve(stages, recorded, overwrite=False, extra_funcs=None):
         replace(s, input=renamed.get(s.input, s.input)) if s.input else s
         for s in resolved
     ]
+    cfg.check_inputs(resolved, earlier_names)
     if renamed:
         logger.info(
             "Stages named as in the output directory: "

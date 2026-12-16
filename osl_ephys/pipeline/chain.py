@@ -117,6 +117,7 @@ def run_chain(
             )
     layout = make_layout(outdir) if outdir is not None else None
     if pipeline is None:
+        cfg.check_inputs(config["stages"])
         pipeline = [record.entry(s) for s in config["stages"]]
 
     # Inside a worker the session logger already captures the package logger;

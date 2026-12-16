@@ -299,11 +299,6 @@ def test_the_dict_form_is_the_list_in_the_standard_order():
             "folders of the output",
         ),
         (
-            [{"preproc": {"input": "group", "steps": ["resample"]}}],
-            ValueError,
-            "not a stage before it",
-        ),
-        (
             [{"preproc": {"by": "subject", "steps": ["resample"]}}],
             ValueError,
             "options of group stages",
