@@ -118,6 +118,8 @@ def osf(name: str) -> Path:
           GLM-Spectra of Cam-CAN participants, for the GLM-Spectrum tutorial.
         - ``notts_ctf``: two resting-state CTF recordings with Polhemus
           headshapes and MRIs, for the coregistration tutorial.
+        - ``wakeman_henson_group``: the parcel epochs of all 16 subjects and
+          6 runs of Wakeman & Henson (2015), for the group statistics tutorial.
 
     Returns
     -------

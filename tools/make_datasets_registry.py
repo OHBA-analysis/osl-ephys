@@ -42,8 +42,9 @@ OPENNEURO_FILES = re.compile(
 OSF_PROJECT = "zxb6c"
 OSF_FILES = {
     # Name in the registry: path in the OSF project
-    "camcan_glm.zip": "Data/2.GeneralLinearModelling/data.zip",
-    "notts_ctf.zip": "Data/3.SourceRecon/notts_2subjects.zip",
+    "camcan_glm.zip": "data/osl-ephys/camcan_glm.zip",
+    "notts_ctf.zip": "data/osl-ephys/notts_ctf.zip",
+    "wakeman_henson_group.zip": "data/osl-ephys/wakeman_henson_group.zip",
 }
 
 
@@ -89,8 +90,9 @@ def openneuro_entries() -> list[str]:
     return sorted(entries)
 
 
-def _osf_files(url: str, prefix: str = ""):
-    """Every file in an OSF folder, with its path, recursively."""
+def _osf_files(url: str, wanted: set[str], prefix: str = ""):
+    """Every file in an OSF folder, with its path, recursively. Only the
+    folders of the wanted paths are listed: OSF limits the requests an hour."""
     while url:
         with urllib.request.urlopen(url, timeout=60) as response:
             page = json.load(response)
@@ -98,8 +100,10 @@ def _osf_files(url: str, prefix: str = ""):
             attributes = item["attributes"]
             path = prefix + attributes["name"]
             if attributes["kind"] == "folder":
+                if not any(w.startswith(path + "/") for w in wanted):
+                    continue
                 folder = item["relationships"]["files"]["links"]["related"]["href"]
-                yield from _osf_files(folder, path + "/")
+                yield from _osf_files(folder, wanted, path + "/")
             else:
                 yield path, item
         url = page["links"].get("next")
@@ -110,7 +114,7 @@ def osf_entries() -> list[str]:
     wanted = {path: name for name, path in OSF_FILES.items()}
     entries = []
     root = f"https://api.osf.io/v2/nodes/{OSF_PROJECT}/files/osfstorage/"
-    for path, item in _osf_files(root):
+    for path, item in _osf_files(root, set(wanted)):
         if path not in wanted:
             continue
         md5 = item["attributes"]["extra"]["hashes"]["md5"]

@@ -208,5 +208,6 @@ ds000117/sub-16/ses-meg/meg/sub-16_ses-meg_task-facerecognition_run-04_meg.fif m
 ds000117/sub-16/ses-meg/meg/sub-16_ses-meg_task-facerecognition_run-05_meg.fif md5:f95039d3281a0a48b016b8de0e4ad047 https://openneuro.org/crn/datasets/ds000117/snapshots/1.1.0/files/sub-16:ses-meg:meg:sub-16_ses-meg_task-facerecognition_run-05_meg.fif
 ds000117/sub-16/ses-meg/meg/sub-16_ses-meg_task-facerecognition_run-06_meg.fif md5:969e9d79fb8ba1bd6f20ddb3ca6aabaa https://openneuro.org/crn/datasets/ds000117/snapshots/1.1.0/files/sub-16:ses-meg:meg:sub-16_ses-meg_task-facerecognition_run-06_meg.fif
 ds000117/sub-16/ses-mri/anat/sub-16_ses-mri_acq-mprage_T1w.nii.gz md5:195fa91efb332fef881b953806c60d89 https://openneuro.org/crn/datasets/ds000117/snapshots/1.1.0/files/sub-16:ses-mri:anat:sub-16_ses-mri_acq-mprage_T1w.nii.gz
-osf/camcan_glm.zip md5:517776f1cdad8670ccaf135e87a0f484 https://osf.io/download/68d14e46a71d2806c253dac5/
-osf/notts_ctf.zip md5:80ef504c477fc63f68bbb878998567a8 https://osf.io/download/68d1414c13314acab01e4797/
+osf/camcan_glm.zip md5:517776f1cdad8670ccaf135e87a0f484 https://osf.io/download/6b22f83b918b6c5188fea3bd/
+osf/notts_ctf.zip md5:7e01e6035816472338915c703702fd1f https://osf.io/download/6b22fab1b70bd541fffea4d7/
+osf/wakeman_henson_group.zip md5:09a9f30d7d54939784ea5742f141fead https://osf.io/download/6b22fa8ee055c300152b940b/

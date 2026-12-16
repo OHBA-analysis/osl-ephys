@@ -86,7 +86,11 @@ def test_wakeman_henson_checks_before_downloading(no_download, subjects, runs):
 
 
 def test_osf_names():
-    assert datasets.osf_names() == ["camcan_glm", "notts_ctf"]
+    assert datasets.osf_names() == [
+        "camcan_glm",
+        "notts_ctf",
+        "wakeman_henson_group",
+    ]
     with pytest.raises(ValueError, match="camcan_glm"):
         datasets.osf("camcan")
 
