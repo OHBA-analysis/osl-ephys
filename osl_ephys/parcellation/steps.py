@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 
 import mne
+import numpy as np
 
 from osl_ephys.parcellation import parcellation, plotting
 from osl_ephys.pipeline import provenance
 from osl_ephys.source_recon import freesurfer
 from osl_ephys.source_recon.beamforming import grid
+from osl_ephys.source_recon.beamforming.eyes import EYE_CHANNELS, eye_time_courses
 from osl_ephys.source_recon.steps import beamform, minimum_norm
 from osl_ephys.pipeline.registry import step
 from osl_ephys.pipeline.layout import qc_folder
@@ -37,6 +39,12 @@ def parcellate(dataset, userargs):
     vertices and ``morph`` is the subject whose annotation is used
     (fsaverage). Minimum-norm options: ``inverse_method``, ``lambda2``,
     ``pick_ori``.
+
+    ``eyes: true`` adds the horizontal and vertical activity of each eye,
+    reconstructed from the MEG, as ``eog`` channels after the parcels (see
+    :func:`osl_ephys.source_recon.beamforming.eye_time_courses`, whose
+    options it also takes, e.g. ``eyes: {head_model: bem}``). It needs
+    ``source_method: lcmv`` on the RHINO route.
     """
     session = Session.from_dataset(dataset)
     source_method = str(userargs.pop("source_method", "lcmv")).lower()
@@ -44,7 +52,10 @@ def parcellate(dataset, userargs):
     qc = userargs.pop("qc", True)
     orthogonalization = userargs.pop("orthogonalization", None)
     parcellation_file = userargs.pop("parcellation_file")
+    eyes = userargs.pop("eyes", False)
     fs_route = freesurfer.is_freesurfer_route(dataset, userargs)
+    if eyes and (source_method != "lcmv" or fs_route):
+        raise ValueError("eyes needs source_method: lcmv on the RHINO route.")
 
     if source_method == "lcmv":
         for name in ("method", "morph", "inverse_method", "lambda2", "pick_ori"):
@@ -86,9 +97,21 @@ def parcellate(dataset, userargs):
 
     parc_file = dataset["paths"]["parc_file"]
     parc_file.parent.mkdir(parents=True, exist_ok=True)
+    n_parcels = parcel_data.shape[0]
+    if eyes:
+        eye_data = eye_time_courses(
+            session,
+            data,
+            reject_by_annotation=userargs.get("reject_by_annotation", "omit"),
+            **(eyes if isinstance(eyes, dict) else {}),
+        )
+        parcel_data = np.concatenate([parcel_data, eye_data])
+        names = (names or [f"parcel_{i}" for i in range(n_parcels)]) + EYE_CHANNELS
     parc_raw = parcellation.convert_to_mne_raw(
         parcel_data, data, ch_names=names, extra_chans=extra_chans
     )
+    if eyes:
+        parc_raw.set_channel_types({ch: "eog" for ch in EYE_CHANNELS})
     # The records of the sections before it, then this parcellation with its
     # atlas (see osl_ephys.pipeline.provenance)
     *earlier, own = dataset.get("provenance") or [None]
@@ -99,10 +122,11 @@ def parcellate(dataset, userargs):
         parcellation_file,
         freesurfer=fs_route,
         entry=own,
-        channels=parc_raw.ch_names[: parcel_data.shape[0]],
-        n_parcels=int(parcel_data.shape[0]),
+        channels=parc_raw.ch_names[:n_parcels],
+        n_parcels=int(n_parcels),
         source_method=source_method,
         orthogonalization=orthogonalization,
+        **({"eyes": eyes} if eyes else {}),
     )
     parc_raw.save(str(parc_file), overwrite=True, verbose=False)
     # The data of the stages that follow
