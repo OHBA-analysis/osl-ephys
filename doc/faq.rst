@@ -186,6 +186,11 @@ Where are the parcellations and templates?
 
 They are downloaded from `osl-files <https://github.com/OHBA-analysis/osl-files>`_ on first use and cached (``osl-ephys download-data`` fetches them all, for working offline). A parcellation is named in a config by its file name, e.g. ``atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz``; the :doc:`parcellations page <parcellations/index>` lists them, with the labels, MNI coordinates and a picture of each one.
 
+Where do the tutorials' datasets go?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:py:mod:`osl_ephys.datasets` downloads them the first time a tutorial asks for them, checks them against their checksums and keeps them in ``~/osl_ephys_data``, or in the directory ``OSL_EPHYS_DATA`` names. The Wakeman-Henson recordings come from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117/versions/1.1.0>`_ (about 900 MB each); the data that is not on OpenNeuro comes from the `OSL workshop project on OSF <https://osf.io/zxb6c/>`_. ``osl-ephys download-data --tutorials`` downloads everything the tutorials use in one go, e.g. before a workshop; ``osl-ephys download-data --wakeman-henson 1-16 --runs 1-6`` downloads the whole dataset.
+
 Other
 -----
 

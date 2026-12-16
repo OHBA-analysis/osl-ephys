@@ -3,7 +3,7 @@
 Subcommands: ``run`` (a config over a manifest), ``maxfilter`` (MaxFilter
 a set of files, a one-section config), ``ica review`` and ``ica apply`` (the
 hand-labeled ICA components), ``func`` (one function on one file),
-``download-data`` (fetch every data file up front) and ``check`` (test the
+``download-data`` (fetch the data files and datasets up front) and ``check`` (test the
 installation).
 """
 
@@ -34,12 +34,45 @@ def _run(args):
     return 1 if any(status == "failed" for _, status, _, _ in results) else 0
 
 
-def _download_data(args):
-    from osl_ephys.files._fetch import cache_directory, fetch_all
+def _numbers(text):
+    """'all', or numbers and ranges such as '1-3,5', as a list."""
+    if text == "all":
+        return "all"
+    numbers = []
+    for part in text.split(","):
+        first, _, last = part.partition("-")
+        numbers.extend(range(int(first), int(last or first) + 1))
+    return numbers
 
-    print(f"Downloading the osl-ephys data files to {cache_directory()}")
-    path = fetch_all()
-    print(f"Done. Set OSL_DATA to {path} to use this cache elsewhere.")
+
+def _download_data(args):
+    from osl_ephys import datasets
+
+    datasets_asked = args.wakeman_henson is not None or args.osf
+    if args.tutorials or not datasets_asked:
+        from osl_ephys.files._fetch import cache_directory, fetch_all
+
+        print(f"Downloading the osl-ephys data files to {cache_directory()}")
+        path = fetch_all()
+        print(f"Done. Set OSL_DATA to {path} to use this cache elsewhere.")
+    if datasets_asked or args.tutorials:
+        print(f"Downloading the datasets to {datasets.data_directory()}")
+    if args.tutorials:
+        datasets.tutorial_data()
+    if args.wakeman_henson is not None:
+        datasets.wakeman_henson(
+            subjects=_numbers(args.wakeman_henson),
+            runs=_numbers(args.runs),
+            maxfiltered=not args.raw,
+            mri=not args.no_mri,
+        )
+    for name in args.osf or []:
+        datasets.osf(name)
+    if datasets_asked or args.tutorials:
+        print(
+            f"Done. Set OSL_EPHYS_DATA to {datasets.data_directory()} to use "
+            "these datasets elsewhere."
+        )
     return 0
 
 
@@ -348,9 +381,34 @@ def main(argv=None) -> int:
     fn.add_argument("arguments", nargs="*", help="its arguments, as strings")
     fn.set_defaults(func=_func)
 
-    sub.add_parser(
-        "download-data", help="download every data file, for use offline"
-    ).set_defaults(func=_download_data)
+    dl = sub.add_parser(
+        "download-data",
+        help="download the data files and datasets, for use offline",
+        description=(
+            "Without options, download the parcellations, masks, surfaces and "
+            "scanner layouts osl-ephys uses. With options, download datasets "
+            "(see osl_ephys.datasets) to OSL_EPHYS_DATA (~/osl_ephys_data)."
+        ),
+    )
+    dl.add_argument(
+        "--tutorials",
+        action="store_true",
+        help="the data files and every dataset the tutorials use",
+    )
+    dl.add_argument(
+        "--wakeman-henson",
+        metavar="SUBJECTS",
+        help="Wakeman-Henson subjects, e.g. 1-3,5 or all",
+    )
+    dl.add_argument(
+        "--runs", default="1", help="runs of each subject, e.g. 1-6 (default: 1)"
+    )
+    dl.add_argument(
+        "--raw", action="store_true", help="the raw recordings, not MaxFiltered"
+    )
+    dl.add_argument("--no-mri", action="store_true", help="without the structural MRIs")
+    dl.add_argument("--osf", nargs="+", metavar="NAME", help="datasets on OSF")
+    dl.set_defaults(func=_download_data)
     sub.add_parser("check", help="check the installation works").set_defaults(
         func=_check
     )
