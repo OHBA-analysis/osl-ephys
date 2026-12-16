@@ -1,6 +1,6 @@
 """
-GLM-Spectrum with MEG Data
-==========================
+The GLM-Spectrum on MEG data
+============================
 
 In the previous tutorial we introduced the concepts behind spectrum estimation and how this can be extended with General Linear Modeling. Here, we apply these principles to real MEG datasets.
 
@@ -587,11 +587,44 @@ ax.hlines(-critical_value, xl[0], xl[1], 'r')
 
 #%%
 # Challenge
+# *********
 #
-# Which parts of the spectrum show a statistically significant group average for the first level effect of the VEOG channel?
+# Which parts of the spectrum show a statistically significant group average
+# for the first level effect of the VEOG channel?
 #
-
-
+# .. dropdown:: Solution
+#
+#    Run the permutations for the group mean (group contrast 0) of the VEOG
+#    effect (first-level contrast 3), and plot its t-spectrum with the
+#    thresholds:
+#
+#    .. code-block:: python
+#
+#        group_contrast = 0  # Group mean
+#        firstlevel_contrast = 3  # VEOG
+#
+#        P = osl_ephys.glm.MaxStatPermuteGLMSpectrum(
+#            gglmsp, group_contrast, firstlevel_contrast, nperms=50, nprocesses=1
+#        )
+#
+#        plt.figure(figsize=(9, 9))
+#        ax = plt.subplot(111)
+#        osl_ephys.glm.plot_sensor_spectrum(
+#            gglmsp.f,
+#            gglmsp.model.tstats[group_contrast, firstlevel_contrast, :, :].T,
+#            gglmsp.info,
+#            base=0.5,
+#            ax=ax,
+#            sensor_proj=True,
+#        )
+#        xl = ax.get_xlim()
+#        for percentile, color in ((95, "k"), (99, "r")):
+#            critical_value = P.perms.get_thresh(percentile)
+#            ax.hlines([critical_value, -critical_value], xl[0], xl[1], color)
+#        ax.set_ylim(-20, 20)
+#
+#    The changes are very widespread: the peak is in frontal sensors, at
+#    frequencies below about 15 Hz.
 
 #%%
 # Further Reading

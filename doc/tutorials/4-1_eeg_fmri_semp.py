@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Preprocessing simultaneous EEG-fMRI with SEMP
+Removing MR artifacts from EEG-fMRI with SEMP
 =============================================
 
 1. Set up files for the SEMP tutorial

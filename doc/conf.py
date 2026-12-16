@@ -126,6 +126,21 @@ extensions = [
 # Pages that moved
 redirects = {
     "documentation": "getting_started.html",
+    # The tutorials were renamed to their order (and the solutions folded in)
+    "tutorials_build/preprocessing_manual": "1-1_preprocessing_manual.html",
+    "tutorials_build/preprocessing_automatic": "1-2_preprocessing_config.html",
+    "tutorials_build/preprocessing_ica": "1-3_preprocessing_ica.html",
+    "tutorials_build/preprocessing_batch": "1-4_preprocessing_batch.html",
+    "tutorials_build/source-recon_coreg": "2-1_coregistration.html",
+    "tutorials_build/source-recon_deleting-headshape-points": "2-1_coregistration.html",
+    "tutorials_build/source-recon_subject": "2-2_source_reconstruction.html",
+    "tutorials_build/source-recon_batch": "2-3_source_reconstruction_batch.html",
+    "tutorials_build/glm_simulation": "3-1_glm_spectrum_simulations.html",
+    "tutorials_build/glm_simulation_solution": "3-1_glm_spectrum_simulations.html",
+    "tutorials_build/glm_sensor": "3-2_glm_spectrum_meg.html",
+    "tutorials_build/glm_sensor_solution": "3-2_glm_spectrum_meg.html",
+    "tutorials_build/preprocessing_eeg-fmri": "4-1_eeg_fmri_semp.html",
+    "tutorials_build/preprocessing_manual-ica": "4-2_eeg_fmri_ica_review.html",
 }
 
 autodoc_typehints = "description"

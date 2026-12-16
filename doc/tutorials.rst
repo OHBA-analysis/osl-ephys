@@ -1,118 +1,128 @@
 Tutorials
 =========
 
-The tutorials walk through each stage of an osl-ephys analysis on real data, with the `Wakeman & Henson (2015) <https://www.nature.com/articles/sdata20151>`_ multimodal faces dataset. Each tutorial can be downloaded as a Python script or Jupyter notebook from the links at the bottom of its page.
+The tutorials walk through each stage of an osl-ephys analysis on real data, most of them on the `Wakeman & Henson (2015) <https://www.nature.com/articles/sdata20151>`_ faces dataset (see Datasets below). Each tutorial can be downloaded as a Python script or Jupyter notebook from the links at the bottom of its page.
 
-If you are new to osl-ephys, start with :doc:`Getting Started <getting_started>`, then follow the tutorials in order. Example scripts for each scanner type, the pipelines used at OHBA and the analysis of the toolbox paper are in the `examples directory <https://github.com/OHBA-analysis/osl-ephys/tree/main/examples>`_ of the repository.
+If you are new to osl-ephys, start with :doc:`Getting Started <getting_started>`, then follow the tutorials in order: they are numbered by section, and each builds on the ones before it. Example scripts for each scanner type, the pipelines used at OHBA and the analysis of the toolbox paper are in the `examples directory <https://github.com/OHBA-analysis/osl-ephys/tree/main/examples>`_ of the repository.
 
 .. toctree::
    :hidden:
 
    tutorials_build/index
 
-Preprocessing
--------------
+1. Preprocessing
+----------------
 
 From the raw recording to clean sensor data: filtering, bad segments and channels, ICA, epoching, and running it all from a config over a dataset.
 
 .. grid:: 1 2 2 2
    :gutter: 3
 
-   .. grid-item-card:: Manual preprocessing
-      :link: tutorials_build/preprocessing_manual
+   .. grid-item-card:: 1-1 Preprocessing step by step
+      :link: tutorials_build/1-1_preprocessing_manual
       :link-type: doc
 
-      The steps one by one in Python, with MNE-Python and osl-ephys.
+      Each step in Python with MNE-Python and osl-ephys, looking at the data after each one.
 
-   .. grid-item-card:: Automatic preprocessing
-      :link: tutorials_build/preprocessing_automatic
+   .. grid-item-card:: 1-2 Preprocessing with a config
+      :link: tutorials_build/1-2_preprocessing_config
       :link-type: doc
 
-      The same steps as a config, run on one session.
+      The same steps as an osl-ephys config, run on one session, with the QC report.
 
-   .. grid-item-card:: Batch preprocessing
-      :link: tutorials_build/preprocessing_batch
-      :link-type: doc
-
-      A config over a dataset, in parallel, with a log per session and the report.
-
-   .. grid-item-card:: Removing eye and heart artifacts with ICA
-      :link: tutorials_build/preprocessing_ica
+   .. grid-item-card:: 1-3 Removing eye and heart artifacts with ICA
+      :link: tutorials_build/1-3_preprocessing_ica
       :link-type: doc
 
       Choosing the number of components, finding the artifacts, what they look like, and checking the result.
 
-Simultaneous EEG-fMRI
----------------------
+   .. grid-item-card:: 1-4 Preprocessing a dataset in parallel
+      :link: tutorials_build/1-4_preprocessing_batch
+      :link-type: doc
+
+      A config over many sessions at once, with a log per session and the report.
+
+2. Source reconstruction
+------------------------
+
+From preprocessed sensor data to parcel time courses: coregistration, forward modeling, beamforming and parcellation, for one session and for a dataset.
+
+.. grid:: 1 2 2 2
+   :gutter: 3
+
+   .. grid-item-card:: 2-1 Coregistration
+      :link: tutorials_build/2-1_coregistration
+      :link-type: doc
+
+      Surfaces from the MRI, the fiducials and headshape points, checking the coregistration and deleting stray points.
+
+   .. grid-item-card:: 2-2 Source reconstruction of one session
+      :link: tutorials_build/2-2_source_reconstruction
+      :link-type: doc
+
+      Forward model, beamformer and parcellation of one session.
+
+   .. grid-item-card:: 2-3 Source reconstruction of a dataset
+      :link: tutorials_build/2-3_source_reconstruction_batch
+      :link-type: doc
+
+      The whole pipeline over a dataset, sign flipping, and a group GLM.
+
+3. Statistics
+-------------
+
+General linear modeling of spectra, with covariates, confounds and permutation testing.
+
+.. grid:: 1 2 2 2
+   :gutter: 3
+
+   .. grid-item-card:: 3-1 The GLM-Spectrum: simulations
+      :link: tutorials_build/3-1_glm_spectrum_simulations
+      :link-type: doc
+
+      Spectrum estimation and the general linear model behind the GLM-Spectrum, on simulated signals.
+
+   .. grid-item-card:: 3-2 The GLM-Spectrum on MEG data
+      :link: tutorials_build/3-2_glm_spectrum_meg
+      :link-type: doc
+
+      First-level and group GLM-Spectra of resting-state MEG, with permutation tests.
+
+4. Simultaneous EEG-fMRI
+------------------------
 
 The ``semp`` steps remove the gradient and pulse artifacts of EEG recorded in the scanner, and the ICA review runs in the browser.
 
 .. grid:: 1 2 2 2
    :gutter: 3
 
-   .. grid-item-card:: Preprocessing EEG-fMRI with SEMP
-      :link: tutorials_build/preprocessing_eeg-fmri
+   .. grid-item-card:: 4-1 Removing MR artifacts from EEG-fMRI with SEMP
+      :link: tutorials_build/4-1_eeg_fmri_semp
       :link-type: doc
 
       Gradient and pulse artifact removal, in a config.
 
-   .. grid-item-card:: Manual ICA review
-      :link: tutorials_build/preprocessing_manual-ica
+   .. grid-item-card:: 4-2 Labeling ICA components in the browser (EEG-fMRI)
+      :link: tutorials_build/4-2_eeg_fmri_ica_review
       :link-type: doc
 
-      Labeling ICA components in the browser and applying the review.
+      Reviewing ICA components in a web page and applying the labels.
 
-Source Reconstruction
----------------------
+Datasets
+--------
 
-From preprocessed sensor data to parcel time courses: coregistration, forward modeling, beamforming and parcellation, for one subject and for a group.
+The tutorials download what they need with :py:mod:`osl_ephys.datasets`, into ``~/osl_ephys_data`` (or the folder in the ``OSL_EPHYS_DATA`` environment variable; see :doc:`faq`):
 
-.. grid:: 1 2 2 2
-   :gutter: 3
+- **Wakeman & Henson (2015)**: MEG of 16 subjects watching famous, unfamiliar and scrambled faces, from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117>`_ (the authors' MaxFiltered recordings and the structural MRIs). A recording is about 900 MB; the tutorials use runs of the first three subjects.
+- **Cam-CAN**: resting-state MEG spectra of the GLM-Spectrum tutorial, from the `OSL workshop project on OSF <https://osf.io/zxb6c/>`_ (about 730 MB).
+- **Nottingham CTF**: two subjects' resting-state CTF recordings, MRIs and headshape points, for the coregistration tutorial, also on OSF (about 200 MB).
+- **NATVIEW**: simultaneous EEG-fMRI, for the EEG-fMRI tutorials, which say how to download it.
 
-   .. grid-item-card:: Coregistration
-      :link: tutorials_build/source-recon_coreg
-      :link-type: doc
+To download the data of the tutorials up front (about 4 GB), e.g. before a workshop:
 
-      Surfaces from the MRI, the head shape points, and checking the coregistration.
+.. code-block:: shell
 
-   .. grid-item-card:: Deleting headshape points
-      :link: tutorials_build/source-recon_deleting-headshape-points
-      :link-type: doc
-
-      Removing stray points before the coregistration.
-
-   .. grid-item-card:: Single subject source reconstruction
-      :link: tutorials_build/source-recon_subject
-      :link-type: doc
-
-      Forward model, beamformer and parcellation of one subject.
-
-   .. grid-item-card:: Group analysis of source-space data
-      :link: tutorials_build/source-recon_batch
-      :link-type: doc
-
-      The whole pipeline over a dataset, sign flipping, and a group GLM.
-
-Statistics
-----------
-
-General linear modeling of spectra and epochs, with permutation testing.
-
-.. grid:: 1 2 2 2
-   :gutter: 3
-
-   .. grid-item-card:: Spectrum estimation with GLMs
-      :link: tutorials_build/glm_simulation
-      :link-type: doc
-
-      Simulations and the general linear model behind GLM-Spectrum (:doc:`solution <tutorials_build/glm_simulation_solution>`).
-
-   .. grid-item-card:: GLM-Spectrum with MEG data
-      :link: tutorials_build/glm_sensor
-      :link-type: doc
-
-      Spectra, covariates and permutation tests on sensor data (:doc:`solution <tutorials_build/glm_sensor_solution>`).
+   osl-ephys download-data --tutorials
 
 Workshops
 ---------

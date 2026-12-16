@@ -1,6 +1,6 @@
 """
-Frequency Spectrum Estimation - Simulations & General Linear Models
-===================================================================
+The GLM-Spectrum: simulations
+=============================
 
 Frequency-domain analyses of oscillations in electrophysiological recordings of brain activity contain information about rhythms in the underlying neuronal activity. Many aspects of these rhythms are of interest to neuroscientists studying EEG and MEG time series. Many advanced methods for spectrum estimation have been developed in recent years, but the core approach has been the same for many years.
 
@@ -199,8 +199,8 @@ plt.ylabel('Power')
 # As we'd expect by now, the longer window results in a higher frequency resolution and fewer windows.
 #
 # There is no right or wrong choice for window length as different analyses may want to emphasize one or the other depending on the research question. This trade off between time resolution and frequency resolution just needs to be set to provide a useful representation of the data for the case in hand. We recommend trying a range of values to explore it's effect when first exploring a new dataset.
-#
 
+#%%
 # Challenge 1
 # ***********
 #
@@ -246,7 +246,16 @@ plt.title("Welch's method")
 plt.xlabel('Frequency (Hz)')
 plt.ylabel('Power')
 
+#%%
+# .. dropdown:: Answer
+#
+#    The sample rate sets the highest frequency in the spectrum, the Nyquist
+#    frequency (half the sample rate): 32 Hz at 64 Hz, 128 Hz at 256 Hz. As
+#    ``nperseg`` is 3 seconds of data whatever the sample rate, the frequency
+#    resolution stays at 1/3 Hz and the number of time segments is the same;
+#    a higher sample rate gives more frequency bins over a wider range.
 
+#%%
 # But what about those dynamics?
 # ******************************
 #
@@ -548,26 +557,43 @@ plt.ylabel('Variance Explained')
 
 print(glmsp.design.design_matrix)
 
+#%%
 # The intercept value is always the same with a value of 1. This is as we expect as the intercept does not vary with the values of our other predictor variables. The Linear predictor values vary between around -1.64 and +1.64, these slightly odd values are what we get when we z-transform a straight line.
 #
 # We can see the regression parameter estimates in the fitted model, let's look specifically at the betas for 22Hz. Remember we have vectors of coefficients for every frequency.
 
 print(glmsp.model.betas)
 
-# Now the challenge, can you use the information above to write some code to plot the GLM model predicted spectrum for the start, middle and end of the data?
+#%%
+# Now the challenge: can you use the information above to write some code to
+# plot the spectrum the GLM predicts for the start, middle and end of the data?
 #
 # .. code-block:: python
-# 
+#
 #     start_spec =  # <- your code goes here!
 #     middle_spec = # <- your code goes here!
 #     end_spec =    # <- your code goes here!
-
-plt.figure()
-plt.plot(glmsp.f, start_spec)
-plt.plot(glmsp.f, middle_spec)
-plt.plot(glmsp.f, end_spec)
-plt.legend(['Start', 'Middle', 'End'])
-plt.title('GLM predicted spectra')
+#
+#     plt.figure()
+#     plt.plot(glmsp.f, start_spec)
+#     plt.plot(glmsp.f, middle_spec)
+#     plt.plot(glmsp.f, end_spec)
+#     plt.legend(['Start', 'Middle', 'End'])
+#     plt.title('GLM predicted spectra')
+#
+# .. dropdown:: Solution
+#
+#    Start with the intercept (``glmsp.model.betas[0, :]``) and add the slope
+#    of the time effect (``glmsp.model.betas[1, :]``) multiplied by a value of
+#    the time predictor. The time predictor was standardized, so as far as the
+#    GLM knows time starts at -1.64 and ends at +1.64: use those values, not
+#    the time in seconds.
+#
+#    .. code-block:: python
+#
+#        start_spec = glmsp.model.betas[0, :] + glmsp.model.betas[1, :] * -1.64
+#        middle_spec = glmsp.model.betas[0, :] + glmsp.model.betas[1, :] * 0
+#        end_spec = glmsp.model.betas[0, :] + glmsp.model.betas[1, :] * +1.64
 
 #%%
 # OPTIONAL - Confound regression in detail

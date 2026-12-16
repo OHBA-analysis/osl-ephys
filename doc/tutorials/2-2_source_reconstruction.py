@@ -1,6 +1,6 @@
 """
-Single Subject Source Reconstruction Tutorial
-=============================================
+Source reconstruction of one session
+====================================
 
 In this tutorial, we will step through how to do source reconstruction (and parcellation) on a single session of data from a subject in the Wakeman-Henson task MEG dataset. This is a public dataset consisting of 19 healthy individuals who performed a simple visual perception task. See `Wakeman & Henson <https://www.nature.com/articles/sdata20151>`_ for more details.
  

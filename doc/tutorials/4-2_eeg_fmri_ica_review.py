@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-Interactive manual ICA review for EEG preprocessing
-===================================================
+Labeling ICA components in the browser (EEG-fMRI)
+=================================================
 
 ``manual_ica`` works after **any OSL-Ephys EEG preprocessing pipeline**; the
 other preprocessing stages below are only a NATVIEW EEG-fMRI example, chosen

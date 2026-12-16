@@ -1,6 +1,6 @@
 """
-Batch preprocessing and parallelization
-=======================================
+Preprocessing a dataset in parallel
+===================================
 
 In this tutorial we will use the config that we created in the previous tutorial for batch processing all data in one call (it should be located in `Preprocessing/config.yaml` - if not, you can download it `here <https://osf.io/vgxub>`_). We will also see how the computations are spread over the cores of your computer.
 

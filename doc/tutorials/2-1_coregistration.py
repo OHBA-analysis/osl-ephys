@@ -243,13 +243,37 @@ rhino.coregister_head_and_mri(session, use_headshape=True, use_nose=True)
 # If you have a bad co-registration:
 # 
 # * Go back and check that the surface extraction has worked well using ``fsleyes`` (see above).
-# * Check for misleading or erroneous headshape points (red spheres) and remove them. See the `Deleting Headshape Points <https://osl-ephys.readthedocs.io/en/latest/tutorials_build/source-recon_deleting-headshape-points.html>`_ tutorial for how to delete headshape points.
+# * Check for misleading or erroneous headshape points (red spheres) and remove them (see :ref:`deleting-headshape-points` below).
 # * Rerun the coregistration with a higher ``n_init``.
 # * Check that the settings for using the nose are compatible with the available MRI and headshape points
 # * The subject in question may need to be omitted from the ensuing analysis.
 
 print("Coregistration error (mm, rms over the headshape points):", rhino.coreg_rms(session))
 rhino.plot_coregistration(session, include_nose=False, show=True)
+
+#%%
+# .. _deleting-headshape-points:
+#
+# Deleting headshape points
+# -------------------------
+#
+# Misleading or erroneous headshape points, from errors when they were recorded
+# with the Polhemus system, can pull the coregistration away from the scalp.
+# :func:`~osl_ephys.rhino.delete_headshape_points` shows the session's
+# headshape points in Polhemus space; click a point to delete it, press ``w``
+# to save the changes to the session's headshape file and ``q`` to close
+# (rotate the view away from the points, so a click does not delete one). It
+# reads and writes ``session.coreg.head_headshape_file``; pass
+# ``headshape_file=...`` instead to edit any headshape file (a text file of
+# the 3 x number-of-points array).
+
+rhino.delete_headshape_points(session)
+
+#%%
+# The coregistration then uses the edited points:
+
+rhino.coregister_head_and_mri(session, use_headshape=True, use_nose=True)
+print("Coregistration error (mm, rms over the headshape points):", rhino.coreg_rms(session))
 
 #%%
 # 5. Computing the forward model

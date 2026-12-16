@@ -111,7 +111,7 @@ Preprocessing
 How do I refine the pipeline for my data?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Have a look at the :doc:`tutorials_build/preprocessing_automatic` tutorial, and at the QC report: sort its table by the metric that worries you to find the sessions to look at.
+Have a look at the :doc:`tutorials_build/1-2_preprocessing_config` tutorial, and at the QC report: sort its table by the metric that worries you to find the sessions to look at.
 
 What is MaxFilter and how do I use it?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -136,7 +136,7 @@ Source reconstruction
 How do I coregister my MRI and MEG data?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Coregistration maps between the MEG (device) space, the Polhemus (head) space of the fiducials and headshape points, the native space of the structural MRI and MNI space. See the :doc:`tutorials_build/source-recon_coreg` tutorial, and the ``coreg`` section of a config (surfaces, fiducials and headshape, coregistration).
+Coregistration maps between the MEG (device) space, the Polhemus (head) space of the fiducials and headshape points, the native space of the structural MRI and MNI space. See the :doc:`tutorials_build/2-1_coregistration` tutorial, and the ``coreg`` section of a config (surfaces, fiducials and headshape, coregistration).
 
 How do I use FreeSurfer for source reconstruction?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -146,7 +146,7 @@ Install FreeSurfer and set ``FREESURFER_HOME`` (or call ``osl_ephys.source_recon
 How do I refine the coregistration of a particular subject?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see the :doc:`tutorials_build/source-recon_deleting-headshape-points` tutorial.
+Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see :ref:`deleting-headshape-points` in the coregistration tutorial.
 
 What should I set ``rank`` to?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

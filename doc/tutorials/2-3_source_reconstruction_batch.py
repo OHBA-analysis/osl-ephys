@@ -1,6 +1,6 @@
 """
-Group Analysis of Source-space Data
-===================================
+Source reconstruction of a dataset
+==================================
 
 In this tutorial, we will perform a group analysis of parcellated source-space task MEG data using the Wakeman-Henson dataset. This is a public dataset consisting of 19 healthy individuals who performed a simple visual perception task. See `Wakeman & Henson (2015) <https://www.nature.com/articles/sdata20151>`_ for more details.
 

@@ -56,7 +56,7 @@ raw_file = session["raw_file"]
 # ------------------------
 #
 # The steps before the ICA are those of the :doc:`preprocessing tutorials
-# <preprocessing_manual>`, run with :func:`~osl_ephys.pipeline.run_chain`
+# <1-1_preprocessing_manual>`, run with :func:`~osl_ephys.pipeline.run_chain`
 # (without ``outdir`` the data stay in memory). In this dataset the EOG and ECG
 # are stored as EEG channels: ``EEG061`` and ``EEG062`` are the horizontal and
 # vertical EOG, ``EEG063`` the ECG. Marking bad segments and channels matters
@@ -410,7 +410,7 @@ for data, label in ((raw, "before ICA"), (clean, "after ICA")):
 # preprocessed data, the ICA and the QC figures, and
 # :func:`~osl_ephys.report.generate_report` makes the report from them. For a
 # study, :func:`~osl_ephys.pipeline.run_batch` does both for every session (see
-# the :doc:`batch preprocessing tutorial <preprocessing_batch>`).
+# the :doc:`batch preprocessing tutorial <1-4_preprocessing_batch>`).
 
 from osl_ephys.report import generate_report
 
@@ -497,7 +497,7 @@ generate_report(os.path.join(outdir, "qc"), [session], outdir=outdir)
 #
 # There is also a review in the web browser (``osl-ephys ica review
 # --browser``), shown for EEG in the :doc:`manual ICA tutorial
-# <preprocessing_manual-ica>`.
+# <4-2_eeg_fmri_ica_review>`.
 #
 # Removing the labeled components
 # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,6 +1,6 @@
 """
-Automatic preprocessing using an osl-ephys config
-=================================================
+Preprocessing with a config
+===========================
 
 In this tutorial we will move the preprocessing pipeline that we built in the first tutorial to an osl-ephys ``config``. The config is the most concise way to represent a full pipeline, and can be easily shared with other researchers. This tutorial looks as follows:
 
