@@ -46,7 +46,7 @@ def eye_time_courses(
     session: Session,
     raw: mne.io.Raw | mne.Epochs | None = None,
     reject_by_annotation: str | None = "omit",
-    reg: float = 1.0,
+    reg: float = 2.0,
     head_model: str = "sphere",
 ) -> np.ndarray:
     """Horizontal and vertical activity of each eye, reconstructed from the MEG.
@@ -87,6 +87,10 @@ def eye_time_courses(
     -----
     The eye time courses show what is left of the eyes in the data: little if
     ICA removed the ocular components.
+
+    Read gaze from the mean of both eyes. At a blink both eyes rotate up
+    and towards the nose, so the vertical channels rise together while the
+    horizontal channels move in opposite directions and cancel in the mean.
     """
     check_up_to_date(session, "LCMV filters")
     data, filters, epochs_shape = lcmv._get_filter_input_data(
