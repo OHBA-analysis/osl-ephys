@@ -8,3 +8,7 @@ from osl_ephys.source_recon.beamforming.lcmv import (
     leadfields,
 )
 from osl_ephys.source_recon.beamforming.bilateral import plot_bilateral_pairs
+from osl_ephys.source_recon.beamforming.eyes import (
+    eye_time_courses,
+    mri_includes_eyes,
+)
