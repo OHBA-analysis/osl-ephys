@@ -1,18 +1,19 @@
 # Wakeman-Henson face recognition dataset
 
 The analysis of the osl-ephys toolbox paper (van Es et al., 2025,
-https://doi.org/10.3389/fnins.2025.1522675) on the 19 subjects and 6 runs
-of the face recognition dataset of Wakeman and Henson (OpenfMRI ds000117,
-https://openfmri.org/s3-browser/?prefix=ds000117/ds000117_R0.1.1/compressed/).
-Extract the archives into a directory called `ds117` next to the scripts,
-and install FSL. The scripts run in the order they appear in the paper:
+https://doi.org/10.3389/fnins.2025.1522675) on the face recognition dataset
+of Wakeman and Henson: 16 subjects and 6 runs each, from OpenNeuro ds000117
+(https://openneuro.org/datasets/ds000117/versions/1.1.0). `sessions.py`
+downloads the authors' MaxFiltered recordings and the structural MRIs with
+`osl_ephys.datasets` the first time it runs (about 85 GB, to
+`OSL_EPHYS_DATA` or `~/osl_ephys_data`). Install FSL. The scripts run in the
+order they appear in the paper:
 
 1. `1_preprocess.py`: events, filtering, downsampling, bad segments and
    channels, and an ICA whose components are labeled by the EOG and ECG
-   correlation but not yet removed. In the paper the labels of eight
-   sessions were refined by hand (`osl-ephys ica review data <id> --reject
-   all`, for the ids listed in the script); every other session is then
-   cleaned with `osl-ephys ica apply data`.
+   correlation but not yet removed. Check the labels in the QC report,
+   refine them by hand where needed (`osl-ephys ica review data <id>`),
+   then remove them with `osl-ephys ica apply data`.
 2. `2_coregister.py`: surfaces and coregistration.
 3. `3_source_reconstruct.py`: the forward model, beamforming and
    parcellation with the 52-parcel Glasser atlas.
@@ -36,6 +37,9 @@ recon-all takes hours per subject. Their stages are named (`fscoreg`,
 `fssource`, `fsparc`), so both routes can be run into the same `data`;
 `4_sign_flip.py` and `5_stats.py` use whichever parcellation ran last.
 
-To reproduce the paper exactly, set `random_seed` in `run_batch` to the
-seeds in the log files on OSF (https://osf.io/2rnyg/); the environment the
-paper used is in the git history of osl-ephys 2.4 (`examples/toolbox-paper`).
+The paper used the 19 subjects of the older openfMRI release of the dataset
+(numbered differently, and without MaxFilter), osl-ephys 2.4 and ICA labels
+refined by hand in eight sessions, so these scripts do not reproduce its
+results exactly. Its scripts and environment are in the git history of
+osl-ephys 2.4 (`examples/toolbox-paper`), and the random seeds of its runs
+in the log files on OSF (https://osf.io/2rnyg/).

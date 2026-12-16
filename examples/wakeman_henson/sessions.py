@@ -1,18 +1,11 @@
-"""The 19 subjects and 6 runs of ds000117.
+"""The 16 subjects and 6 runs of the Wakeman-Henson dataset.
 
-The ids are ``sub001_run-01`` to ``sub019_run-06``; the surfaces are
-extracted once per subject from its structural MRI.
+The authors' MaxFiltered recordings and the structural MRIs, downloaded from
+OpenNeuro ds000117 by osl_ephys.datasets the first time (about 85 GB, to
+OSL_EPHYS_DATA or ~/osl_ephys_data). The ids are ``sub-01_run-01`` to
+``sub-16_run-06``; the surfaces are extracted once per subject.
 """
 
-subjects = [f"sub{i:03d}" for i in range(1, 20)]
+from osl_ephys.datasets import wakeman_henson
 
-sessions = [
-    {
-        "id": f"{subject}_run-{run:02d}",
-        "subject": subject,
-        "raw_file": f"ds117/{subject}/MEG/run_{run:02d}_raw.fif",
-        "smri_file": f"ds117/{subject}/anatomy/highres001.nii.gz",
-    }
-    for subject in subjects
-    for run in range(1, 7)
-]
+sessions = wakeman_henson(subjects="all", runs="all")

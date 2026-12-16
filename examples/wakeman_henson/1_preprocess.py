@@ -1,13 +1,9 @@
 """Preprocess the recordings.
 
 The ICA components flagged by the EOG and ECG correlation are labeled but
-not removed (apply: false), so the labels can be refined by hand before
-they are applied. In the paper the following sessions were refined with
-osl-ephys ica review data <id> --reject all:
-
-    sub008_run-03, sub019_run-01 to sub019_run-06, sub010_run-05
-
-and the rest cleaned with osl-ephys ica apply data.
+not removed (apply: false), so the labels can be checked, and refined with
+osl-ephys ica review data <id>, before they are applied with
+osl-ephys ica apply data.
 """
 
 from osl_ephys.pipeline import run_batch
