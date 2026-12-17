@@ -33,6 +33,12 @@ def test_setup_fsl_expands_home_and_adds_the_commands_once(
     assert os.environ["FSLOUTPUTTYPE"] == "NIFTI_GZ"
 
 
+def test_setup_fsl_can_be_imported_from_the_package():
+    from osl_ephys import setup_fsl
+
+    assert setup_fsl is fsl.setup_fsl
+
+
 def test_setup_fsl_uses_bin_for_older_installations(clean_env, tmp_path):
     _fake_fsl(tmp_path / "fsl", new_layout=False)
     fsl.setup_fsl(tmp_path / "fsl")

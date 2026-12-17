@@ -125,7 +125,7 @@ def _check(args):
 
 def _func(args):
     """Call a function of the package from the command line, e.g.
-    ``osl-ephys func osl_ephys.rhino.setup_fsl /opt/fsl``.
+    ``osl-ephys func osl_ephys.setup_fsl /opt/fsl``.
     Arguments are strings, except None, True and False."""
     module = __import__(args.function.split(".")[0])
     func = module
@@ -138,7 +138,7 @@ def _func(args):
 
 def _maxfilter(args):
     """MaxFilter the files, as the config ``maxfilter: [{maxfilter: options}]``
-    (with ``--program mne``, MNE's Maxwell filter)."""
+    (with ``--program mne``, MNE-Python's Maxwell filter)."""
     from osl_ephys.pipeline import run_batch
 
     with open(args.files) as f:
@@ -377,7 +377,7 @@ def main(argv=None) -> int:
     apply.set_defaults(func=_ica_apply)
 
     fn = sub.add_parser("func", help="call a function of the package")
-    fn.add_argument("function", help="e.g. osl_ephys.rhino.setup_fsl")
+    fn.add_argument("function", help="e.g. osl_ephys.setup_fsl")
     fn.add_argument("arguments", nargs="*", help="its arguments, as strings")
     fn.set_defaults(func=_func)
 

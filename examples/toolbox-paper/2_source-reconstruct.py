@@ -1,11 +1,11 @@
 import os
 
+from osl_ephys import setup_fsl
 from osl_ephys.pipeline import run_batch
 from osl_ephys.io import Study
-from osl_ephys.rhino import setup_fsl
 
-# FSL needs to be installed (setup_fsl does not expand "~", hence expanduser)
-setup_fsl(os.path.expanduser("~/fsl"))
+# Where FSL is installed
+setup_fsl("~/fsl")
 
 if __name__ == "__main__":
   basedir = "/Users/matsvanes/Data/wakeman_henson"

@@ -62,7 +62,7 @@ def check_fsl():
     raise RuntimeError(
         "This step needs FSL, but FSLDIR is not set and FSL is not in "
         f"{', '.join(FSL_LOCATIONS)}. Install FSL, or tell osl-ephys where it is "
-        "with osl_ephys.rhino.setup_fsl('/path/to/fsl') or by setting FSLDIR."
+        "with osl_ephys.setup_fsl('/path/to/fsl') or by setting FSLDIR."
     )
 
 
