@@ -175,8 +175,9 @@ class GroupGLMBaseResult:
 
         Returns
         -------
-        adjacency : scipy.sparse.csr_matrix
-            The adjacency matrix.
+        adjacency : scipy.sparse.csr_array or list of numpy.ndarray
+            The adjacency matrix or, with MNE-Python before version 1.13, the
+            indices of each channel's neighbors.
         ch_names : list of str
             The channel names.
         """
@@ -437,6 +438,21 @@ class _Adjacency(csr_array):
         return self.shape[0]
 
 
+def _pick_adjacency(adjacency, picks):
+    """The adjacency between the picked channels, in their order in ``picks``.
+
+    It keeps the form MNE-Python's clustering takes: a sparse matrix or, before
+    version 1.13, a list with the indices of each channel's neighbors.
+    """
+    if isinstance(adjacency, list):
+        place = {pick: i for i, pick in enumerate(picks)}
+        return [
+            np.array([place[n] for n in adjacency[pick] if n in place], dtype=np.int32)
+            for pick in picks
+        ]
+    return _Adjacency(csr_array(adjacency)[picks][:, picks])
+
+
 class SensorClusterPerm(BaseSensorPerm):
     """A class holding the result for sensor x frequency or sensor x time cluster stats computed
     from a group level GLM-Spectrum or GLM-Epochs"""
@@ -535,9 +551,7 @@ class SensorClusterPerm(BaseSensorPerm):
 
         perm_data = self._selected_data()
 
-        # Between the selected channels, in their order in the data
-        adjacency = csr_array(glmsp.get_channel_adjacency())
-        adjacency = _Adjacency(adjacency[self.picks][:, self.picks])
+        adjacency = _pick_adjacency(glmsp.get_channel_adjacency(), self.picks)
 
         with without_main():
             self.perms = glm.permutations.MNEClusterPermutation(

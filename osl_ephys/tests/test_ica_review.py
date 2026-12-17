@@ -133,12 +133,15 @@ def test_the_gui_opens_and_a_new_label_replaces_the_old(run):
     component a second time replaces its first label."""
     from types import SimpleNamespace
 
+    from matplotlib.backend_bases import MouseEvent
+
     from osl_ephys.preproc.ica.gui import plot_ica
 
     _, raw, ica = run
     fig = plot_ica(ica, raw, show=False, stop=5)
     # Moving the mouse over the window
-    fig._mouse_move(SimpleNamespace(inaxes=None, button=None, ydata=None))
+    move = MouseEvent("motion_notify_event", fig.canvas, 200, 200)
+    fig.canvas.callbacks.process(move.name, move)
     # What a click on the component's trace does
     fig.mne.info["bads"].append(ica._ica_names[2])
     for key in ("3", "5"):  # labeled emg, then other
