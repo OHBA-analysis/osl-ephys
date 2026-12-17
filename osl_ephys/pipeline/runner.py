@@ -257,12 +257,15 @@ def run(
         os.environ[var] = "1"
 
     ctx = mp.get_context("spawn")
-    with without_main(), ctx.Pool(
-        processes=n_workers,
-        maxtasksperchild=maxtasksperchild,
-        initializer=_init_worker,
-        initargs=(ctx.Value("i", 0),),
-    ) as pool:
+    with (
+        without_main(),
+        ctx.Pool(
+            processes=n_workers,
+            maxtasksperchild=maxtasksperchild,
+            initializer=_init_worker,
+            initargs=(ctx.Value("i", 0),),
+        ) as pool,
+    ):
         results = pool.map(_worker, worker_args, chunksize=1)
 
     # Restore original environment
