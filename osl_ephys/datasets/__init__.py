@@ -48,7 +48,7 @@ def wakeman_henson(
     planar gradiometers) at the MRC Cognition and Brain Sciences Unit, with
     EOG and ECG on channels ``EEG061`` to ``EEG063`` (Wakeman & Henson, 2015,
     https://doi.org/10.1038/sdata.2015.1). The recordings are those of
-    OpenNeuro ds000117, snapshot 1.1.0 (CC-BY 4.0), the last with the
+    OpenNeuro ds000117, snapshot 1.1.0 (CC0), the last with the
     authors' MaxFiltered files. A recording is about 900 MB.
 
     Parameters
