@@ -12,7 +12,7 @@ response to the faces.
 We use the first run of subjects 1-3 of the `Wakeman & Henson (2015)
 <https://www.nature.com/articles/sdata20151>`_ dataset. The same chain over
 all 16 subjects is the `Wakeman-Henson example
-<https://github.com/OHBA-analysis/osl-ephys/tree/main/examples/wakeman_henson>`_.
+<https://github.com/OHBA-analysis/osl-ephys/tree/main/examples/toolbox-paper>`_.
 
 The steps are:
 

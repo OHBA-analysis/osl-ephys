@@ -542,9 +542,9 @@ Running a pipeline in parts
 
 A pipeline does not have to be one config. Running its parts one after the
 other **into the same output directory** gives the same stage names, files
-and report as one config. For example, the toolbox paper's scripts run the
-preprocessing, the source reconstruction, the sign flip and the statistics
-separately.
+and report as one config. For example, the scripts in
+``examples/toolbox-paper`` run the preprocessing, the coregistration, the
+source reconstruction, the sign flip and the statistics separately.
 
 For that, each run adds its stages to ``pipeline.json`` instead of starting
 again, and recognizes the stages that are already there:

@@ -263,8 +263,8 @@ plt.show()
 #
 # Both levels can also be stages of the pipeline, so that ``run_batch`` goes
 # from the raw recordings to the group statistics. These are the last stages of
-# the `Wakeman-Henson example
-# <https://github.com/OHBA-analysis/osl-ephys/tree/main/examples/wakeman_henson>`_:
+# the `toolbox paper's example
+# <https://github.com/OHBA-analysis/osl-ephys/tree/main/examples/toolbox-paper>`_:
 #
 # .. code-block:: yaml
 #
