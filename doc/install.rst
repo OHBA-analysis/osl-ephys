@@ -60,7 +60,7 @@ Reading BIDS datasets (:func:`~osl_ephys.pipeline.load_bids`) needs the optional
 FSL and FreeSurfer
 ------------------
 
-Extracting the head surfaces from a subject's structural MRI (the ``extract_surfaces`` step) needs `FSL <https://fsl.fmrib.ox.ac.uk/fsl/fslwiki/FslInstallation>`_, and the surface-based route (``recon_all``) needs `FreeSurfer <https://surfer.nmr.mgh.harvard.edu/fswiki/DownloadAndInstall>`_. Nothing else does: preprocessing, and source reconstruction of sessions without an MRI, which use the MNI152 template surfaces, run without either. osl-ephys finds FSL at ``$FSLDIR`` or in the usual places; :func:`osl_ephys.setup_fsl <osl_ephys.rhino.setup_fsl>` points it elsewhere.
+Extracting the head surfaces from a subject's structural MRI (the ``extract_surfaces`` step) needs `FSL <https://fsl.fmrib.ox.ac.uk/fsl/fslwiki/FslInstallation>`_, and the surface-based route (``recon_all``) needs `FreeSurfer <https://surfer.nmr.mgh.harvard.edu/fswiki/DownloadAndInstall>`_. Nothing else does: preprocessing, and source reconstruction of sessions without an MRI, which use the MNI152 template surfaces, run without either. osl-ephys finds FSL at ``$FSLDIR`` or in the usual places; :func:`osl_ephys.setup_fsl` points it elsewhere.
 
 Headless Linux servers
 ----------------------

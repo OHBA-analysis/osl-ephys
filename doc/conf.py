@@ -234,3 +234,27 @@ toc_object_entries_show_parents = "hide"
 
 # Remove "This Page; Show Source"
 html_show_sourcelink = False
+
+
+def resolve_public_name(app, env, node, contnode):
+    """Link a name to the module that defines it: the API reference documents
+    ``osl_ephys.pipeline.run_batch`` as ``osl_ephys.pipeline.batch.run_batch``."""
+    target = node.get("reftarget", "")
+    if node.get("refdomain") != "py" or not target.startswith("osl_ephys."):
+        return None
+    package, _, name = target.rpartition(".")
+    py = env.get_domain("py")
+    found = [
+        full
+        for full in py.objects
+        if full.startswith(f"{package}.") and full.endswith(f".{name}")
+    ]
+    if len(found) != 1:
+        return None
+    return py.resolve_xref(
+        env, node["refdoc"], app.builder, node["reftype"], found[0], node, contnode
+    )
+
+
+def setup(app):
+    app.connect("missing-reference", resolve_public_name)

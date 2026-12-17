@@ -90,7 +90,7 @@ print(session)
 # 2. Extracting the surfaces
 # **************************
 #
-# :func:`~osl_ephys.rhino.extract_surfaces` finds the scalp and skull in the MRI
+# :func:`~osl_ephys.rhino.surfaces.extract_surfaces` finds the scalp and skull in the MRI
 # with FSL, and registers the MRI to MNI space. It runs once per subject and
 # takes a few minutes. Set ``include_nose=True`` only if both the MRI and the
 # headshape points include the nose.
@@ -190,7 +190,7 @@ print("Coregistration error (mm, rms over the headshape points):", rhino.coreg_r
 # ******************************
 #
 # The forward model, or lead field, says what each sensor would measure from a
-# source at each point in the brain. :func:`~osl_ephys.rhino.forward_model`
+# source at each point in the brain. :func:`~osl_ephys.rhino.forward.forward_model`
 # computes it for a grid of points, here 10 mm apart. ``Single Layer`` models the
 # head by the inside of the skull, which is enough for MEG.
 
