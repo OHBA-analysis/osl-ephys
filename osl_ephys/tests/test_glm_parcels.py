@@ -12,6 +12,10 @@ import pytest
 from osl_ephys.parcellation import parcellation
 from osl_ephys.pipeline import run_batch
 
+# The permutations flip the signs of the subjects at random, with no seed to set.
+# With 8 subjects, 1 in 128 gives the real result back, and now and then enough of
+# them for nothing to be significant; with 16 it is 1 in 32768.
+N_SUBJECTS = 16
 N_PARCELS = 52
 SFREQ = 100.0
 
@@ -226,7 +230,7 @@ def test_the_group_plot_draws_the_parcels_and_contrast_asked_for(monkeypatch):
 
 
 def _group_with_a_response(kind):
-    """A group GLM of 8 subjects where channel 20 and two of its neighbors
+    """A group GLM of N_SUBJECTS subjects where channel 20 and two of its neighbors
     respond from 0.10 to 0.15 s, and channel 40 negatively later. Returns it
     with the first three channels."""
     from osl_ephys.glm import glm_epochs, group_glm_epochs
@@ -251,7 +255,7 @@ def _group_with_a_response(kind):
     config.add_regressor(name="Mean", rtype="Constant")
     config.add_simple_contrasts()
     first_levels = []
-    for _ in range(8):
+    for _ in range(N_SUBJECTS):
         data = rng.standard_normal((20, len(info.ch_names), 41))
         data[:, channels, 20:26] += 6
         data[:, 40, 32:36] -= 6
@@ -310,7 +314,9 @@ def test_cluster_permutations_of_a_spectrum_in_a_frequency_range(monkeypatch):
     module = importlib.import_module("osl_ephys.glm.glm_spectrum")
     info = mne.create_info([f"parcel_{i}" for i in range(N_PARCELS)], 100.0, "misc")
     freqs = np.arange(1.0, 41.0)
-    data = np.random.default_rng(0).standard_normal((8, 1, N_PARCELS, len(freqs)))
+    data = np.random.default_rng(0).standard_normal(
+        (N_SUBJECTS, 1, N_PARCELS, len(freqs))
+    )
     data[:, 0, 20, 9:13] += 100
     group = group_glm_spectrum_from_array(
         data, spectrum_config=SimpleNamespace(freqvals=freqs), info=info
