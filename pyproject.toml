@@ -45,6 +45,8 @@ classifiers = [
 # The same set as osl-dynamics without TensorFlow and the packages only its
 # models use, plus what the GLM module needs.
 dependencies = [
+    # Sends the functions of a notebook or script to run_batch's workers
+    "cloudpickle",
     "fslpy",
     "glmtools",
     "h5io",
@@ -114,7 +116,7 @@ include = ["osl_ephys*"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-"osl_ephys" = ["**/*.yml", "**/*.tree", "**/*.html"]
+"osl_ephys" = ["**/*.yml", "**/*.tree", "**/*.html", "datasets/registry.txt"]
 
 [tool.codespell]
 # Ref: https://github.com/codespell-project/codespell#using-a-config-file

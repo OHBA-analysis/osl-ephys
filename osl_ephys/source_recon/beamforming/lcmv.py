@@ -501,10 +501,10 @@ def _check_data_rank(
 ) -> dict[str, int]:
     """Rank of the data covariance per channel type, as the inverse uses it.
 
-    MNE takes a requested rank on trust. One above the rank of the data (e.g.
+    MNE-Python takes a requested rank on trust. One above the rank of the data (e.g.
     the MaxFilter rank from info after ICA removed components) makes the
     inverse use eigenvalues that carry no signal, which changes the weights
-    without any warning. A dict keyed by a channel type MNE does not use
+    without any warning. A dict keyed by a channel type MNE-Python does not use
     (e.g. 'mag' when magnetometers and gradiometers are used together, which
     have a single 'meg' rank) is silently ignored and an estimate used.
     """

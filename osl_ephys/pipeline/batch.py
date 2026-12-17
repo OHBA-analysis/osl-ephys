@@ -94,7 +94,7 @@ def run_batch(
         draws one. glmtools reseeds NumPy from the operating system for each
         permutation, so the permutations of a group GLM differ between runs.
     verbose, mneverbose : str, optional
-        Logging levels of osl-ephys and MNE.
+        Logging levels of osl-ephys and MNE-Python.
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
     layout : {'stages', 'bids'}, optional
@@ -132,6 +132,7 @@ def run_batch(
     _bids_event_codes(config, sessions)
     cfg.check_event_codes(config)
     cfg.validate(config, extra_funcs, manifest.columns(sessions))
+    record.keep_source(extra_funcs)
     cfg.check_versions(config)
     for stage in cfg.stages(config):
         if stage.by:

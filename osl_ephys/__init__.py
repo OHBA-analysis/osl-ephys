@@ -10,6 +10,7 @@ from . import source_recon
 from . import parcellation
 from . import group
 from . import glm
+from .rhino import setup_fsl
 
 # The version number comes from the installed package metadata, which
 # setuptools_scm derives from the git tag

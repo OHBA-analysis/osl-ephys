@@ -32,9 +32,13 @@ stages listed before it wrote for a session (see
 from __future__ import annotations
 
 import json
+import inspect
 import logging
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
+
+from osl_ephys.pipeline import config as cfg
 
 logger = logging.getLogger("osl_ephys")
 
@@ -81,11 +85,30 @@ def entry(stage, extra_funcs=None) -> dict:
     return out
 
 
+def source_code(func) -> str:
+    """The source code of a custom function: what :func:`keep_source` kept, or
+    else read from its file."""
+    kept = getattr(func, "_source_code", None)
+    if kept is not None:
+        return kept
+    try:
+        return inspect.getsource(func)
+    except (OSError, TypeError):
+        return f"# The code of {func.__name__} could not be read"
+
+
+def keep_source(extra_funcs) -> None:
+    """Keep the source code of custom functions with them. A worker process
+    cannot read the source of a function defined in a notebook or in the script
+    being run."""
+    for func in extra_funcs or []:
+        with suppress(AttributeError, TypeError):
+            func._source_code = source_code(func)
+
+
 def custom_code(stage, extra_funcs) -> dict:
     """The source code of the custom functions a stage's steps use, by the
     step's name."""
-    import inspect
-
     from osl_ephys.pipeline.registry import config_name
 
     names = {name for name, _ in stage.steps}
@@ -93,10 +116,7 @@ def custom_code(stage, extra_funcs) -> dict:
     for func in extra_funcs or []:
         name = config_name(func.__name__)
         if name in names or func.__name__ in names:
-            try:
-                code[name] = inspect.getsource(func)
-            except (OSError, TypeError):
-                code[name] = f"# The code of {func.__name__} could not be read"
+            code[name] = source_code(func)
     return code
 
 
@@ -129,6 +149,7 @@ def resolve(stages, recorded, overwrite=False, extra_funcs=None):
     """
     recorded = [dict(r) for r in recorded]
     earlier = list(range(len(recorded)))  # the stages of earlier runs
+    earlier_names = [r["name"] for r in recorded]
     resolved, renamed = [], {}
     taken = {r["name"] for r in recorded} | {s.name for s in stages if s.named}
     for stage in stages:
@@ -179,6 +200,7 @@ def resolve(stages, recorded, overwrite=False, extra_funcs=None):
         replace(s, input=renamed.get(s.input, s.input)) if s.input else s
         for s in resolved
     ]
+    cfg.check_inputs(resolved, earlier_names)
     if renamed:
         logger.info(
             "Stages named as in the output directory: "

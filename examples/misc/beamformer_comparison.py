@@ -6,8 +6,8 @@ come from the beamformer comparison paper (Jaiswal et al., 2020,
 https://doi.org/10.1016/j.neuroimage.2020.116797; data and scripts at
 https://zenodo.org/record/3233557). With do_rhino the surfaces, the
 coregistration and the forward model are computed by RHINO on the MNI grid;
-otherwise MNE uses the precomputed FreeSurfer BEM and transform. The
-beamformer itself is MNE's, on the evoked response of each stimulus, and
+otherwise MNE-Python uses the precomputed FreeSurfer BEM and transform. The
+beamformer itself is MNE-Python's, on the evoked response of each stimulus, and
 the peak of its power is compared with the fitted dipole.
 """
 

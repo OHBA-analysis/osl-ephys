@@ -126,6 +126,21 @@ extensions = [
 # Pages that moved
 redirects = {
     "documentation": "getting_started.html",
+    # The tutorials were renamed to their order (and the solutions folded in)
+    "tutorials_build/preprocessing_manual": "1-1_preprocessing_manual.html",
+    "tutorials_build/preprocessing_automatic": "1-2_preprocessing_config.html",
+    "tutorials_build/preprocessing_ica": "1-3_preprocessing_ica.html",
+    "tutorials_build/preprocessing_batch": "1-4_preprocessing_batch.html",
+    "tutorials_build/source-recon_coreg": "2-1_coregistration.html",
+    "tutorials_build/source-recon_deleting-headshape-points": "2-1_coregistration.html",
+    "tutorials_build/source-recon_subject": "2-2_source_reconstruction.html",
+    "tutorials_build/source-recon_batch": "2-3_source_reconstruction_batch.html",
+    "tutorials_build/glm_simulation": "3-1_glm_spectrum_simulations.html",
+    "tutorials_build/glm_simulation_solution": "3-1_glm_spectrum_simulations.html",
+    "tutorials_build/glm_sensor": "3-2_glm_spectrum_meg.html",
+    "tutorials_build/glm_sensor_solution": "3-2_glm_spectrum_meg.html",
+    "tutorials_build/preprocessing_eeg-fmri": "4-1_eeg_fmri_semp.html",
+    "tutorials_build/preprocessing_manual-ica": "4-2_eeg_fmri_ica_review.html",
 }
 
 autodoc_typehints = "description"
@@ -200,12 +215,14 @@ html_theme_options = {
 }
 
 # Remove the left "Section Navigation" sidebar on pages that are a section by
-# themselves. The Tutorials and API Reference sections keep it.
+# themselves, and on the Tutorials overview, whose cards link to every tutorial.
+# The tutorials themselves and the API Reference keep it.
 html_sidebars = {
     "index": [],
     "install": [],
     "getting_started": [],
     "pipeline": [],
+    "tutorials": [],
     "faq": [],
     "coming_from_v2": [],
     "contributing": [],
@@ -217,3 +234,27 @@ toc_object_entries_show_parents = "hide"
 
 # Remove "This Page; Show Source"
 html_show_sourcelink = False
+
+
+def resolve_public_name(app, env, node, contnode):
+    """Link a name to the module that defines it: the API reference documents
+    ``osl_ephys.pipeline.run_batch`` as ``osl_ephys.pipeline.batch.run_batch``."""
+    target = node.get("reftarget", "")
+    if node.get("refdomain") != "py" or not target.startswith("osl_ephys."):
+        return None
+    package, _, name = target.rpartition(".")
+    py = env.get_domain("py")
+    found = [
+        full
+        for full in py.objects
+        if full.startswith(f"{package}.") and full.endswith(f".{name}")
+    ]
+    if len(found) != 1:
+        return None
+    return py.resolve_xref(
+        env, node["refdoc"], app.builder, node["reftype"], found[0], node, contnode
+    )
+
+
+def setup(app):
+    app.connect("missing-reference", resolve_public_name)

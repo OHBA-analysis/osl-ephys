@@ -142,7 +142,7 @@ class Session:
         {outdir}/coreg/{head_model_id}/          coregistration
         {outdir}/source_recon/{head_model_id}/   forward model, MNI grid, and
                                                  bem/: the surfaces in the
-                                                 format MNE expects
+                                                 format MNE-Python expects
         {outdir}/source_recon/{id}/              LCMV filters
 
     With the default ``head_model_id`` (the ``id``) the last two are the

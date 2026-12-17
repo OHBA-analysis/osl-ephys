@@ -300,7 +300,7 @@ def _name_stages(stages):
     and ``<section>2``, ``<section>3``, ... after that. Names are unique,
     letters and digits only (so that they can be BIDS labels; the built-in
     section names keep their underscore), and not a folder of the output
-    directory. A stage's ``input`` must be a stage before it.
+    directory.
     """
     given = [stage.name for stage in stages if stage.name is not None]
     for name in given:
@@ -322,11 +322,28 @@ def _name_stages(stages):
         raise ValueError(
             f"Stage name(s) {reserved} are folders of the output directory."
         )
-    for i, stage in enumerate(stages):
-        if stage.input is not None and stage.input not in [s.name for s in stages[:i]]:
+
+
+def check_inputs(stages, earlier=()) -> None:
+    """Check that the stage each stage reads (``input``) runs before it.
+
+    Parameters
+    ----------
+    stages : list of Stage
+        The stages, in the order they run.
+    earlier : iterable of str, optional
+        Names of the stages of earlier runs in the output directory, which a
+        stage can read too.
+    """
+    names = set(earlier)
+    for stage in stages:
+        if stage.input is not None and stage.input not in names:
             raise ValueError(
-                f"Stage '{stage.name}' reads '{stage.input}', which is not a stage before it."
+                f"Stage '{stage.name}' reads '{stage.input}', which is not a stage "
+                "before it in this config or in an earlier run in the output "
+                "directory."
             )
+        names.add(stage.name)
 
 
 # Options renamed in version 3 (to American spelling): the old names still work

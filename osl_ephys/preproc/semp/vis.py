@@ -4,7 +4,7 @@ The public functions in this module deliberately keep plotting code explicit:
 
 * :func:`psd_plot` prepares a finite, contiguous copy of the signal before
   estimating a PSD.  This is important after bad-segment detection, because
-  MNE represents rejected spans as ``NaN`` samples.
+  MNE-Python represents rejected spans as ``NaN`` samples.
 * :func:`temp_plot` draws one channel and, optionally, event markers.
 * :func:`temp_plot_diff` compares two recordings after aligning their sample
   ranges.
@@ -79,7 +79,7 @@ _DEFAULT_EVENT_COLORS = ("r", "g", "m", "c", "y", "k", "#7f7f7f")
 
 
 def _unpack_plot(plot_out):
-    """Return ``(figure, axes)`` for both MNE Spectrum plot return styles."""
+    """Return ``(figure, axes)`` for both MNE-Python Spectrum plot return styles."""
 
     # MNE versions differ: some return a Figure, while others return
     # ``(Figure, axes)``.  Normalizing here keeps the rest of psd_plot simple.
@@ -89,7 +89,7 @@ def _unpack_plot(plot_out):
 
 
 def _axes_list(axes, fig):
-    """Convert an MNE axes object or ndarray into a flat Python list."""
+    """Convert an MNE-Python axes object or ndarray into a flat Python list."""
 
     if axes is None:
         return list(fig.axes)
@@ -101,7 +101,7 @@ def _axes_list(axes, fig):
 
 
 def _array_channel_types(picks):
-    """Choose channel types for an ndarray converted to an MNE RawArray."""
+    """Choose channel types for an ndarray converted to an MNE-Python RawArray."""
 
     # An ndarray has no channel names or metadata.  A single channel-type
     # string is therefore the only unambiguous metadata that can be retained.
@@ -156,7 +156,7 @@ def _prepare_psd_input(eeg, fs, picks):
 def _make_finite_contiguous_raw(raw):
     """Remove non-finite samples and concatenate the remaining spans.
 
-    MNE's ``reject_by_annotation='NaN'`` representation is useful for time
+    MNE-Python's ``reject_by_annotation='NaN'`` representation is useful for time
     plots, but it makes Welch split the recording into every good span.  Short
     spans then produce repeated ``nperseg is greater than input length``
     warnings.  PSD is insensitive to the original time gaps, so for this
@@ -185,11 +185,11 @@ def _make_finite_contiguous_raw(raw):
 
 
 def _compute_psd_with_retry(raw, fmin, fmax, n_fft, picks, dB, fs, debug=False):
-    """Compute and plot a PSD, retaining the historical MNE fallbacks.
+    """Compute and plot a PSD, retaining the historical MNE-Python fallbacks.
 
     The normal path has no NaNs because :func:`_make_finite_contiguous_raw`
     has already concatenated the valid samples.  The retry remains useful for
-    older MNE/scipy combinations that report a NaN-related ValueError during
+    older MNE-Python/scipy combinations that report a NaN-related ValueError during
     plotting: it halves the FFT length until the calculation succeeds.
     """
 
@@ -231,7 +231,7 @@ def _compute_psd_with_retry(raw, fmin, fmax, n_fft, picks, dB, fs, debug=False):
 
 
 def _format_psd_axes(fig, axes, dB):
-    """Apply common PSD axis formatting after MNE has created the figure."""
+    """Apply common PSD axis formatting after MNE-Python has created the figure."""
 
     # Step 1: remove MNE's per-channel-type titles; the caller's ``name`` is
     # more useful as the single figure title.

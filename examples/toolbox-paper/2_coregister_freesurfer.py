@@ -1,7 +1,7 @@
 """Coregister on FreeSurfer surfaces instead of RHINO.
 
 The alternative to 2_coregister.py: recon-all once per subject (hours),
-the watershed BEM and MNE's coregistration. Needs FreeSurfer; set
+the watershed BEM and MNE-Python's coregistration. Needs FreeSurfer; set
 FREESURFER_HOME or call setup_freesurfer.
 
 The stage is named fscoreg, so that it writes to its own folder and can sit

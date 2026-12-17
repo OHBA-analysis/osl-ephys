@@ -405,7 +405,7 @@ def save_as_fif(
     parcel_data : np.ndarray
         (parcels, time) or (parcels, time, epochs) data.
     raw : mne.Raw or mne.Epochs
-        MNE Raw or Epochs objects to get info from.
+        MNE-Python Raw or Epochs objects to get info from.
     filename : str
         Output file path.
     extra_chans : str or list of str
@@ -815,7 +815,7 @@ def convert_to_mne_raw(
     ch_names: list[str] | None = None,
     extra_chans: str | list[str] | None = None,
 ) -> mne.io.Raw:
-    """Convert an array to an MNE Raw object, copying metadata from a reference.
+    """Convert an array to an MNE-Python Raw object, copying metadata from a reference.
 
     If ``data`` has fewer time points than ``raw``, bad segments are
     re-inserted as zeros so that the output has the same length as ``raw``.
@@ -905,7 +905,7 @@ def convert_to_mne_raw(
 def _convert2mne_epochs(
     parc_data: np.ndarray, epochs: mne.Epochs, parcel_names: list[str] | None = None
 ) -> mne.Epochs:
-    """Create and returns an MNE Epochs object that contains parcellated data.
+    """Create and returns an MNE-Python Epochs object that contains parcellated data.
 
     Parameters
     ----------
@@ -1572,7 +1572,7 @@ def convert2niftii(
 
 
 def convert2mne_epochs(parc_data, epochs, parcel_names=None):
-    """Create and returns an MNE Epochs object that contains parcellated data.
+    """Create and returns an MNE-Python Epochs object that contains parcellated data.
 
     Parameters
     ----------

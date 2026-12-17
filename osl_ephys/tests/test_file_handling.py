@@ -204,3 +204,16 @@ class TestStudyClass(unittest.TestCase):
 
         assert len(st.get(preproc="raw")) == len(self.fnames)
         assert len(st.get(preproc="sss")) == 0
+
+    def test_study_files_follow_its_fields(self):
+        """get() lists the files in the order of fields, whatever glob's is."""
+        from unittest import mock
+
+        from ..io import Study
+
+        fbase = os.path.join(self.test_dir, "{subj}_task-{task}_meg-{preproc}.fif")
+        st = Study(fbase)
+        files = sorted(glob.glob(os.path.join(self.test_dir, "*")))
+        with mock.patch("glob.glob", return_value=files[::-1]):
+            got = st.get()
+        assert [os.path.basename(f).split("_")[0] for f in got] == st.fields["subj"]

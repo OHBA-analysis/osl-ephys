@@ -689,7 +689,7 @@ def ica_ecg_eog_correlation(
 
     The ICA is fitted on a high-pass filtered copy of the data, the
     components related to the ECG (by cross-trial phase statistics or
-    correlation) and to the EOG channels are found with MNE and removed from
+    correlation) and to the EOG channels are found with MNE-Python and removed from
     the data.
 
     Parameters

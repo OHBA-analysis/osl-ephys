@@ -1,8 +1,8 @@
-"""Surface-based source reconstruction with FreeSurfer surfaces and MNE.
+"""Surface-based source reconstruction with FreeSurfer surfaces and MNE-Python.
 
 The alternative to RHINO: the head surfaces come from FreeSurfer's
-``recon-all`` (or MNE's ``fsaverage`` when there is no MRI), coregistration
-uses MNE's :class:`~mne.coreg.Coregistration`, the forward model lives on a
+``recon-all`` (or MNE-Python's ``fsaverage`` when there is no MRI), coregistration
+uses MNE-Python's :class:`~mne.coreg.Coregistration`, the forward model lives on a
 cortical surface source space, and the inverse is a minimum-norm estimate.
 Files go where the pipeline's layout puts them (see
 :mod:`osl_ephys.pipeline.layout`): the FreeSurfer subject in
@@ -129,7 +129,8 @@ def make_watershed_bem(session: Session, **kwargs) -> None:
 
 
 def fetch_fsaverage(session: Session) -> Path:
-    """MNE's ``fsaverage`` in the session's FreeSurfer directory, downloaded if needed."""
+    """MNE-Python's ``fsaverage`` in the session's FreeSurfer directory, downloaded
+    if needed."""
     fs = FreeSurferFilenames(session)
     fs.subjects_dir.mkdir(parents=True, exist_ok=True)
     if not (fs.subjects_dir / "fsaverage" / "bem").exists():

@@ -1,5 +1,5 @@
 """Source reconstruction: the LCMV beamformer on the RHINO forward model, and
-the FreeSurfer route (coregistration, forward model and minimum norm with MNE).
+the FreeSurfer route (coregistration, forward model and minimum norm with MNE-Python).
 
 Each stage reads and writes the files held by a :class:`~osl_ephys.session.Session`.
 """

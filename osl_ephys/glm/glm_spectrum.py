@@ -5,6 +5,9 @@ from itertools import compress
 
 import mne
 
+# MNE loads its submodules lazily: these private functions need their submodule imported
+from mne.viz import evoked as mne_evoked
+
 from osl_ephys.utils.misc import renamed_arguments
 import numpy as np
 import matplotlib.pyplot as plt
@@ -382,20 +385,9 @@ class ClusterPermuteGLMSpectrum(SensorClusterPerm):
         title = "group-con: {}\nfirst-level-con: {}"
         title = title.format(self.gl_contrast_name, self.fl_contrast_name)
 
-        clu, obs_sel = self.perms.get_sig_clusters(
-            thresh, self.perm_data
-        )  # obs here is the selected data. We want to plot the full data
+        clu = self._clusters_to_plot(thresh, min_extent)
         obs = glm.fit.OLSModel(self.perms._design, self.perm_data)
         obs = obs.get_tstats(**self.perms.tstat_args)[self.gl_con, :, :]
-
-        to_plot = []
-        for c in clu:
-            to_plot.append(
-                False
-                if len(c[2][0]) < min_extent or len(c[2][1]) < min_extent
-                else True
-            )
-        clu = list(compress(clu, to_plot))
 
         plot_joint_spectrum_clusters(
             self.f, obs, clu, self.info, base=base, ax=ax, title=title, ylabel="t-stat"
@@ -547,7 +539,7 @@ def glm_spectrum(
 
     Parameters
     ----------
-    XX : {MNE Raw object, or data array}
+    XX : {MNE-Python Raw object, or data array}
         Data to compute GLM-Spectrum from
     standardize_data : bool
         Flag indicating whether to z-transform input data (Default value = False)
@@ -1124,7 +1116,7 @@ def plot_sensor_spectrum(
         Vector of frequency values for x-axis
     psd: array_like
         Array of spectrum values to plot
-    info: MNE Raw info
+    info: MNE-Python Raw info
         Sensor info for spatial map
     ax: {None or axis handle}
             Axis to plot into (Default value = None)
@@ -1291,7 +1283,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
         # colors = colors[np.argsort(y), :]
     else:
         ref = [-5, -5, -3]
-        colors = mne.viz.evoked._rgb(x, y, z)
+        colors = mne_evoked._rgb(x, y, z)
         order = [
             np.argsort(np.sqrt(ref[i] - parc_centers[:, i]) ** 2) for i in range(3)
         ]
@@ -1302,7 +1294,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
 
 
 def get_mne_sensor_cols(info):
-    """Get sensor colors from MNE info object.
+    """Get sensor colors from MNE-Python info object.
 
     Parameters
     ----------
@@ -1322,8 +1314,8 @@ def get_mne_sensor_cols(info):
     chs = [info["chs"][i] for i in range(len(info["chs"]))]
     locs3d = np.array([ch["loc"][:3] for ch in chs])
     x, y, z = locs3d.T
-    colors = mne.viz.evoked._rgb(x, y, z)
-    pos, outlines = mne.viz.evoked._get_pos_outlines(
+    colors = mne_evoked._rgb(x, y, z)
+    pos, outlines = mne_evoked._get_pos_outlines(
         info, range(len(info["chs"])), sphere=None
     )
 
@@ -1350,9 +1342,9 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
     colors, pos, outlines = get_mne_sensor_cols(info)
     pos_x, pos_y = pos.T
-    mne.viz.evoked._prepare_topomap(pos, ax, check_nonzero=False)
+    mne_evoked._prepare_topomap(pos, ax, check_nonzero=False)
     ax.scatter(pos_x, pos_y, color=colors, s=size * 0.8, marker=marker, zorder=1)
-    mne.viz.evoked._draw_outlines(ax, outlines)
+    mne_evoked._draw_outlines(ax, outlines)
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):

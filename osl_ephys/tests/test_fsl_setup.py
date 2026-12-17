@@ -33,6 +33,12 @@ def test_setup_fsl_expands_home_and_adds_the_commands_once(
     assert os.environ["FSLOUTPUTTYPE"] == "NIFTI_GZ"
 
 
+def test_setup_fsl_can_be_imported_from_the_package():
+    from osl_ephys import setup_fsl
+
+    assert setup_fsl is fsl.setup_fsl
+
+
 def test_setup_fsl_uses_bin_for_older_installations(clean_env, tmp_path):
     _fake_fsl(tmp_path / "fsl", new_layout=False)
     fsl.setup_fsl(tmp_path / "fsl")
@@ -52,5 +58,5 @@ def test_check_fsl_finds_an_installation_in_the_usual_places(
 
 def test_check_fsl_says_how_to_point_at_fsl(clean_env, tmp_path, monkeypatch):
     monkeypatch.setattr(fsl, "FSL_LOCATIONS", (str(tmp_path / "nowhere"),))
-    with pytest.raises(RuntimeError, match=r"osl_ephys\.rhino\.setup_fsl"):
+    with pytest.raises(RuntimeError, match=r"osl_ephys\.setup_fsl"):
         fsl.check_fsl()

@@ -27,9 +27,9 @@ DATASET_SCHEMA = {
 
 
 def resolve_channel_names(info, picks):
-    """Resolve an MNE picks expression to its exact ordered channel names.
+    """Resolve an MNE-Python picks expression to its exact ordered channel names.
 
-    This deliberately uses the same MNE picker as ``get_data``.  Recording the
+    This deliberately uses the same MNE-Python picker as ``get_data``.  Recording the
     resolved names beside a channel-axis array is safer than recording only a
     selector such as ``'all'``: later reporting can then validate the array
     axis without guessing from current channel types or bad-channel state.

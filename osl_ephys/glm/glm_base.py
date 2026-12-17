@@ -1,4 +1,9 @@
 import mne
+
+# MNE loads its submodules lazily: these private functions need their submodule imported
+from mne.viz import evoked as mne_evoked
+from mne.channels import channels as mne_channels
+from mne.stats import cluster_level as mne_cluster_level
 import pickle
 import numpy as np
 import matplotlib.pyplot as plt
@@ -20,6 +25,7 @@ glm = lazy_import("glmtools")
 
 from ..parcellation import parcellation
 from ..parcellation.plotting import plot_source_topo
+from ..utils.workers import without_main
 
 
 def _parcellation_file(info):
@@ -169,8 +175,9 @@ class GroupGLMBaseResult:
 
         Returns
         -------
-        adjacency : scipy.sparse.csr_matrix
-            The adjacency matrix.
+        adjacency : scipy.sparse.csr_array or list of numpy.ndarray
+            The adjacency matrix or, with MNE-Python before version 1.13, the
+            indices of each channel's neighbors.
         ch_names : list of str
             The channel names.
         """
@@ -187,13 +194,11 @@ class GroupGLMBaseResult:
                 mne.channel_type(self.info, idx) for idx in range(self.info["nchan"])
             ]
             ch_type = channel_types[0]  # Assuming these are all the same!
-            adjacency, ch_names = mne.channels.channels._compute_ch_adjacency(
-                self.info, ch_type
-            )
+            adjacency, ch_names = mne_channels._compute_ch_adjacency(self.info, ch_type)
         ntests = np.prod(self.data.data.shape[2:])
         ntimes = self.data.data.shape[3]
         print("{} : {}".format(ntimes, ntests))
-        return mne.stats.cluster_level._setup_adjacency(adjacency, ntests, ntimes)
+        return mne_cluster_level._setup_adjacency(adjacency, ntests, ntimes)
 
 
 class BaseSensorPerm:
@@ -334,16 +339,17 @@ class SensorMaxStatPerm(BaseSensorPerm):
         self.fl_contrast_name = glmsp.fl_contrast_names[fl_con]
         self.info = glmsp.info
 
-        self.perms = glm.permutations.MaxStatPermutation(
-            glmsp.design,
-            perm_data,
-            gl_con,
-            nperms,
-            nprocesses=nprocesses,
-            metric=metric,
-            pooled_dims=pooled_dims,
-            tstat_args=tstat_args,
-        )
+        with without_main():
+            self.perms = glm.permutations.MaxStatPermutation(
+                glmsp.design,
+                perm_data,
+                gl_con,
+                nperms,
+                nprocesses=nprocesses,
+                metric=metric,
+                pooled_dims=pooled_dims,
+                tstat_args=tstat_args,
+            )
 
     def get_sig_clusters(self, thresh):
         """Return the significant clusters at a given threshold.
@@ -424,6 +430,29 @@ class SensorMaxStatPerm(BaseSensorPerm):
         )
 
 
+class _Adjacency(csr_array):
+    """A sparse adjacency with the length glmtools asks for, which SciPy's
+    sparse arrays refuse to give."""
+
+    def __len__(self):
+        return self.shape[0]
+
+
+def _pick_adjacency(adjacency, picks):
+    """The adjacency between the picked channels, in their order in ``picks``.
+
+    It keeps the form MNE-Python's clustering takes: a sparse matrix or, before
+    version 1.13, a list with the indices of each channel's neighbors.
+    """
+    if isinstance(adjacency, list):
+        place = {pick: i for i, pick in enumerate(picks)}
+        return [
+            np.array([place[n] for n in adjacency[pick] if n in place], dtype=np.int32)
+            for pick in picks
+        ]
+    return _Adjacency(csr_array(adjacency)[picks][:, picks])
+
+
 class SensorClusterPerm(BaseSensorPerm):
     """A class holding the result for sensor x frequency or sensor x time cluster stats computed
     from a group level GLM-Spectrum or GLM-Epochs"""
@@ -482,6 +511,8 @@ class SensorClusterPerm(BaseSensorPerm):
         self.perm_data = glmsp.get_fl_contrast(fl_con)
         self.perm_data.data = np.swapaxes(self.perm_data.data, 1, 2)
 
+        self.gl_con = gl_con
+        self.fl_con = fl_con
         self.gl_contrast_name = glmsp.contrast_names[gl_con]
         self.fl_contrast_name = glmsp.fl_contrast_names[fl_con]
         self.info = glmsp.info
@@ -518,34 +549,22 @@ class SensorClusterPerm(BaseSensorPerm):
         else:
             self.picks = np.arange(len(glmsp.info["ch_names"]))
 
-        # make selection of the data if needed
-        perm_data = deepcopy(self.perm_data)
-        if hasattr(self, "times"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.times >= self.tmin, self.times <= self.tmax), :
-            ]
-        if hasattr(self, "f"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.f >= self.fmin, self.f <= self.fmax), :
-            ]
-        perm_data.data = perm_data.data[:, :, self.picks]
+        perm_data = self._selected_data()
 
-        adjacency = [
-            [x for x in y if x in self.picks]
-            for y in np.array(glmsp.get_channel_adjacency())[self.picks]
-        ]
+        adjacency = _pick_adjacency(glmsp.get_channel_adjacency(), self.picks)
 
-        self.perms = glm.permutations.MNEClusterPermutation(
-            glmsp.design,
-            perm_data,
-            gl_con,
-            nperms,
-            nprocesses=nprocesses,
-            metric=metric,
-            cluster_forming_threshold=cluster_forming_threshold,
-            tstat_args=tstat_args,
-            adjacency=adjacency,
-        )
+        with without_main():
+            self.perms = glm.permutations.MNEClusterPermutation(
+                glmsp.design,
+                perm_data,
+                gl_con,
+                nperms,
+                nprocesses=nprocesses,
+                metric=metric,
+                cluster_forming_threshold=cluster_forming_threshold,
+                tstat_args=tstat_args,
+                adjacency=adjacency,
+            )
 
     def get_sig_clusters(self, thresh):
         """Return the significant clusters at a given threshold.
@@ -560,24 +579,48 @@ class SensorClusterPerm(BaseSensorPerm):
         clusters
             A list containing the significant clusters. Each list item contains
             a tuple of three items - the cluster statistic, the cluster
-            percentile relative to the null and the spatial/spectral indices of
-            the cluster.
+            percentile relative to the null and the indices of the cluster
+            (times or frequencies, channels) in the data that was tested.
         obs_stat
             The observed statistic.
         """
-        perm_data = deepcopy(self.perm_data)
-        if hasattr(self, "times"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.times >= self.tmin, self.times <= self.tmax), :
-            ]
-        if hasattr(self, "f"):
-            perm_data.data = perm_data.data[
-                :, np.logical_and(self.f >= self.fmin, self.f <= self.fmax), :
-            ]
-        perm_data.data = perm_data.data[:, :, self.picks]
+        perm_data = self._selected_data()
 
         clusters, obs_stat = self.perms.get_sig_clusters(thresh, perm_data)
+        # The null distribution is of absolute cluster statistics, so a negative
+        # cluster's percentile is that of its absolute value
+        clusters = [
+            (stat, stats.percentileofscore(self.perms.nulls, abs(stat)), inds)
+            for stat, _, inds in clusters
+        ]
         return clusters, obs_stat
+
+    def _selected_rows(self):
+        """Indices of the times or frequencies the test was run on."""
+        rows = np.ones(self.perm_data.data.shape[1], dtype=bool)
+        if hasattr(self, "times"):
+            rows &= (self.times >= self.tmin) & (self.times <= self.tmax)
+        if hasattr(self, "f"):
+            rows &= (self.f >= self.fmin) & (self.f <= self.fmax)
+        return np.flatnonzero(rows)
+
+    def _selected_data(self):
+        """The data the test was run on: the selected times or frequencies and
+        channels."""
+        data = deepcopy(self.perm_data)
+        data.data = data.data[:, self._selected_rows()][:, :, self.picks]
+        return data
+
+    def _clusters_to_plot(self, thresh, min_extent):
+        """The significant clusters of at least ``min_extent``, with their
+        indices into all of the data, which is what the plots show."""
+        rows = self._selected_rows()
+        clusters, _ = self.get_sig_clusters(thresh)
+        return [
+            (stat, percentile, (rows[inds[0]], self.picks[inds[1]]))
+            for stat, percentile, inds in clusters
+            if len(inds[0]) >= min_extent and len(inds[1]) >= min_extent
+        ]
 
     def plot_sig_clusters(self, thresh, ax=None, min_extent=1):
         """Plot the significant clusters at a given threshold.
@@ -592,21 +635,9 @@ class SensorClusterPerm(BaseSensorPerm):
         title = "group-con: {}\nfirst-level-con: {}"
         title = title.format(self.gl_contrast_name, self.fl_contrast_name)
 
-        clu, obs_sel = self.get_sig_clusters(
-            thresh
-        )  # obs here is the selected data. We want to plot the full data
+        clu = self._clusters_to_plot(thresh, min_extent)
         obs = glm.fit.OLSModel(self.perms._design, self.perm_data)
         obs = obs.get_tstats(**self.perms.tstat_args)[self.gl_con, :, :]
-
-        to_plot = []
-        for c in clu:
-            to_plot.append(
-                False
-                if len(c[2][0]) < min_extent or len(c[2][1]) < min_extent
-                else True
-            )
-
-        clu = list(compress(clu, to_plot))
 
         plot_joint_clusters(
             self.times, obs, clu, self.info, ax=ax, title=title, ylabel="t-stat"
@@ -886,7 +917,7 @@ def plot_sensor_erp(
         Vector of time values for x-axis
     psd: array_like
         Array of spectrum values to plot
-    info: MNE Raw info
+    info: MNE-Python Raw info
         Sensor info for spatial map
     ax: {None or axis handle}
             Axis to plot into (Default value = None)
@@ -1003,7 +1034,7 @@ def plot_sensor_data(
 
 
 def get_mne_sensor_cols(info):
-    """Get sensor colors from MNE info object.
+    """Get sensor colors from MNE-Python info object.
 
     Parameters
     ----------
@@ -1023,8 +1054,8 @@ def get_mne_sensor_cols(info):
     chs = [info["chs"][i] for i in range(len(info["chs"]))]
     locs3d = np.array([ch["loc"][:3] for ch in chs])
     x, y, z = locs3d.T
-    colors = mne.viz.evoked._rgb(x, y, z)
-    pos, outlines = mne.viz.evoked._get_pos_outlines(
+    colors = mne_evoked._rgb(x, y, z)
+    pos, outlines = mne_evoked._get_pos_outlines(
         info, range(len(info["chs"])), sphere=None
     )
 
@@ -1057,7 +1088,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
         # colors = colors[np.argsort(y), :]
     else:
         ref = [-5, -5, -3]
-        colors = mne.viz.evoked._rgb(x, y, z)
+        colors = mne_evoked._rgb(x, y, z)
         order = [
             np.argsort(np.sqrt(ref[i] - parc_centers[:, i]) ** 2) for i in range(3)
         ]
@@ -1087,9 +1118,9 @@ def plot_channel_layout(ax, info, size=30, marker="o"):
 
     colors, pos, outlines = get_mne_sensor_cols(info)
     pos_x, pos_y = pos.T
-    mne.viz.evoked._prepare_topomap(pos, ax, check_nonzero=False)
+    mne_evoked._prepare_topomap(pos, ax, check_nonzero=False)
     ax.scatter(pos_x, pos_y, color=colors, s=size * 0.8, marker=marker, zorder=1)
-    mne.viz.evoked._draw_outlines(ax, outlines)
+    mne_evoked._draw_outlines(ax, outlines)
 
 
 def plot_with_cols(ax, data, xvect, cols=None, lw=0.5):

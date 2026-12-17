@@ -36,7 +36,7 @@ def _data(session, chantypes, frequency_range):
 
 def rank_numbers(raw):
     """The eigenvalues of the data's covariance (each channel type scaled to
-    a common size, largest first, relative to the largest) and the rank MNE
+    a common size, largest first, relative to the largest) and the rank MNE-Python
     estimates for the data."""
     data = raw.get_data(reject_by_annotation="omit")
     types = raw.get_channel_types()

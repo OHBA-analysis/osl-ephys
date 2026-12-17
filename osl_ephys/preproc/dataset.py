@@ -10,7 +10,6 @@ A dataset is a dict with the keys ``raw``, ``events``, ``event_id``,
 
 from __future__ import annotations
 
-import inspect
 import logging
 import os
 import pickle
@@ -107,6 +106,7 @@ def append_preproc_info(dataset, config, extra_funcs=None):
     functions, in ``info["description"]`` of the data and the epochs."""
     from osl_ephys.pipeline import provenance
     from osl_ephys.pipeline.config import load_config, stages
+    from osl_ephys.pipeline.record import source_code
 
     config = load_config(config)
     found = stages(config, "preproc")
@@ -125,7 +125,7 @@ def append_preproc_info(dataset, config, extra_funcs=None):
             info = dataset[key].info
             provenance.add_block(info, entry)
             for func in extra_funcs or []:
-                provenance.add_text_block(info, "extra_funcs", inspect.getsource(func))
+                provenance.add_text_block(info, "extra_funcs", source_code(func))
     return dataset
 
 

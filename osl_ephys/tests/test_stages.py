@@ -235,6 +235,35 @@ def test_input_reads_a_named_stage(sessions, tmp_path):
     assert not any(e["section"] == "group" for e in provenance.read_blocks(info))
 
 
+def test_input_reads_a_stage_of_an_earlier_run(sessions, tmp_path):
+    outdir = tmp_path / "out"
+    run_batch([META, {"preproc": PREPROC}], sessions[:2], outdir, qc_dir=False)
+    run_batch([{"group": SIGN_FLIP}], sessions[:2], outdir, qc_dir=False)
+    # A later run reads the preprocessed data, not the sign-flipped data
+    stats = {"preproc": {"name": "stats", "input": "preproc", "steps": STATS}}
+    results = run_batch([META, stats], sessions[:2], outdir, qc_dir=False)
+    assert {status for _, status, _, _ in results} == {"ok"}, results
+    info = _glm_info(outdir / "stats", sessions[0]["id"])
+    assert not any(e["section"] == "group" for e in provenance.read_blocks(info))
+
+
+def test_input_must_be_a_stage_before_it(sessions, tmp_path):
+    from osl_ephys.pipeline import run_chain
+
+    stats = {"preproc": {"name": "stats", "input": "nothing", "steps": STATS}}
+    with pytest.raises(ValueError, match="not a stage before it"):
+        run_batch([META, stats], sessions[:1], tmp_path / "out", qc_dir=False)
+    with pytest.raises(ValueError, match="not a stage before it"):
+        run_chain([META, stats], sessions[0], tmp_path / "out2")
+    # Nor a stage that comes after it in the config
+    config = [
+        {"preproc": {"name": "a", "input": "b", "steps": PREPROC}},
+        {"preproc": {"name": "b", "steps": PREPROC}},
+    ]
+    with pytest.raises(ValueError, match="not a stage before it"):
+        run_batch(config, sessions[:1], tmp_path / "out3", qc_dir=False)
+
+
 def test_save_lists_what_a_stage_writes(sessions, tmp_path):
     outdir = tmp_path / "out"
     config = [
@@ -249,3 +278,53 @@ def test_save_lists_what_a_stage_writes(sessions, tmp_path):
     assert f"{id_}_glm.pkl" not in written and f"{id_}_stats-raw.fif" not in written
     # The figures are always written
     assert any(name.endswith(".png") for name in written)
+
+
+def test_a_parcellation_reads_the_latest_sensor_data(tmp_path):
+    from osl_ephys.pipeline import chain, record
+    from osl_ephys.pipeline import config as cfg
+    from osl_ephys.pipeline.layout import make_layout
+
+    stages = cfg.load_config(
+        [
+            META,
+            {"preproc": PREPROC},
+            {"parcellation": ["parcellate"]},
+            {"group": SIGN_FLIP},
+            {"preproc": {"name": "stats", "steps": STATS}},
+            {"parcellation": {"name": "second", "steps": ["parcellate"]}},
+            {"group": {"name": "flip2", "steps": SIGN_FLIP}},
+        ]
+    )["stages"]
+    pipeline = [record.entry(s) for s in stages]
+    assert chain.source_space_stages(pipeline) == {
+        "parcellation",
+        "group",
+        "stats",
+        "second",
+        "flip2",
+    }
+
+    # What the first three stages wrote for one session
+    layout = make_layout(tmp_path)
+    session = {"id": "sub-01"}
+    files = {}
+    for name, section in [
+        ("preproc", "preproc"),
+        ("parcellation", "parcellation"),
+        ("group", "group"),
+    ]:
+        files[name] = tmp_path / f"{name}-raw.fif"
+        files[name].touch()
+        provenance.write_record(
+            layout.record_file(session),
+            provenance.record(section, stage=name, outputs={"raw": str(files[name])}),
+        )
+    inputs = {
+        s.name: chain.session_inputs(layout, session, pipeline, s) for s in stages
+    }
+    # The second parcellation reads the preprocessed data, not the
+    # sign-flipped parcel time courses; the stages after a sign flip read it
+    assert inputs["second"]["raw"] == files["preproc"]
+    assert inputs["stats"]["raw"] == files["group"]
+    assert inputs["group"]["raw"] == files["parcellation"]

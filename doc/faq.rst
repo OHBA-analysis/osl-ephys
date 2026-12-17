@@ -45,7 +45,7 @@ A config is YAML text (or a ``.yml`` file, or a Python dict) with one section pe
    group:
      - sign_flip: {}
 
-The sections are ``maxfilter``, ``preproc``, ``coreg``, ``source_recon``, ``parcellation`` and ``group``, and any of them can be left out. ``meta`` holds the event trigger codes. In ``preproc``, any method of MNE's ``Raw`` or ``Epochs`` can be named (``filter``, ``resample``, ``crop``, ...) as well as the osl-ephys steps; ``osl_ephys.pipeline.registry.registered()`` lists every step by section.
+The sections are ``maxfilter``, ``preproc``, ``coreg``, ``source_recon``, ``parcellation`` and ``group``, and any of them can be left out. ``meta`` holds the event trigger codes. In ``preproc``, any method of MNE-Python's ``Raw`` or ``Epochs`` can be named (``filter``, ``resample``, ``crop``, ...) as well as the osl-ephys steps; ``osl_ephys.pipeline.registry.registered()`` lists every step by section.
 
 To run a section more than once (e.g. preprocessing again after the sign flip, for statistics), write the config as a list of stages; see :doc:`How the pipeline works <pipeline>`.
 
@@ -103,7 +103,7 @@ In folders named after the stages and the sessions, with file names that say how
 How can I use multiple cores?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``run_batch(..., n_workers=4)`` processes four sessions at a time, each in its own process. Use fewer than half the cores of the computer, and on a shared system discuss the number with your IT support. Put the call under ``if __name__ == "__main__":`` in a script, as the worker processes import it.
+``run_batch(..., n_workers=4)`` processes four sessions at a time, each in its own process. Use fewer than half the cores of the computer, and on a shared system discuss the number with your IT support.
 
 Preprocessing
 -------------
@@ -111,12 +111,12 @@ Preprocessing
 How do I refine the pipeline for my data?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Have a look at the :doc:`tutorials_build/preprocessing_automatic` tutorial, and at the QC report: sort its table by the metric that worries you to find the sessions to look at.
+Have a look at the :doc:`tutorials_build/1-2_preprocessing_config` tutorial, and at the QC report: sort its table by the metric that worries you to find the sessions to look at.
 
 What is MaxFilter and how do I use it?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-MaxFilter is Elekta/MEGIN licensed software for their scanners. It uses the reference sensors and Signal Space Separation (SSS) to remove external noise and compensate for head movement. In osl-ephys it is the ``maxfilter`` section of a config, run on the machine that has the license (``osl-ephys maxfilter files.txt outdir --scanner Neo --mode multistage --tsss`` is the same thing from the terminal); see :mod:`osl_ephys.maxfilter` for the options. `MNE-Python has a maxwell filter that does not need a license <https://mne.tools/stable/generated/mne.preprocessing.maxwell_filter.html>`_ (``program: mne`` in the ``maxfilter`` step, which otherwise takes the same options, e.g. ``{maxfilter: {program: mne, scanner: Neo, tsss: true, movecomp: true}}``; the results are close to MaxFilter's but not identical; see "MaxFilter: licensed or MNE" in :doc:`pipeline`). Also see the `MaxFilter user manual <https://ohba-analysis.github.io/osl-docs/downloads/maxfilter_user_guide.pdf>`_ and `these guidelines <https://lsr-wiki-01.mrc-cbu.cam.ac.uk/meg/maxpreproc>`_.
+MaxFilter is Elekta/MEGIN licensed software for their scanners. It uses the reference sensors and Signal Space Separation (SSS) to remove external noise and compensate for head movement. In osl-ephys it is the ``maxfilter`` section of a config, run on the machine that has the license (``osl-ephys maxfilter files.txt outdir --scanner Neo --mode multistage --tsss`` is the same thing from the terminal); see :mod:`osl_ephys.maxfilter` for the options. `MNE-Python has a maxwell filter that does not need a license <https://mne.tools/stable/generated/mne.preprocessing.maxwell_filter.html>`_ (``program: mne`` in the ``maxfilter`` step, which otherwise takes the same options, e.g. ``{maxfilter: {program: mne, scanner: Neo, tsss: true, movecomp: true}}``; the results are close to MaxFilter's but not identical; see "MaxFilter: licensed or MNE-Python" in :doc:`pipeline`). Also see the `MaxFilter user manual <https://ohba-analysis.github.io/osl-docs/downloads/maxfilter_user_guide.pdf>`_ and `these guidelines <https://lsr-wiki-01.mrc-cbu.cam.ac.uk/meg/maxpreproc>`_.
 
 How do I select which components to remove in ICA?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -136,17 +136,19 @@ Source reconstruction
 How do I coregister my MRI and MEG data?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Coregistration maps between the MEG (device) space, the Polhemus (head) space of the fiducials and headshape points, the native space of the structural MRI and MNI space. See the :doc:`tutorials_build/source-recon_coreg` tutorial, and the ``coreg`` section of a config (surfaces, fiducials and headshape, coregistration).
+Coregistration maps between the MEG (device) space, the Polhemus (head) space of the fiducials and headshape points, the native space of the structural MRI and MNI space. See the :doc:`tutorials_build/2-1_coregistration` tutorial, and the ``coreg`` section of a config (surfaces, fiducials and headshape, coregistration).
+
+.. _freesurfer-source-recon:
 
 How do I use FreeSurfer for source reconstruction?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Install FreeSurfer and set ``FREESURFER_HOME`` (or call ``osl_ephys.source_recon.setup_freesurfer``), then run the config with ``surface_extraction_method="freesurfer"``: ``recon_all`` and ``make_watershed_bem`` replace the surface extraction, ``coregister`` and ``forward_model`` take their FreeSurfer options, and ``minimum_norm`` with ``parcellate: {source_method: minimum_norm}`` replaces the beamformer. An example is ``examples/wakeman_henson/2_coregister_freesurfer.py`` with ``3_source_reconstruct_freesurfer.py``.
+`Install FreeSurfer <https://surfer.nmr.mgh.harvard.edu/fswiki/DownloadAndInstall>`__ and set ``FREESURFER_HOME`` (or call ``osl_ephys.source_recon.setup_freesurfer``), then run the config with ``surface_extraction_method="freesurfer"``: ``recon_all`` and ``make_watershed_bem`` replace the surface extraction (``recon_all`` takes hours per subject), ``coregister`` and ``forward_model`` take their FreeSurfer options, and ``minimum_norm`` with ``parcellate: {source_method: minimum_norm}`` replaces the beamformer. An example on the Wakeman-Henson dataset is `2_coregister_freesurfer.py <https://github.com/OHBA-analysis/osl-ephys/blob/main/examples/toolbox-paper/2_coregister_freesurfer.py>`_ with `3_source_reconstruct_freesurfer.py <https://github.com/OHBA-analysis/osl-ephys/blob/main/examples/toolbox-paper/3_source_reconstruct_freesurfer.py>`_.
 
 How do I refine the coregistration of a particular subject?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see the :doc:`tutorials_build/source-recon_deleting-headshape-points` tutorial.
+Rerun its ``coregister`` step with a higher ``n_init`` (``run_batch(config, [session], outdir, overwrite=True)``), or remove misleading headshape points first: see :ref:`deleting-headshape-points` in the coregistration tutorial.
 
 What should I set ``rank`` to?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -158,7 +160,7 @@ Which beamformer options should I use for EEG?
 
 Use ``forward_model: {model: Triple Layer}``, since EEG needs the scalp and skull surfaces as well as the brain, and ``beamform: {chantypes: eeg, rank: {eeg: <rank>}}`` with the rank of the data after referencing and any interpolation or ICA. ``reduce_rank`` then defaults to False: for MEG the weakest (radial) orientation of each dipole mostly carries noise and is removed from the lead field by default, but EEG is sensitive to all three orientations, so nothing is removed (see `the MNE-Python documentation <https://mne.tools/stable/generated/mne.beamformer.make_lcmv.html>`_ and section 3.3 of `Westner et al., 2022 <https://doi.org/10.1016/j.neuroimage.2021.118789>`_). Set ``reduce_rank`` explicitly to override the default for either modality.
 
-A recording without electrode positions gets them from the ``set_montage`` step, with a standard montage (``set_montage: {montage: easycap-M1}``) or a file of digitized positions (``set_montage: {montage: /path/to/positions.fif}``, or any format MNE reads); ``extract_fiducials_and_headshape: {include_eeg_as_headshape: true}`` then uses the electrodes for the coregistration. The beamformer needs the average reference as a projection (``set_eeg_reference: {ref_channels: average, projection: true}``), and the rank of the data is the number of channels minus one for the reference and one per interpolated channel. The forward model is for the EEG sensors when the data has no MEG channels.
+A recording without electrode positions gets them from the ``set_montage`` step, with a standard montage (``set_montage: {montage: easycap-M1}``) or a file of digitized positions (``set_montage: {montage: /path/to/positions.fif}``, or any format MNE-Python reads); ``extract_fiducials_and_headshape: {include_eeg_as_headshape: true}`` then uses the electrodes for the coregistration. The beamformer needs the average reference as a projection (``set_eeg_reference: {ref_channels: average, projection: true}``), and the rank of the data is the number of channels minus one for the reference and one per interpolated channel. The forward model is for the EEG sensors when the data has no MEG channels.
 
 Which sign flipping method should I use?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -185,6 +187,11 @@ Where are the parcellations and templates?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 They are downloaded from `osl-files <https://github.com/OHBA-analysis/osl-files>`_ on first use and cached (``osl-ephys download-data`` fetches them all, for working offline). A parcellation is named in a config by its file name, e.g. ``atlas-Glasser_nparc-52_space-MNI_res-8x8x8.nii.gz``; the :doc:`parcellations page <parcellations/index>` lists them, with the labels, MNI coordinates and a picture of each one.
+
+Where do the tutorials' datasets go?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:py:mod:`osl_ephys.datasets` downloads them the first time a tutorial asks for them, checks them against their checksums and keeps them in ``~/osl_ephys_data``, or in the directory ``OSL_EPHYS_DATA`` names. The Wakeman-Henson recordings come from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117/versions/1.1.0>`_ (about 900 MB each); the data that is not on OpenNeuro comes from the `OSL workshop project on OSF <https://osf.io/zxb6c/>`_. ``osl-ephys download-data --tutorials`` downloads everything the tutorials use in one go, e.g. before a workshop; ``osl-ephys download-data --wakeman-henson 1-16 --runs 1-6`` downloads the whole dataset.
 
 Other
 -----

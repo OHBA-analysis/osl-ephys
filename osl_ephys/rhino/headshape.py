@@ -162,7 +162,7 @@ def extract_fiducials_and_headshape_from_elc(
     with 3D coordinates. All values are assumed to be in mm.
 
     The points are converted to the head frame defined by the fiducials:
-    the CTF head frame for CTF data, otherwise MNE's (Neuromag) head frame.
+    the CTF head frame for CTF data, otherwise MNE-Python's (Neuromag) head frame.
     ``session.preproc_file`` is read to find the system.
 
     Parameters

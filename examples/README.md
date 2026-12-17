@@ -18,7 +18,8 @@ config and run in one go.
 - `oxford/`: the pipelines for data from the OHBA scanner, differing in
   how the sensor data is cleaned (automatic ICA, manual ICA, SSP), plus
   MaxFilter alone.
-- `wakeman_henson/`: the analysis of the osl-ephys toolbox paper on the
+- `toolbox-paper/`: the analysis of the osl-ephys toolbox paper on the
   face recognition dataset ds000117, including the statistics, and the
-  FreeSurfer-based route as an alternative.
+  FreeSurfer-based route as an alternative. `full_pipeline.py` runs it all
+  as one config.
 - `misc/`: smaller scripts for particular situations.

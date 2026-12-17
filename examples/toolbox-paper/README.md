@@ -1,39 +1,61 @@
-# OSL Toolbox Paper
+# The analysis of the osl-ephys toolbox paper
 
-The scripts for the toolbox paper (van Es et al., 2025, https://doi.org/10.3389/fnins.2025.1522675), in the order they appear in the manuscript, for osl-ephys 3. You can download the data from [OpenfMRI](https://openfmri.org/s3-browser/?prefix=ds000117/ds000117_R0.1.1/compressed/). Extract the `tar.gz` files in one folder and set `basedir` in the scripts to it. You also need to [install FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/#/install/index), and make sure that `setup_fsl()` in `2_source-reconstruct.py` points to the right directory.
+The analysis of the osl-ephys toolbox paper (van Es et al., 2025,
+https://doi.org/10.3389/fnins.2025.1522675) on the face recognition dataset
+of Wakeman and Henson: 16 subjects and 6 runs each, from OpenNeuro ds000117
+(https://openneuro.org/datasets/ds000117/versions/1.1.0). `sessions.py`
+downloads the authors' MaxFiltered recordings and the structural MRIs with
+`osl_ephys.datasets` the first time it runs (about 85 GB, to
+`OSL_EPHYS_DATA` or `~/osl_ephys_data`). Install FSL. The scripts run in the
+order they appear in the paper:
 
-1. `1_preprocessing.py`: events, filtering, downsampling, bad segments and channels, and an ICA whose components are labeled by the EOG and ECG correlation but not yet removed.
-2. `2_source-reconstruct.py`: surfaces, coregistration, the forward model, beamforming and parcellation with the 52-parcel Glasser atlas.
-3. `3_sign-flip.py`: the dipole sign ambiguity across sessions.
-4. `4_stats.py`: a GLM per session on the epoched parcel time courses and a group GLM with a max-statistic permutation test of the mean response.
-5. `5_full-pipeline.py`: scripts 1-4 as one config, run in one go into `processed_full/`. The ICA components are removed automatically, except in the sessions labeled by hand, whose cleaned data from `processed/` it reuses (see the list in the script).
+1. `1_preprocess.py`: events, filtering, downsampling, bad segments and
+   channels, and an ICA whose components are labeled by the EOG
+   (correlation) and the ECG (cross-trial phase statistics) but not yet
+   removed. Check the labels in the QC report,
+   refine them by hand where needed (`osl-ephys ica review data <id>`),
+   then remove them with `osl-ephys ica apply data`. `sub-07_run-03` needs
+   it: its horizontal EOG is noisy, so most of its components are labeled.
+2. `2_coregister.py`: surfaces and coregistration.
+3. `3_source_reconstruct.py`: the forward model, beamforming and
+   parcellation with the 52-parcel Glasser atlas.
+4. `4_sign_flip.py`: the dipole sign ambiguity across sessions.
+5. `5_stats.py`: a GLM per session on the epoched parcel time courses
+   (famous, unfamiliar and scrambled faces) and a group GLM with a
+   max-statistic permutation test of the mean response, as two named
+   stages (`stats` and `groupstats`) in the same output directory.
 
-All scripts write to `processed/` in `basedir`, each stage to its own folder: e.g. the preprocessed data in `processed/preproc/<id>/`, the parcel time courses in `processed/parcellation/<id>/`, the first-level GLMs in `processed/stats/<id>/` and the group GLM in `processed/groupstats/`. The QC report of the whole pipeline is `processed/qc/report.html`.
+`full_pipeline.py` has the same steps as one config, run in one go into
+`data_full`. It removes the labeled ICA components without a check, except in
+the sessions you list as reviewed, whose data it takes from `data`.
 
-The ICA is fitted with Picard and a fixed `random_state` instead of the paper's FastICA: FastICA did not converge for about a third of the sessions, and then gave different components from run to run, while Picard converges and gives the same components every time. Lists of components labeled by hand (see below) go with one ICA fit.
+Scripts 1 to 5 write to `data`, each stage to its own folder: e.g. the
+preprocessed data in `data/preproc/<id>/`, the parcel time courses in
+`data/parcellation/<id>/`, the first-level GLMs in `data/stats/<id>/` and
+the group GLM in `data/groupstats/`. The QC report is
+`data/qc/report.html`.
 
-The heart components of the ICA are detected with MNE's cross-trial phase statistic (`ecgmethod: ctps`), where the paper used the correlation with the ECG channel: with an automatic threshold, the correlation method also rejected components that barely correlated with the ECG.
+`2_coregister_freesurfer.py` and `3_source_reconstruct_freesurfer.py`
+are the surface-based alternative to steps 2 and 3: FreeSurfer's
+recon-all and watershed BEM, MNE-Python's coregistration, then a surface
+forward model, minimum norm and the aparc parcellation. They need FreeSurfer,
+and recon-all takes hours per subject. Their stages are named (`fscoreg`,
+`fssource`, `fsparc`), so both routes can be run into the same `data`;
+`4_sign_flip.py` and `5_stats.py` use whichever parcellation ran last.
 
-The paper was made with osl-ephys 2.4; the scripts and the environment it used (`osl-toolbox-paper.yml`) are in the git history of that version. To reproduce the paper exactly, use that version and set `random_seed` according to the seeds in the log files on [OSF](https://osf.io/2rnyg/). osl-ephys 3 does not give identical results: the sign flipping uses a different template choice and search, and the defaults of some steps changed.
+These scripts do not reproduce the paper's results exactly:
 
-## Manual preprocessing
+- The paper used the 19 subjects of the older openfMRI release of the dataset
+  (numbered differently, and without MaxFilter), and refined the ICA labels
+  by hand in eight sessions.
+- The paper fitted the ICA with FastICA, which did not converge for about a
+  third of its sessions and then gave different components in each run. Picard
+  converges, and gives the same components every time.
+- The paper found the heart components by their correlation with the ECG. With
+  an automatic threshold this also removed components that barely correlated
+  with it.
+- osl-ephys 3 chooses the template of the sign flipping differently, and some
+  steps have other defaults.
 
-In the toolbox paper, automatically labeled ICA components were manually refined for the following sessions:
-- sub008-run03
-- sub019-run01
-- sub019-run02
-- sub019-run03
-- sub019-run04
-- sub019-run05
-- sub019-run06
-- sub010-run05
-
-This is done with the following command, which opens the labeling GUI for each session in turn and removes the labeled components afterwards:
-
-`osl-ephys ica review processed sub008-run03 sub019-run01 sub019-run02 sub019-run03 sub019-run04 sub019-run05 sub019-run06 sub010-run05 --reject all`
-
-The automatically labeled components of the other sessions are then removed from the preprocessed data with
-
-`osl-ephys ica apply processed`
-
-where `processed` is the output directory of `1_preprocessing.py`. Without session ids this goes over every session with an ICA, the reviewed ones included; removing the same components a second time leaves their data unchanged.
+The scripts the paper was made with, for osl-ephys 2.4, are in
+[version 2.4.0](https://github.com/OHBA-analysis/osl-ephys/tree/v2.4.0/examples/toolbox-paper).

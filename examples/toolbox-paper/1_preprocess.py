@@ -1,13 +1,12 @@
 """Preprocess the recordings.
 
-The ICA components flagged by the EOG and ECG correlation are labeled but
-not removed (apply: false), so the labels can be refined by hand before
-they are applied. In the paper the following sessions were refined with
-osl-ephys ica review data <id> --reject all:
+The ICA components that match the EOG (correlation) or ECG (cross-trial
+phase statistics) are labeled but not removed (apply: false), so the labels
+can be checked, and refined with osl-ephys ica review data <id>, before they
+are applied with osl-ephys ica apply data.
 
-    sub008_run-03, sub019_run-01 to sub019_run-06, sub010_run-05
-
-and the rest cleaned with osl-ephys ica apply data.
+Picard with a fixed random_state gives the same components every time, so
+that labels refined by hand stay valid.
 """
 
 from osl_ephys.pipeline import run_batch
@@ -37,8 +36,8 @@ preproc:
   - bad_segments: {segment_len: 500, picks: grad, mode: diff}
   - bad_channels: {picks: mag, significance_level: 0.1}
   - bad_channels: {picks: grad, significance_level: 0.1}
-  - ica_raw: {picks: meg, n_components: 40}
-  - ica_autoreject: {ecgmethod: correlation, eogmethod: correlation, eogthreshold: 0.35, apply: false}
+  - ica_raw: {picks: meg, n_components: 40, method: picard, random_state: 42}
+  - ica_autoreject: {picks: meg, ecgmethod: ctps, eogmethod: correlation, eogthreshold: 0.35, apply: false}
   - interpolate_bads: {reset_bads: false}
 """
 
