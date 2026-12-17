@@ -43,6 +43,8 @@ In osl-ephys, the standard approach for coregistration is to use RHINO (Registra
 * Perform coregistration so that the MEG sensors and head / brain surfaces can be placed into a common coordinate system.
 * Compute the forward model (the lead fields) given the relative geometry of the MEG sensors and head / brain surfaces.
 
+The alternative is to use FreeSurfer's surfaces, see :ref:`freesurfer-source-recon` in the FAQ.
+
 RHINO has a number of key elements that help it produce good coregistrations, including:
 
 * Extraction of the full head surface including the nose. This is a key aspect of RHINO working well. It requires that we can locate the nose in both the structural MRI and in the Polhemus spaces. As such, we make the following recommendations when using RHINO:

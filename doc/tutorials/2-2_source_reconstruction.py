@@ -16,6 +16,8 @@ The steps we will follow are:
 
 Note that most of these steps can be carried out more simply over multiple subjects using batching. See the :doc:`next tutorial <2-3_source_reconstruction_batch>` for an example of this. Here we break the steps down and run them manually, to give you insight into how it all works.
 
+We reconstruct the sources on a regular grid through the brain, with head surfaces from FSL. To reconstruct them on the cortical surface with FreeSurfer instead, see :ref:`freesurfer-source-recon` in the FAQ.
+
 To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages.
 
 

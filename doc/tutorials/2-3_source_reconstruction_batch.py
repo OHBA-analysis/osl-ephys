@@ -204,6 +204,9 @@ ax.set_title("Evoked response to faces, one line per parcel")
 plt.show()
 
 #%%
+# To reconstruct the sources on the cortical surface with FreeSurfer instead of
+# on a grid through the brain, see :ref:`freesurfer-source-recon` in the FAQ.
+#
 # Three sessions are too few to say anything about people in general. The
 # :doc:`group statistics tutorial <3-3_group_evoked_statistics>` tests the
 # response over all 16 subjects.
