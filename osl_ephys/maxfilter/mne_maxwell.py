@@ -4,7 +4,7 @@
 MaxFilter, on data in memory: it finds the bad channels (like MaxFilter's
 ``-autobad``), applies SSS or temporal SSS (``-st``), and optionally
 compensates head movements (``-movecomp``) and moves the data to another
-head position (``-trans``), with MNE's
+head position (``-trans``), with MNE-Python's
 :func:`mne.preprocessing.maxwell_filter`. The results are close to
 MaxFilter's but not identical.
 
@@ -27,7 +27,7 @@ logger = logging.getLogger("osl_ephys")
 def calibration_files(scanner=None, cal=None, ctc=None) -> tuple[str, str]:
     """The fine-calibration and cross-talk files: those given, else those of
     an OHBA ``scanner`` (``"VectorView2"`` or ``"Neo"``, the same as the
-    ``maxfilter`` step uses), else None (MNE then works without them).
+    ``maxfilter`` step uses), else None (MNE-Python then works without them).
 
     Raises an error if a file does not exist (the OHBA files are only on
     the OHBA computers).
@@ -52,7 +52,7 @@ def calibration_files(scanner=None, cal=None, ctc=None) -> tuple[str, str]:
 
 
 def head_positions(raw):
-    """The head position over the recording from its continuous HPI (MNE's
+    """The head position over the recording from its continuous HPI (MNE-Python's
     head position array), for movement compensation."""
     amplitudes = mne.chpi.compute_chpi_amplitudes(raw, verbose=False)
     locs = mne.chpi.compute_chpi_locs(raw.info, amplitudes, verbose=False)
@@ -77,7 +77,7 @@ def maxwell_filter(
     head_pos_file=None,
     **kwargs,
 ):
-    """SSS or tSSS of a recording with MNE.
+    """SSS or tSSS of a recording with MNE-Python.
 
     Parameters
     ----------
@@ -110,7 +110,7 @@ def maxwell_filter(
     int_order, ext_order : int, optional
         The orders of the internal and external expansions.
     head_pos_file : str, optional
-        Save the head positions from the continuous HPI here (MNE's ``.pos``
+        Save the head positions from the continuous HPI here (MNE-Python's ``.pos``
         format), as MaxFilter's ``-hp``.
     **kwargs
         Other options of :func:`mne.preprocessing.maxwell_filter`.

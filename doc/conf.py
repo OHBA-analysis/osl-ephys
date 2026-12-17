@@ -215,12 +215,14 @@ html_theme_options = {
 }
 
 # Remove the left "Section Navigation" sidebar on pages that are a section by
-# themselves. The Tutorials and API Reference sections keep it.
+# themselves, and on the Tutorials overview, whose cards link to every tutorial.
+# The tutorials themselves and the API Reference keep it.
 html_sidebars = {
     "index": [],
     "install": [],
     "getting_started": [],
     "pipeline": [],
+    "tutorials": [],
     "faq": [],
     "coming_from_v2": [],
     "contributing": [],

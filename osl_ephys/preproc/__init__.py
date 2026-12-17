@@ -1,7 +1,7 @@
 """Sensor-level preprocessing.
 
 The steps of the ``preproc`` section of a config (:mod:`~osl_ephys.preproc.steps`):
-MNE methods on Raw and Epochs (``filter``, ``resample``, ``epochs``, ...),
+MNE-Python methods on Raw and Epochs (``filter``, ``resample``, ``epochs``, ...),
 the detectors for bad segments, channels and epochs, ICA with automatic,
 correlation-based or manual labeling, headshape decimation and the GLM
 steps. The functions behind them are in :mod:`~osl_ephys.preproc.functions`,

@@ -32,7 +32,7 @@ logger = logging.getLogger("osl_ephys")
 def _channel_types(raw, exclude="bads"):
     """The channel groups shown separately, with their picks (empty ones dropped).
 
-    CTF axial gradiometers are typed as magnetometers by MNE and their
+    CTF axial gradiometers are typed as magnetometers by MNE-Python and their
     reference gradiometers as gradiometers, so they are named accordingly.
     """
     if raw.info["dev_ctf_t"] is not None:
@@ -85,7 +85,7 @@ def plot_flowchart(raw, filename=None):
 
 
 def plot_raw_data(raw, filename=None):
-    """Every M/EEG channel over the whole recording, as MNE's browser shows it."""
+    """Every M/EEG channel over the whole recording, as in MNE-Python's browser."""
     mne.viz.set_browser_backend("matplotlib")
     fig = (
         raw.copy()
@@ -418,7 +418,7 @@ def head_movement(raw):
     Returns
     -------
     head_pos : np.ndarray or None
-        MNE's head position array, or None if the file has no cHPI.
+        MNE-Python's head position array, or None if the file has no cHPI.
     """
     try:
         _, hpi_pick, _ = mne.chpi.get_chpi_info(raw.info, on_missing="ignore")

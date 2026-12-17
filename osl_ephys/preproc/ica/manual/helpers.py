@@ -293,8 +293,8 @@ def _build_scores_list(
       ga_local, ga_dominance, thresholds, ga_flag --- two-gate GA score
 
     Flags compare scores directly with the displayed thresholds: CTPS uses
-    ``>=`` like MNE, and EOG uses ``|value| > threshold`` (do NOT rely on MNE's
-    ``find_bads_*`` index lists, which use their own internal thresholds
+    ``>=`` like MNE-Python, and EOG uses ``|value| > threshold`` (do NOT rely on
+    MNE-Python's ``find_bads_*`` index lists, which use their own thresholds
     --- e.g. CTPS defaults to 0.3, while EEG-fMRI may use 0.1).
     """
     out = []

@@ -638,7 +638,7 @@ def _estimate_output_size(input_file: str) -> tuple[int, float]:
 def _needs_chunking(input_file: str, options: dict) -> bool:
     """Return True if *input_file* would exceed ``size_limit_gb`` after maxfilter.
 
-    The size is estimated by opening the file with MNE. If MNE cannot
+    The size is estimated by opening the file with MNE-Python. If MNE-Python cannot
     read the file (it raises a ``ValueError``) its duration is unknown,
     so it is not chunked and maxfilter is left to process it whole (see
     :func:`_is_split_chain`).
@@ -1064,13 +1064,13 @@ def _run_cbu_3stage_chunked(input_file: str, outdir: str, options: dict) -> None
 def _is_split_chain(input_file: str) -> bool:
     """Return True if *input_file* is the head of a multi-file FIF chain.
 
-    MNE traverses the chain when opening the head file, so
+    MNE-Python traverses the chain when opening the head file, so
     ``raw.filenames`` contains one entry per split. Maxfilter-2.2, in
     contrast, only processes the head file, which is why chains must
     be pre-sliced before being handed to maxfilter.
 
-    Maxfilter can read some recordings that MNE cannot (for example, a
-    file with a projection item that has no channel list, for which MNE
+    Maxfilter can read some recordings that MNE-Python cannot (for example, a
+    file with a projection item that has no channel list, for which MNE-Python
     raises a ``ValueError``). Such a file cannot be checked or
     pre-sliced, so it is treated as a single file and handed to
     maxfilter as it is. If it is in fact the head of a split chain, only
@@ -1094,7 +1094,7 @@ def _expand_split_chain(
 
     Maxfilter-2.2 only processes the *head* file of a split chain, so any
     pipeline that points maxfilter at a chain silently drops the
-    continuation splits. This helper uses MNE (which does traverse the
+    continuation splits. This helper uses MNE-Python (which does traverse the
     chain) to crop the recording into independent FIFs, each sized under
     ``size_limit_gb`` so that downstream maxfilter calls never need
     ``-skip`` chunking on a piece.

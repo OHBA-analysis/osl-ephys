@@ -101,8 +101,8 @@ def maxfilter(dataset, userargs):
     (:func:`~osl_ephys.maxfilter.mne_maxwell.maxwell_filter`; no license
     needed). The options are MaxFilter's (``mode``, ``scanner``, ``tsss``,
     ``st``, ``corr``, ``movecomp``, ``headpos``, ``trans``, ``origin``,
-    ``bads``, ``autobad``, ...); with ``program: mne`` those MNE has work
-    the same, the others are ignored with a warning, and MNE's own options
+    ``bads``, ``autobad``, ...); with ``program: mne`` those MNE-Python has work
+    the same, the others are ignored with a warning, and MNE-Python's own options
     can be added (e.g. ``int_order``).
 
     The result goes to the session's folder of the stage
@@ -153,7 +153,7 @@ def _run_maxfilter(dataset, userargs):
 
 
 def _mne_options(options):
-    """MaxFilter's options as those of the MNE Maxwell filter."""
+    """MaxFilter's options as those of the MNE-Python Maxwell filter."""
     options = dict(options)
     for mne_name, name in _MNE_NAMES.items():
         if mne_name in options:

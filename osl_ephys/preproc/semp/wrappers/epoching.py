@@ -30,7 +30,7 @@ def _resolve_event(raw, event_key):
 
 
 def _events_from_timepoints(timepoints):
-    """(N, 3) MNE events array (all code 1) from a 1-D list of sample onsets."""
+    """(N, 3) MNE-Python events array (all code 1) from a 1-D list of sample onsets."""
     col = np.asarray(timepoints, dtype=np.int64).reshape(-1, 1)
     return np.concatenate([col, np.zeros_like(col), np.ones_like(col)], axis=1)
 
@@ -50,7 +50,7 @@ def _deduplicate_event_samples(events, event_id, name):
     """Select one event code and retain one row per absolute sample.
 
     Some EEGLAB files contain the same annotation more than once at one sample.
-    MNE refuses to construct epochs from repeated event samples.  Selecting the
+    MNE-Python refuses to construct epochs from repeated event samples.  Selecting the
     requested code first prevents unrelated simultaneous annotations from
     interfering; stable sample sorting and first-row retention then remove only
     exact duplicates, never merely close events.
@@ -384,7 +384,7 @@ def crop_TR(dataset, userargs):
 def crop_by_epoch(dataset, userargs):
     """Crop raw to the complete sample span covered by cached epochs.
 
-    Epoch event samples are absolute MNE sample numbers.  Deriving the crop
+    Epoch event samples are absolute MNE-Python sample numbers.  Deriving the crop
     from ``len(epoch.times)`` avoids the inclusive-``tmax`` off-by-one that can
     otherwise remove the last sample of the final epoch.
     """

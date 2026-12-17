@@ -34,7 +34,7 @@ def _target(dataset, userargs, default="raw"):
 def _data_picks(obj, userargs, method):
     """Pick the parcel or state channels when no ``picks`` are given.
 
-    MNE leaves misc channels out by default, and parcel and state time
+    MNE-Python leaves misc channels out by default, and parcel and state time
     courses are misc channels (see :mod:`osl_ephys.utils.picks`). Sensor
     data and explicit ``picks`` are left as they are.
     """
@@ -50,8 +50,8 @@ def _data_picks(obj, userargs, method):
 
 def _baseline_data_channels(epochs):
     """Apply the baseline of epochs to their parcel or state channels too,
-    which MNE leaves out as misc channels. Subtracting it again from
-    channels MNE did correct changes nothing."""
+    which MNE-Python leaves out as misc channels. Subtracting it again from
+    channels MNE-Python did correct changes nothing."""
     kind, names, _ = data_channels(epochs.info)
     if epochs.baseline is None or not names:
         return
@@ -111,7 +111,7 @@ def _warn_if_rectified(obj, what):
 
 
 def mne_method(dataset, userargs, method):
-    """Call a method of the target MNE object with the options.
+    """Call a method of the target MNE-Python object with the options.
 
     The fallback for any step name that is a method of ``mne.io.Raw``,
     ``mne.Epochs`` or the time-frequency objects.
@@ -129,7 +129,7 @@ def mne_method(dataset, userargs, method):
 
 @step("preproc")
 def notch_filter(dataset, userargs):
-    """MNE ``notch_filter``; ``freqs`` is a number or a space-separated list."""
+    """MNE-Python ``notch_filter``; ``freqs`` is a number or a space-separated list."""
     target, obj = _target(dataset, userargs)
     _warn_if_rectified(obj, "filtering")
     _data_picks(obj, userargs, "notch_filter")
@@ -139,7 +139,7 @@ def notch_filter(dataset, userargs):
 
 @step("preproc")
 def pick(dataset, userargs):
-    """MNE ``pick``."""
+    """MNE-Python ``pick``."""
     _, obj = _target(dataset, userargs)
     obj.pick(**userargs)
     return dataset
@@ -147,7 +147,7 @@ def pick(dataset, userargs):
 
 @step("preproc")
 def pick_channels(dataset, userargs):
-    """MNE ``pick_channels``."""
+    """MNE-Python ``pick_channels``."""
     _, obj = _target(dataset, userargs)
     obj.pick_channels(**userargs)
     return dataset
@@ -155,7 +155,7 @@ def pick_channels(dataset, userargs):
 
 @step("preproc")
 def pick_types(dataset, userargs):
-    """MNE ``pick_types``."""
+    """MNE-Python ``pick_types``."""
     _, obj = _target(dataset, userargs)
     obj.pick_types(**userargs)
     return dataset
@@ -163,7 +163,7 @@ def pick_types(dataset, userargs):
 
 @step("preproc")
 def resample(dataset, userargs):
-    """MNE ``resample``, resampling the events with the data."""
+    """MNE-Python ``resample``, resampling the events with the data."""
     target, obj = _target(dataset, userargs)
     if dataset.get("events") is not None:
         dataset[target], dataset["events"] = obj.resample(
@@ -176,7 +176,7 @@ def resample(dataset, userargs):
 
 @step("preproc")
 def set_channel_types(dataset, userargs):
-    """MNE ``set_channel_types``; the options are the channel-to-type mapping."""
+    """MNE-Python ``set_channel_types``; the options are the channel-to-type mapping."""
     _, obj = _target(dataset, userargs)
     obj.set_channel_types(userargs)
     return dataset
@@ -184,10 +184,10 @@ def set_channel_types(dataset, userargs):
 
 @step("preproc")
 def set_montage(dataset, userargs):
-    """Set the sensor positions. ``montage`` is the name of one of MNE's
+    """Set the sensor positions. ``montage`` is the name of one of MNE-Python's
     standard montages (e.g. ``easycap-M1``) or a file of digitized positions:
     a FIF file, or any format :func:`mne.channels.read_custom_montage`
-    reads. The other options go to MNE's ``set_montage``."""
+    reads. The other options go to MNE-Python's ``set_montage``."""
     _, obj = _target(dataset, userargs)
     montage = userargs.pop("montage")
     if isinstance(montage, str) and os.path.isfile(montage):
@@ -201,7 +201,7 @@ def set_montage(dataset, userargs):
 
 @step("preproc")
 def interpolate_bads(dataset, userargs):
-    """MNE ``interpolate_bads``. The interpolated channels stay in
+    """MNE-Python ``interpolate_bads``. The interpolated channels stay in
     ``info["temp"]["bads"]`` for the report when ``reset_bads`` clears them."""
     _, obj = _target(dataset, userargs)
     bads = list(obj.info["bads"])
@@ -213,7 +213,7 @@ def interpolate_bads(dataset, userargs):
 
 @step("preproc")
 def drop_bad(dataset, userargs):
-    """MNE ``Epochs.drop_bad``; the ``reject`` thresholds are read as floats."""
+    """MNE-Python ``Epochs.drop_bad``; the ``reject`` thresholds are read as floats."""
     target, obj = _target(dataset, userargs, "epochs")
     if "reject" in userargs:
         userargs["reject"] = {k: float(v) for k, v in userargs["reject"].items()}
@@ -223,7 +223,8 @@ def drop_bad(dataset, userargs):
 
 @step("preproc")
 def apply_baseline(dataset, userargs):
-    """MNE ``Epochs.apply_baseline``; ``baseline`` is two space-separated times."""
+    """MNE-Python ``Epochs.apply_baseline``; ``baseline`` is two space-separated
+    times."""
     _, obj = _target(dataset, userargs, "epochs")
     obj.apply_baseline(_floats(userargs.pop("baseline")), **userargs)
     _baseline_data_channels(obj)
@@ -373,7 +374,7 @@ def ica_raw(dataset, userargs):
 
 @step("preproc")
 def ica_autoreject(dataset, userargs):
-    """Mark the components of the last ICA that MNE's ``find_bads_eog`` and
+    """Mark the components of the last ICA that MNE-Python's ``find_bads_eog`` and
     ``find_bads_ecg`` flag, and remove them from the data (``apply: false``
     keeps them). Options: ``eogmeasure``, ``eogthreshold``, ``eogmethod``
     (None skips EOG), ``ecgmethod`` (None skips ECG), ``ecgthreshold``."""

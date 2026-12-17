@@ -58,7 +58,7 @@ def manual_ica(dataset, userargs):
           ``l_freq``, ``picks``: the ICA fit.
         - ``ecg_ch``, ``eog_ch``: the ECG and EOG channels (picked from
           ``raw.info`` if not given).
-        - ``ecg_threshold``: the CTPS threshold for ECG (0.3, as MNE;
+        - ``ecg_threshold``: the CTPS threshold for ECG (0.3, as MNE-Python;
           the EEG-fMRI examples use 0.1). ``eog_threshold``: the
           absolute Pearson correlation for EOG (0.35).
         - ``ga_local_threshold``, ``ga_dominance_threshold``: the two

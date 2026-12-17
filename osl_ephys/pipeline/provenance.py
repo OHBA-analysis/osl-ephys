@@ -15,7 +15,7 @@ e.g. the atlas of a parcellation or the template of a sign flip.
 
 Every stage also records what it did for a session, and which files it
 wrote, in the session's record file (``<outdir>/provenance/<id>.json``).
-For the coregistration and source reconstruction, which write no MNE file,
+For the coregistration and source reconstruction, which write no MNE-Python file,
 that is the only record; steps that run once per subject (the surfaces) are
 recorded in ``provenance.json`` in the subject's surfaces folder. The
 parcellation copies these records into the parcel file it writes.

@@ -56,7 +56,7 @@ def plot_ica(
     n_channels=10,
     bad_labels_list=["eog", "ecg", "emg", "hardware", "other"],
 ):
-    """osl-ephys' adaptation of MNE's :py:meth:`mne.preprocessing.ICA.plot_sources <mne.preprocessing.ICA.plot_sources>` function to
+    """osl-ephys' adaptation of MNE-Python's :py:meth:`mne.preprocessing.ICA.plot_sources <mne.preprocessing.ICA.plot_sources>` function to
     plot estimated latent sources given the unmixing matrix.
 
     Typical usecases:
@@ -184,7 +184,7 @@ def _plot_sources(
     n_channels,
     bad_labels_list,
 ):
-    """Adaptation of MNE's `mne.preprocessing.ica._plot_sources` function to allow for OSL additions."""
+    """Adaptation of MNE-Python's `mne.preprocessing.ica._plot_sources` function to allow for OSL additions."""
     """Plot the ICA components as a RawArray or EpochsArray."""
     # from mne.viz._figure import _get_browser
     from mne.viz.utils import _compute_scalings, _make_event_color_dict, plt_show
@@ -380,8 +380,8 @@ backend = None
 
 
 def _get_browser(**kwargs):
-    """OSL Adaptation of MNE's `mne.viz._figure._get_browser` function
-    that instantiate a new MNE browse-style figure.
+    """OSL Adaptation of MNE-Python's `mne.viz._figure._get_browser` function
+    that instantiate a new MNE-Python browse-style figure.
 
     """
     from mne.viz.utils import _get_figsize_from_config
@@ -425,7 +425,7 @@ def _init_browser(backend, **kwargs):  # OSL ADDITION IN ORDER TO USE OSL'S FIGU
 
 
 class osl_MNEBrowseFigure(MNEBrowseFigure):
-    """OSL's adaptatation of MNE's `mne.viz._mpl_figure.MNEBrowseFigure` that
+    """OSL's adaptatation of MNE-Python's `mne.viz._mpl_figure.MNEBrowseFigure` that
     creates an interactive figure with scrollbars, for data browsing."""
 
     def __init__(self, inst, figsize, ica=None, xlabel="Time (s)", **kwargs):

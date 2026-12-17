@@ -130,7 +130,7 @@ def _print_channel(dataset, ch_name, save_fdr, userargs, fs):
     the previous checkpoint's raw when one is stored.
 
     Swallows a narrow set of per-channel failures -- a channel name typo
-    (KeyError), a bad slice (ValueError), an MNE plotting failure
+    (KeyError), a bad slice (ValueError), an MNE-Python plotting failure
     (RuntimeError), or a missing checkpoint dir (FileNotFoundError) -- so one
     bad channel does not abort the whole report. Anything else
     (KeyboardInterrupt, OOM, programmer errors) propagates.

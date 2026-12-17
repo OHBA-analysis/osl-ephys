@@ -23,7 +23,7 @@ def process_file_inputs(inputs):
     4) list of string paths to files
     5) list of string paths to dirs (e.g. if CTF .ds dirs)
     6) list of tuples with path to file and output name pairs
-    7) list of MNE objects
+    7) list of MNE-Python objects
     """
 
     infiles = []

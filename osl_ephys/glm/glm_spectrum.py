@@ -539,7 +539,7 @@ def glm_spectrum(
 
     Parameters
     ----------
-    XX : {MNE Raw object, or data array}
+    XX : {MNE-Python Raw object, or data array}
         Data to compute GLM-Spectrum from
     standardize_data : bool
         Flag indicating whether to z-transform input data (Default value = False)
@@ -1116,7 +1116,7 @@ def plot_sensor_spectrum(
         Vector of frequency values for x-axis
     psd: array_like
         Array of spectrum values to plot
-    info: MNE Raw info
+    info: MNE-Python Raw info
         Sensor info for spatial map
     ax: {None or axis handle}
             Axis to plot into (Default value = None)
@@ -1294,7 +1294,7 @@ def get_source_colors(parcellation_file, cmap="viridis"):
 
 
 def get_mne_sensor_cols(info):
-    """Get sensor colors from MNE info object.
+    """Get sensor colors from MNE-Python info object.
 
     Parameters
     ----------

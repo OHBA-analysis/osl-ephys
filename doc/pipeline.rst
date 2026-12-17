@@ -159,8 +159,8 @@ The sections always run in the order above, whatever order they are
 written in. ``meta`` holds the event codes (for finding events and
 epoching) and version checks.
 
-MaxFilter: licensed or MNE
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+MaxFilter: licensed or MNE-Python
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Signal space separation (SSS) of Elekta/MEGIN recordings is the
 ``maxfilter`` section, with its one step, ``maxfilter``. Its ``program``
@@ -180,16 +180,16 @@ both programs:
    maxfilter:
      - maxfilter: {scanner: Neo, mode: multistage, tsss: true, movecomp: true}
 
-   # The same with MNE
+   # The same with MNE-Python
    maxfilter:
      - maxfilter: {program: mne, scanner: Neo, mode: multistage, tsss: true, movecomp: true}
 
-With ``program: mne``, the options MNE has work the same way (``scanner``
-or ``cal`` and ``ctc``, ``tsss`` with ``st`` and ``corr``, ``movecomp``,
+With ``program: mne``, the options MNE-Python has work the same way
+(``scanner`` or ``cal`` and ``ctc``, ``tsss`` with ``st`` and ``corr``, ``movecomp``,
 ``headpos``, ``trans``, ``origin``, ``bads``, ``inorder`` and
 ``outorder``; ``mode: multistage`` finds the bad channels first, as
 ``autobad: true`` does); MaxFilter's other options (e.g. ``maxpath``,
-``hpie``) are ignored with a warning, and MNE's own can be added (see
+``hpie``) are ignored with a warning, and MNE-Python's own can be added (see
 :func:`osl_ephys.maxfilter.mne_maxwell.maxwell_filter`). The two give
 close but not identical results, so use one for a whole study.
 
@@ -534,7 +534,7 @@ where ``<stem>`` is the session's BIDS name, e.g.
 
 There is no BIDS standard yet for MEG and EEG derivatives beyond
 continuous data (BEP021 is in progress), so files BIDS does not define keep
-MNE's suffixes (``_ica.fif``, ``_epo.fif``). An output directory keeps the
+MNE-Python's suffixes (``_ica.fif``, ``_epo.fif``). An output directory keeps the
 layout it was first written with.
 
 Running a pipeline in parts
@@ -628,7 +628,7 @@ reads them back as a config that can be run again:
    )
    config = get_pipeline(info)
 
-The coregistration and source reconstruction write no MNE files, so their
+The coregistration and source reconstruction write no MNE-Python files, so their
 records are only in the session's record (``provenance/<id>.json``) and, for
 the surfaces, in ``provenance.json`` in the subject's surfaces folder. The
 parcellation copies them into the parcel file.

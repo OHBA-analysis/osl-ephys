@@ -191,7 +191,7 @@ def _spheroid_fit(positions_m: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]
     Parameters
     ----------
     positions_m : ndarray, shape (n, 3)
-        Sensor positions in meters (MNE convention).
+        Sensor positions in meters (MNE-Python convention).
 
     Returns
     -------

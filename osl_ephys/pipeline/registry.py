@@ -159,7 +159,7 @@ def find_function(
 
     Looked up in this order: a custom function passed by the user (matched by
     its name), a registered step of the section, and for ``preproc`` a method
-    of the MNE object named by ``target``.
+    of the MNE-Python object named by ``target``.
 
     Parameters
     ----------
@@ -170,7 +170,7 @@ def find_function(
     extra_funcs : list of callable, optional
         Custom functions passed by the user.
     target : str, optional
-        MNE object a bare method name applies to: ``raw``, ``epochs``,
+        MNE-Python object a bare method name applies to: ``raw``, ``epochs``,
         ``power`` or ``itc``.
 
     Returns

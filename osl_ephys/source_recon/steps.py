@@ -17,7 +17,7 @@ logger = logging.getLogger("osl_ephys")
 def recon_all(dataset, userargs):
     """FreeSurfer's ``recon-all`` on the subject's structural MRI (needs FreeSurfer).
 
-    A session with no ``smri_file`` gets MNE's fsaverage instead.
+    A session with no ``smri_file`` gets MNE-Python's fsaverage instead.
     """
     row = dataset["session"]
     if not row.get("smri_file"):

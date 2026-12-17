@@ -167,7 +167,7 @@ def _make_bem_solution(
 
 
 def _write_bem_surfaces(session: Session) -> None:
-    """Copy the BET surfaces to where MNE expects them.
+    """Copy the BET surfaces to where MNE-Python expects them.
 
     This copies the CoregFilenames.bet_*_surf_file files to
     `subjects_dir/subject/bem/*.surf` since this is where mne expects to find

@@ -230,7 +230,7 @@ def _get_mne_xform_from_flirt_xform(
     flirt_xform: np.ndarray, nii_mesh_file_in: str, nii_mesh_file_out: str
 ) -> np.ndarray:
     """
-    Returns a mm coordinates to mm coordinates MNE xform that corresponds to
+    Returns a mm coordinates to mm coordinates MNE-Python xform that corresponds to
     the passed in flirt xform.
 
     Note that we need to do this as flirt xforms include an extra xform based

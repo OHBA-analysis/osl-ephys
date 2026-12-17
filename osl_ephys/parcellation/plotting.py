@@ -35,7 +35,7 @@ def plot_psds(
     Parameters
     ----------
     parc_fif : mne.Raw or mne.Epochs
-        MNE Raw or Epochs object containing the parcel data.
+        MNE-Python Raw or Epochs object containing the parcel data.
     parcellation_file : str
         Path to parcellation file.
     fmin : float, optional

@@ -89,7 +89,7 @@ def run_chain(
     random_seed : 'auto', int or None, optional
         Seed for Python and NumPy; 'auto' draws one.
     verbose, mneverbose : str, optional
-        Logging levels of osl-ephys and MNE.
+        Logging levels of osl-ephys and MNE-Python.
     surface_extraction_method : {'fsl', 'freesurfer'}, optional
         Passed to the source-reconstruction steps.
     pipeline : list of dict, optional

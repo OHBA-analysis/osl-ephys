@@ -10,7 +10,7 @@ Files
 - outskull_mesh.nii.gz, outskull_mesh.vtk, outskull.png
 - outskin_mesh.nii.gz, outskin_mesh.vtk, outskin.png
 - mni2mri_flirt_xform.txt: FLIRT transformation matrix (MNI to MRI).
-- mni_mri-trans.fif: MNE transformation (MNI to MRI).
+- mni_mri-trans.fif: MNE-Python transformation (MNI to MRI).
 """
 
 from osl_ephys.files import _fetch

@@ -113,7 +113,7 @@ osl-ephys 2                          osl-ephys 3
                                      still flips to a template you name
 ``allow_smri_scaling``               ``allow_mri_scaling``
 ``gridstep`` (surface source space)  ``spacing``
-``apply_ica`` (manual ICA review)    ``apply_manual_ica``; MNE's apply is
+``apply_ica`` (manual ICA review)    ``apply_manual_ica``; MNE-Python's apply is
                                      ``apply_ica``
 ===================================  =====================================
 
@@ -283,7 +283,7 @@ Close, but not identical. The steps that changed the most:
   picked automatically. See "Which sign flipping method should I use?" in :doc:`faq`.
 - **Parcel time courses** have channels named ``parcel_<i>`` and record
   their atlas, so the GLM and plotting functions know them; epochs of
-  parcel data are baseline-corrected (MNE skips the ``misc`` channels
+  parcel data are baseline-corrected (MNE-Python skips the ``misc`` channels
   otherwise).
 
 What should I do about the ICA?
@@ -357,8 +357,8 @@ What can version 3 do that version 2 could not?
   outdir)``), and write a BIDS derivatives dataset (``layout="bids"``),
   with the optional ``mne-bids`` (``pip install osl-ephys[bids]``).
 - **MaxFilter in the config** (the ``maxfilter`` section), with MEGIN's
-  MaxFilter or, without a license, MNE's (``program: mne``). See
-  "MaxFilter: licensed or MNE" in :doc:`pipeline`.
+  MaxFilter or, without a license, MNE-Python's (``program: mne``). See
+  "MaxFilter: licensed or MNE-Python" in :doc:`pipeline`.
 - **Simultaneous EEG-fMRI** preprocessing (the SEMP steps) and a browser
   review of ICA components.
 - **OPM-MEG**: AMM interference rejection (``amm``).

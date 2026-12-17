@@ -31,7 +31,7 @@ the group GLM in `data/groupstats/`. The QC report is
 
 `2_coregister_freesurfer.py` and `3_source_reconstruct_freesurfer.py`
 are the surface-based alternative to steps 2 and 3: FreeSurfer's
-recon-all and watershed BEM, MNE's coregistration, then a surface forward
+recon-all and watershed BEM, MNE-Python's coregistration, then a surface forward
 model, minimum norm and the aparc parcellation. They need FreeSurfer, and
 recon-all takes hours per subject. Their stages are named (`fscoreg`,
 `fssource`, `fsparc`), so both routes can be run into the same `data`;

@@ -1,10 +1,10 @@
 """Which channels hold the data.
 
-MNE counts only sensor channels (MEG, EEG, ...) as data. Parcel time courses
+MNE-Python counts only sensor channels (MEG, EEG, ...) as data. Parcel time courses
 and the state or mode time courses of osl-dynamics are stored as ``misc``
-channels, which MNE leaves out by default: a filter without ``picks`` leaves
+channels, which MNE-Python leaves out by default: a filter without ``picks`` leaves
 them as they are, and epochs are not baseline-corrected. The steps of
-osl-ephys therefore give MNE these channels as ``picks`` (see
+osl-ephys therefore give MNE-Python these channels as ``picks`` (see
 :func:`data_picks`).
 
 They are found by name, not by type: a parcel file can also carry misc
@@ -79,7 +79,7 @@ def data_channels(info):
 
 
 def data_picks(info):
-    """The channels that hold the data, as ``picks`` for MNE.
+    """The channels that hold the data, as ``picks`` for MNE-Python.
 
     Parameters
     ----------
@@ -90,7 +90,7 @@ def data_picks(info):
     -------
     picks : list of str or None
         The parcel or state channels (see :func:`data_channels`); None for
-        sensor data, so that MNE's own default (its data channels) applies.
+        sensor data, so that MNE-Python's own default (its data channels) applies.
     """
     return data_channels(info)[1]
 
