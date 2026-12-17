@@ -58,5 +58,5 @@ def test_check_fsl_finds_an_installation_in_the_usual_places(
 
 def test_check_fsl_says_how_to_point_at_fsl(clean_env, tmp_path, monkeypatch):
     monkeypatch.setattr(fsl, "FSL_LOCATIONS", (str(tmp_path / "nowhere"),))
-    with pytest.raises(RuntimeError, match=r"osl_ephys\.rhino\.setup_fsl"):
+    with pytest.raises(RuntimeError, match=r"osl_ephys\.setup_fsl"):
         fsl.check_fsl()
