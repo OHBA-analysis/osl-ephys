@@ -21,9 +21,7 @@ The steps are:
 3. The QC report
 4. Epoching
 
-To run this tutorial you will need to have osl-ephys and FSL installed, with
-the appropriate paths specified in your environment. See the instructions on
-the repo/read the docs for how to install these packages.
+You need FSL as well as osl-ephys: see the :doc:`installation page <../install>`.
 
 1. Downloading the data
 ***********************
@@ -32,6 +30,9 @@ the repo/read the docs for how to install these packages.
 MaxFiltered by the authors (about 900 MB each) and the structural MRIs the
 first time, and returns one dict per recording, with its ``id``, ``subject``,
 ``raw_file`` and ``smri_file``: the sessions ``run_batch`` takes.
+
+To reconstruct the cortical surface with FreeSurfer instead of a grid through the
+brain, see :ref:`freesurfer-source-recon` in the FAQ.
 """
 
 from pprint import pprint
@@ -42,7 +43,7 @@ sessions = datasets.wakeman_henson(subjects=[1, 2, 3], runs=1)
 pprint(sessions)
 
 #%%
-# 2. Preprocessing, Coregistration, Source Reconstruction and Parcellation
+# 2. Preprocessing, coregistration, source reconstruction and parcellation
 # ************************************************************************
 #
 # The config has a section for each part of the chain. The ``preproc``,
@@ -55,19 +56,18 @@ pprint(sessions)
 #   rank.
 # - ``parcellate`` maps the voxels onto the 52 parcels of a Glasser
 #   parcellation, and reduces the spatial leakage between them with a
-#   symmetric orthogonalisation.
+#   symmetric orthogonalization.
 # - ``sign_flip`` is a ``group`` stage: it runs once over all sessions.
-#   The sign of a parcel's time course is arbitrary after beamforming and
-#   parcellation, so it can differ between sessions; ``sign_flip`` flips
-#   parcels so that their signs agree across sessions, which is needed before
-#   averaging over sessions.
+#   The sign of a parcel's time course is arbitrary, so it can differ between
+#   sessions, and responses would cancel out in the average. ``sign_flip`` flips
+#   parcels so that their signs agree.
 #
 # ``n_workers`` processes sessions at the same time (see the
 # :doc:`parallel preprocessing tutorial <1-4_preprocessing_batch>`).
 
 import os.path as op
 
-from osl_ephys import rhino
+from osl_ephys import setup_fsl
 from osl_ephys.pipeline import run_batch
 
 config = """
@@ -113,9 +113,8 @@ group:
   - sign_flip: {n_embeddings: 15, standardize: true}
 """
 
-# Not needed when FSLDIR is set in your environment: change this to where you installed FSL
-fsl_dir = "~/fsl"
-rhino.setup_fsl(fsl_dir)
+# Only needed when FSLDIR is not set in your environment: where FSL is installed
+setup_fsl("~/fsl")
 
 outdir = "./wakeman_henson"
 
@@ -123,22 +122,14 @@ results = run_batch(config, sessions, outdir, n_workers=3)
 pprint(results)
 
 #%%
-# 3. The QC Report
+# 3. The QC report
 # ****************
 #
-# The QC report of the batch has a row per session, with tabs for the
-# preprocessing, the coregistration, the source reconstruction and the sign
-# flipping. Open it in a web browser, and check the coregistration of every
-# session: the headshape points (red) should lie on the scalp, and the
-# fiducials should be in the right place.
-
-print(
-    "View the report by opening the following file in a web browser:\n{}".format(
-        op.abspath(op.join(outdir, "qc", "report.html"))
-    )
-)
-
-#%%
+# Open ``wakeman_henson/qc/report.html`` in a web browser. It has a page for each
+# section of the config, with a row per session. Check the coregistration of
+# every session: the headshape points (red) should lie on the scalp, and the
+# fiducials should be in the right places.
+#
 # 4. Epoching
 # ***********
 #
@@ -181,14 +172,9 @@ for session in sessions:
     evokeds.append(epochs[["famous", "unfamiliar"]].average(picks="misc"))
 
 #%%
-# The parcel time courses are stored as ``misc`` channels, one per parcel.
-# Averaging over the three sessions gives the evoked response to the faces.
-# Because the signs were aligned across sessions, the responses of a parcel
-# add up rather than cancel out.
-#
-# We subtract the mean of the 200 ms before the picture from each parcel
-# ourselves: MNE's baseline correction leaves ``misc`` channels as they are,
-# without a warning.
+# We average over the three sessions, and subtract the mean of the 200 ms before
+# the picture. We do this ourselves, as MNE-Python's baseline correction leaves ``misc``
+# channels, which is what parcels are stored as, unchanged without a warning.
 
 grand_average = mne.grand_average(evokeds)
 times = grand_average.times
@@ -204,9 +190,6 @@ ax.set_title("Evoked response to faces, one line per parcel")
 plt.show()
 
 #%%
-# To reconstruct the sources on the cortical surface with FreeSurfer instead of
-# on a grid through the brain, see :ref:`freesurfer-source-recon` in the FAQ.
-#
 # Three sessions are too few to say anything about people in general. The
 # :doc:`group statistics tutorial <3-3_group_evoked_statistics>` tests the
 # response over all 16 subjects.

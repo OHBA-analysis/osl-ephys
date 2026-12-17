@@ -54,13 +54,13 @@ From preprocessed sensor data to parcel time courses: coregistration, forward mo
       :link: tutorials_build/2-1_coregistration
       :link-type: doc
 
-      Surfaces from the MRI, the fiducials and headshape points, checking the coregistration and deleting stray points.
+      Aligning the MRI with the sensors, checking the result, and the forward model.
 
    .. grid-item-card:: 2-2 Source reconstruction of one session
       :link: tutorials_build/2-2_source_reconstruction
       :link-type: doc
 
-      Forward model, beamformer and parcellation of one session.
+      Beamforming and parcellation step by step, to the evoked response of a parcel.
 
    .. grid-item-card:: 2-3 Source reconstruction of a dataset
       :link: tutorials_build/2-3_source_reconstruction_batch
@@ -122,9 +122,9 @@ The tutorials download what they need with :py:mod:`osl_ephys.datasets`, into ``
 - **Wakeman & Henson (2015)**: MEG of 16 subjects watching famous, unfamiliar and scrambled faces, from `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117>`_ (the authors' MaxFiltered recordings and the structural MRIs). A recording is about 900 MB; the tutorials use runs of the first three subjects. The group statistics tutorial uses the parcel epochs of all 16, from our `OSL workshop project on OSF <https://osf.io/zxb6c/>`__ (about 450 MB).
 - **Cam-CAN**: resting-state MEG spectra of the GLM-Spectrum tutorial, from the `OSL workshop project on OSF <https://osf.io/zxb6c/>`_ (about 730 MB).
 - **Nottingham CTF**: two subjects' resting-state CTF recordings, MRIs and headshape points, for the coregistration tutorial, also on OSF (about 200 MB).
-- **NATVIEW**: simultaneous EEG-fMRI, for the EEG-fMRI tutorials, which say how to download it.
+- **NATVIEW**: simultaneous EEG-fMRI, from the `NATVIEW project <https://fcon_1000.projects.nitrc.org/indi/retro/nat_view.html>`_ (about 730 MB). The EEG-fMRI tutorials download it themselves.
 
-To download the data of the tutorials up front (about 4 GB), e.g. before a workshop:
+To download the data of tutorials 1-1 to 3-3 up front (about 4 GB), e.g. before a workshop:
 
 .. code-block:: shell
 

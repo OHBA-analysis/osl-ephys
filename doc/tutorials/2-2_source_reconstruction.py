@@ -2,56 +2,52 @@
 Source reconstruction of one session
 ====================================
 
-In this tutorial, we will step through how to do source reconstruction (and parcellation) on a single session of data from a subject in the Wakeman-Henson task MEG dataset. This is a public dataset of 16 healthy individuals (on OpenNeuro) who performed a simple visual perception task. See `Wakeman & Henson <https://www.nature.com/articles/sdata20151>`_ for more details.
- 
-The steps we will follow are:
- 
-1. Downloading the data
-2. Preprocessing, surfaces, coregistration and forward model using batching
-3. Temporal Filtering
-4. Compute beamformer weights
-5. Apply beamformer weights
-6. Parcellation
-7. Epoching
+Source reconstruction estimates the activity in the brain from the recording at
+the sensors. Here we do it step by step for one session, to show how it works:
 
-Note that most of these steps can be carried out more simply over multiple subjects using batching. See the :doc:`next tutorial <2-3_source_reconstruction_batch>` for an example of this. Here we break the steps down and run them manually, to give you insight into how it all works.
+1. Preprocessing, coregistration and forward model
+2. Filtering
+3. Beamforming
+4. Parcellation
+5. The evoked response
 
-We reconstruct the sources on a regular grid through the brain, with head surfaces from FSL. To reconstruct them on the cortical surface with FreeSurfer instead, see :ref:`freesurfer-source-recon` in the FAQ.
+In practice a config runs all of this, as in the :doc:`next tutorial
+<2-3_source_reconstruction_batch>`.
 
-To run this tutorial you will need to have osl-ephys and FSL installed, with the appropriate paths specified in your environment. See the instructions on the repo/read the docs for how to install these packages.
+We reconstruct a regular grid of points through the brain, with surfaces from
+FSL. To reconstruct the cortical surface with FreeSurfer instead, see
+:ref:`freesurfer-source-recon` in the FAQ. You need FSL as well as osl-ephys: see
+the :doc:`installation page <../install>`.
 
-
-1. Downloading the data
-***********************
-
-We use the first run of subject 1: the recording MaxFiltered by the authors
-(about 900 MB) and the subject's structural MRI (defaced, so the coregistration
-should not use the nose). :py:func:`osl_ephys.datasets.wakeman_henson`
-downloads them the first time and returns one dict per recording, with its
-``id``, ``subject``, ``raw_file`` and ``smri_file``.
+We use the first run of subject 1 of the `Wakeman & Henson (2015)
+<https://www.nature.com/articles/sdata20151>`_ faces dataset.
+:py:func:`osl_ephys.datasets.wakeman_henson` downloads the recording (about 900
+MB) and the structural MRI the first time.
 """
 
 import os.path as op
-from pprint import pprint
 
-from osl_ephys import datasets
+import matplotlib.pyplot as plt
+import mne
+import numpy as np
+
+from osl_ephys import datasets, parcellation, preproc, setup_fsl
+from osl_ephys.pipeline import run_batch
+from osl_ephys.session import Session
+from osl_ephys.source_recon import beamforming
 
 session_files = datasets.wakeman_henson(subjects=1, runs=1)[0]
-pprint(session_files)
+print(session_files)
 
 #%%
-# 2. Preprocessing, Surfaces, Coregistration and Forward Modeling
-# ****************************************************************
+# 1. Preprocessing, coregistration and forward model
+# **************************************************
 #
-# Here, we set the options in the ``config``, and use :func:`~osl_ephys.pipeline.run_batch`.
-# The preprocessing is that of the :doc:`preprocessing tutorials <1-2_preprocessing_config>`; see the :doc:`coregistration tutorial <2-1_coregistration>` for more on the ``coreg`` section.
-#
-# The MRIs are defaced, so we do not use the nose. The headshape points that were digitized on the nose are removed before the coregistration, which uses the rest of the headshape points.
-#
-# Setting ``gridstep: 10`` means that the data will be source reconstructed to each point on a regular 3D grid, with spacings of 10mm.
-
-from osl_ephys import rhino
-from osl_ephys.pipeline import run_batch
+# The earlier tutorials explain these steps (:doc:`preprocessing
+# <1-2_preprocessing_config>`, :doc:`coregistration <2-1_coregistration>`), so we
+# run them with a config. Two settings are particular to this dataset: the faces
+# were removed from the MRIs to keep the participants anonymous, so the
+# coregistration cannot use the nose, and we remove the headshape points on it.
 
 config = """
 meta:
@@ -89,181 +85,139 @@ source_recon:
   - forward_model: {model: Single Layer, gridstep: 10}
 """
 
-# Not needed when FSLDIR is set in your environment: change this to where you installed FSL
-fsl_dir = '~/fsl'
-rhino.setup_fsl(fsl_dir)
+# Only needed when FSLDIR is not set in your environment: where FSL is installed
+setup_fsl("~/fsl")
 
-recon_dir = "./recon"
-run_batch(config, [session_files], recon_dir)
+outdir = "./recon"
+run_batch(config, [session_files], outdir)
 
 #%%
-# ``run_batch`` writes each section's output to its own folder in ``recon_dir``: the preprocessed data in ``preproc/<id>``, the surfaces in ``coreg/surfaces/<subject>``, the coregistration in ``coreg/<id>`` and the forward model in ``source_recon/<id>``. A :class:`~osl_ephys.session.Session` holds these files for the steps we run by hand below.
-
-from osl_ephys.session import Session
+# Each section of the config writes to its own folder in ``outdir``. A
+# :class:`~osl_ephys.session.Session` holds the paths for the steps below:
 
 sid = session_files["id"]
-preproc_file = op.join(recon_dir, "preproc", sid, f"{sid}_preproc-raw.fif")
 session = Session(
-    outdir=recon_dir,
+    outdir=outdir,
     id=sid,
-    surfaces_dir=op.join(recon_dir, "coreg", "surfaces", session_files["subject"]),
-    preproc_file=preproc_file,
+    surfaces_dir=op.join(outdir, "coreg", "surfaces", session_files["subject"]),
+    preproc_file=op.join(outdir, "preproc", sid, f"{sid}_preproc-raw.fif"),
 )
-print(session)
 
 #%%
-# 3. Temporal Filtering
-# *********************
-# 
-# We temporally filter the data to focus on the oscillatory content that we are interest in. 
-# 
-# Here, we assume that we will be doing an evoked response (ERF) analysis on the epoched task data, and so we filter to the frequency range where the evoked response is typically contained, here between 3 and 20 Hz.
-# 
+# 2. Filtering
+# ************
+#
+# The beamformer adapts to the data it is given, so we first filter the data to
+# the frequencies of interest. Most of an evoked response is between 3 and 20 Hz.
+# To keep the example simple we use only the gradiometers.
 
-import mne
-
-chantypes = ["grad"]
-
-# Get and setup the data
-data = mne.io.read_raw_fif(preproc_file, preload=True)
-data = data.pick(chantypes)
-
-# Filter to 3-20 Hz
-print("Temporal Filtering")
-data = data.filter(
-    l_freq=3,
-    h_freq=20,
-    method="iir",
-    iir_params={"order": 5, "btype": "bandpass", "ftype": "butter"},
+raw = mne.io.read_raw_fif(session.preproc_file, preload=True)
+data = raw.copy().pick("grad").filter(
+    l_freq=3, h_freq=20, method="iir", iir_params={"order": 5, "ftype": "butter"}
 )
-print("Completed")
 
 #%%
-# 4. Compute beamformer weights
-# *****************************
+# 3. Beamforming
+# **************
 #
-# We now compute the beamformer weights (aka filters). These are computed using the (sensors x sensors) data covariance matrix estimated from the preprocessed and the temporally filtered MEG data (contained in *data*), and the forward model of the session. The filters are saved in the session's source directory (``session.filters_file``).
-# 
-# Note that this automatically ignores any bad time segments when calculating the beamformer filters.
-# 
-# Here we source reconstructing using just the gradiometers.
-# 
-# The MEG data in the Wakeman and Henson dataset has been maxfiltered and so the maximum rank is ~64. We therefore slightly conservatively set the rank to be 55. This is used to regularize the estimate of the data covariance matrix. The rank must not be set above the rank of the data (ICA lowers it by one per removed component); osl-ephys raises an error naming the rank of the data if it is.
-# 
-# More generally, a dipole is a 3D vector in space. Setting ``pick_ori="max-power-pre-weight-norm"`` means that we are computing a scalar beamformer, by projecting this 3D vector on the direction in which there is maximum power. 
+# An LCMV beamformer makes a spatial filter for each point of the grid: a
+# weighted sum of the sensors that keeps the activity from that point and
+# suppresses the rest. The weights come from the forward model and the covariance
+# of the data, without the bad segments. Two settings matter:
 #
-# For MEG the radial orientation of a dipole is nearly invisible to the sensors and mostly carries noise, so by default it is removed from the lead field before the orientation is chosen (``reduce_rank=True``). EEG is sensitive to all three orientations, so when ``chantypes`` includes ``"eeg"`` the default is ``reduce_rank=False``.
+# - ``rank``: how many independent signals the data has. MaxFilter and ICA have
+#   lowered it from 204 gradiometers to about 60-70. The rank must not be higher
+#   than that, so we use 55 to be safe (see "What should I set ``rank`` to?" in
+#   the :doc:`FAQ <../faq>`).
+# - ``pick_ori="max-power-pre-weight-norm"``: at each point, estimate the source
+#   in the one direction with the most power, rather than in all three.
 
-from osl_ephys import parcellation
-from osl_ephys.source_recon import beamforming
-
-# Make LCMV beamformer filters
-# Note that this will exclude any bad time segments when calculating the beamformer filters
 beamforming.lcmv_beamformer(
     session,
     data,
-    chantypes,
+    ["grad"],
     pick_ori="max-power-pre-weight-norm",
     rank={"grad": 55},
 )
 
 #%%
-# 5. Applying beamformer weights
-# ******************************
-#
-# We now apply the beamformer filters to the data to project the data into source space, on the dipole grid in MNI space.
-# 
-# Note that although the beamformer filters were calculated by ignoring any bad time segments, we apply the filters to all time points including the bad time segments. This will make it easier to do epoching later.
+# Applying the filters gives a time course for each grid point in MNI space. We
+# keep the bad segments here (``reject_by_annotation=None``), so that the time
+# axis still matches the events.
 
-print("Applying beamformer spatial filters")
-
-# The source space time series (dipoles x time points) and the MNI coordinates of the dipoles
-recon_timeseries_mni, recon_coords_mni = beamforming.apply_lcmv_beamformer(
+voxel_data, voxel_coords = beamforming.apply_lcmv_beamformer(
     session, data, reject_by_annotation=None, reference_brain="mni"
 )
-
-print("Completed")
-print("Dimensions of reconstructed timeseries in MNI space is (dipoles x all_tpts) = {}".format(recon_timeseries_mni.shape))
+print("Voxel data (voxels x time):", voxel_data.shape)
 
 #%%
-# 6. Parcellation
-# ******************
-# 
-# At this point, the data has been source reconstructed to dipoles (in this case, a scalar value) at each point on a regular 3D grid, with spacings of 10mm. We could then analyze the data across all these dipoles.
-# 
-# An alternative, is to map the data onto a brain parcellation. This reduces the number of samples in the space from number of dipoles down to number of parcels. Using a parcellation helps to boost the signal to noise ratio, boost correspondence between subjects, reduce the severity of multiple comparison correction when doing any statistics, and aids anatomical interpretability.
-# 
-# The parcellation we use here is a combination of cortical regions from the Harvard Oxford atlas, and selected sub-cortical regions from the Schaefer 100 parcellation. 
-# 
-# Let's take a look at the positions of the centers of each parcel in the parcellation.
-
-parcellation_fname = 'atlas-SchaeferHarvOxf_nparc-114_space-MNI_res-8x8x8.nii.gz'
-
-# plot center of mass for each parcel
-p = parcellation.plot_parcellation(parcellation_fname)
-
-#%%
-# Compute Parcel Time-courses
-# ---------------------------
-# 
-# We use this parcellation to compute the parcel time courses using the parcellation and the dipole time courses. Note that the output parcel timepoints includes all time points, including any bad time segments.
-# 
-# Let's now parcellate the data to compute parcel time courses. This is done using the "pca" method, where the parcel time-course is the first principal component over all voxels in the parcel, weighted by the spatial map for the parcel (see `here <https://pubmed.ncbi.nlm.nih.gov/25862259/>`_).
+# 4. Parcellation
+# ***************
 #
-# Apply parcellation to (voxels x all_tpts) data contained in recon_timeseries_mni.
-# The resulting parcel_timeseries will be (parcels x all_tpts) in MNI space
-# where all_tpts includes bad time segments
+# A parcellation reduces these voxels to a smaller number of brain regions. That
+# makes the results easier to interpret, leaves fewer tests to correct for, and
+# reduces the noise. We use 114 parcels: 100 cortical ones from the Schaefer atlas
+# and 14 subcortical ones from the Harvard-Oxford atlas. The :doc:`parcellations
+# page <../parcellations/index>` lists all the parcellations you can use.
 
-parcel_ts = parcellation.parcellate(
-    recon_timeseries_mni,
-    recon_coords_mni,
-    parcellation_fname,
-    method="pca",
+parcellation_file = "atlas-SchaeferHarvOxf_nparc-114_space-MNI_res-8x8x8.nii.gz"
+parcellation.plot_parcellation(parcellation_file)
+
+#%%
+# With ``method="pca"``, the time course of a parcel is the first principal
+# component of its voxels.
+
+parcel_data = parcellation.parcellate(
+    voxel_data, voxel_coords, parcellation_file, method="pca"
 )
+print("Parcel data (parcels x time):", parcel_data.shape)
 
 #%%
-# We now put the parcel time courses into a new MNE raw object *parc_raw*. This will allow us to easily perform epoching using MNE.
+# 5. The evoked response
+# **********************
+#
+# To epoch the parcel time courses with MNE-Python we put them in a ``Raw``
+# object, with the bad segments of the sensor data. MNE-Python stores parcels as
+# ``misc`` channels. Epochs that overlap a bad segment are dropped.
 
-# reload raw data to ensure that the stim channel is in there
-raw = mne.io.read_raw_fif(preproc_file)
+parcel_raw = parcellation.convert_to_mne_raw(parcel_data, raw)
 
-parc_raw = parcellation.convert_to_mne_raw(parcel_ts, raw, extra_chans="stim")
-print("Dimensions of parc_raw are (nparcels x all_tpts) = {}".format(parc_raw.get_data().shape))
-
-#%%
-# 7. Epoching
-# ***********
-# 
-# We can now perform epoching. Note that any epochs (aka trials) that contain any bad time segments will be rejected at this point.
-
-from osl_ephys import preproc
-
-dataset = preproc.read_dataset(preproc_file)
+dataset = preproc.read_dataset(session.preproc_file)  # has the events
 epochs = mne.Epochs(
-    parc_raw,
+    parcel_raw,
     dataset["events"],
     dataset["event_id"],
-    tmin=-1,
-    tmax=3,
-    baseline=(None, 0),
+    tmin=-0.2,
+    tmax=0.5,
+    baseline=None,
+    picks="misc",
+    preload=True,
 )
-
-print("Dimensions of epochs are (good_epochs x parcels x tpts_within_epoch) = {}".format(epochs.get_data().shape))
+epochs.shift_time(-0.034)  # the pictures appear 34 ms after their triggers
+print(epochs)
 
 #%%
-# We can now plot a simple evoked response for this session of data, by averaging over all epochs (aka trials), for a selected parcel
+# The average over the trials is the evoked response. We subtract the mean of the
+# time before the picture ourselves, because MNE-Python's baseline correction leaves
+# ``misc`` channels unchanged, without a warning. We plot the parcel with the
+# largest response:
 
-import matplotlib.pyplot as plt
-import numpy as np
+times = epochs.times
+evoked = epochs.get_data().mean(axis=0)
+evoked -= evoked[:, times < 0].mean(axis=1, keepdims=True)
+parcel = np.abs(evoked).max(axis=1).argmax()
 
-parcel_ind = 5
-print("Plotting group COPE time course for parcel:", parcel_ind)
+fig, ax = plt.subplots()
+ax.plot(times, evoked[parcel])
+ax.axvline(0, color="k", linestyle="--")
+ax.set(title=f"Evoked response, parcel {parcel}", xlabel="Time (s)", ylabel="Parcel time course (a.u.)")
+plt.show()
 
-# average over trials/epochs
-erf = np.mean(epochs.get_data()[:, parcel_ind, :], axis=0)
+parcel_coords = parcellation.parcel_centers(parcellation_file)[parcel]
+print("Center of the parcel (MNI, mm):", np.round(parcel_coords))
 
-plt.figure()
-plt.plot(epochs.times, erf)
-plt.title("ERF, for parcel={}".format(parcel_ind))
-plt.xlabel("time (s)")
-plt.ylabel("ERF")
+#%%
+# The sign of a parcel time course is arbitrary, so it does not matter whether
+# the response goes up or down. It can differ between sessions, which is why the
+# :doc:`next tutorial <2-3_source_reconstruction_batch>` aligns the signs before
+# averaging over sessions.

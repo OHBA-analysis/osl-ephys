@@ -1,365 +1,283 @@
-
 """
 Preprocessing step by step
 ==========================
 
-In this tutorial we will build a preprocessing pipeline using functions from MNE-Python and osl-ephys. Both packages can be used for MEG and EEG data analysis, irrespective of the manufacturer of the recording equipment. 
-From our experience, preprocessing pipelines are rarely directly generalizable between different datasets. This can be due to different study designs, different sources of noise, different study populations, etc. As such, we recommend to always interact with your data initially. 
-This can for example be done by applying preprocessing steps one by one and visualizing the data each time to see what effects every step has on your data. In this section we will do just that; starting from the raw data.
+Preprocessing pipelines rarely carry over unchanged from one dataset to
+another: the study design, the noise and the participants all differ. So before
+automating anything, apply the steps one at a time and look at the data after
+each one. Here we do that for one MEG recording, with MNE-Python and osl-ephys:
 
-**Note**: the data we'll use has already been MaxFiltered. MaxFilter is Elekta licensed software, and is only needed for Elekta/Megin data. It is used to remove external noise (e.g., environmental noise) and do head movement compensation.
-It uses the geometry of the sensor array to separate signals from inside and outside the head (Signal Space Separation, SSS). MaxFilter has various settings, which we will not go into here, but osl-ephys does have a `wrapper <https://osl-ephys.readthedocs.io/en/latest/autoapi/osl_ephys/maxfilter/index.html>`_ for the
-Elekta software with some explanations of settings. Furthermore, `MNE-Python also has a maxfilter that doesn't require a license <https://mne.tools/stable/generated/mne.preprocessing.maxwell_filter.html>`_. Besides these references, also have a look at the
-`MaxFilter user manual <https://ohba-analysis.github.io/osl-docs/downloads/maxfilter_user_guide.pdf>`_ and at `these guidelines <https://lsr-wiki-01.mrc-cbu.cam.ac.uk/meg/maxpreproc>`_.
+1. Loading and looking at the data
+2. Filtering and downsampling
+3. Detecting bad segments and channels
+4. Removing heart and eye artifacts with ICA
+5. Epoching
 
+The :doc:`next tutorial <1-2_preprocessing_config>` puts the same steps in a
+config. See also the `MNE-Python preprocessing tutorials
+<https://mne.tools/stable/auto_tutorials/preprocessing/index.html>`_.
 
-In this tutorial, we will start from a typical pipeline that has shown to be a good first pass in many datasets, and adapt it to the current dataset.
-Also see the `MNE-Python preprocessing tutorial <https://mne.tools/stable/auto_tutorials/preprocessing/index.html>`_.
+1. Loading and looking at the data
+**********************************
 
-Building a preprocessing pipeline with functions from MNE-Python and osl-ephys.
-
-1. **M/EEG data in MNE-Python**
-    1. Getting the data
-    2. Visualizing the data
-2. **Preprocessing**
-    1. Filtering: band-pass and notch filtering
-    2. Automated bad segment/channel detection
-    3. Removing cardiac and ocular artifacts with ICA
-3. **Creating Epochs**
-4. **Concluding remarks**
-
-
-The data
-========
 We use the first run of subject 1 of the `Wakeman & Henson (2015)
 <https://doi.org/10.1038/sdata.2015.1>`_ face recognition dataset, from
 `OpenNeuro ds000117 <https://openneuro.org/datasets/ds000117>`_. It was
 recorded on an Elekta VectorView (102 magnetometers and 204 planar
-gradiometers) and has been MaxFiltered by the authors.
+gradiometers).
 
+The authors have already run MaxFilter on it, which removes noise from outside
+the head and corrects for head movement. Elekta/MEGIN recordings need this as
+their first step: see "What is MaxFilter and how do I use it?" in the
+:doc:`FAQ <../faq>`.
+
+:py:func:`osl_ephys.datasets.wakeman_henson` downloads the recording the first
+time (about 900 MB) and returns a dict per recording, with its ``id`` and
+``raw_file``. ``mri=False`` leaves out the structural MRI, which is only needed
+for source reconstruction.
 """
 
-
 import os
-import mne
-import osl_ephys
-import numpy as np
+
 import matplotlib.pyplot as plt
+import mne
+import numpy as np
+
+import osl_ephys
 from osl_ephys import datasets
 
-# prepare output directory
 outdir = os.path.join(os.getcwd(), "preprocessed")
 os.makedirs(outdir, exist_ok=True)
 
-#%%
-# Downloading the data
-# ^^^^^^^^^^^^^^^^^^^^
-# :py:func:`osl_ephys.datasets.wakeman_henson` downloads recordings the first
-# time they are asked for (about 900 MB each) and returns one dict per
-# recording, with its ``id`` and ``raw_file``. A second call finds them on
-# disk. ``subjects`` and ``runs`` choose the recordings; ``mri=False`` leaves
-# out the structural MRIs, which we only need for source reconstruction.
-
 session = datasets.wakeman_henson(subjects=1, runs=1, mri=False)[0]
-print(session)
-sub1run1 = session["raw_file"]
-
-#%% 
-# Visualizing the data
-# ^^^^^^^^^^^^^^^^^^^^
-# We will first load a single dataset. MNE-Python has different classes for handling data at different processing stages. 
-# The classes that are most used in sensor space analyses are ``Raw``, ``Epochs``, ``Evoked``, as well as some classes for (time-) frequency data. Preprocessing will typically be done on raw, continuous data (e.g. on the ``Raw`` class). More info can be found `here <https://mne.tools/stable/api/most_used_classes.html>`_.
-# When we load in the data, some information about the data will be printed, like the full duration of the data, the number of channels that are present, and the full size. We can get more details by looking at raw.info, which is a Python dictionary. Lastly, we can get the full data matrix with ``raw.get_data()`` to see its shape (channels by time), or to directly manipulate the data.
-
-# Load a single dataset
-raw = mne.io.read_raw_fif(sub1run1, preload=True)
-print(raw)
+raw = mne.io.read_raw_fif(session["raw_file"], preload=True)
 print(raw.info)
+
+#%%
+# MNE-Python holds a continuous recording in a ``Raw`` object. ``raw.info``
+# describes the recording, and ``raw.get_data()`` gives the data as an array of
+# channels by time points.
+#
+# This recording stores its EOG and ECG as EEG channels, so we set their types.
+# It also has 70 EEG channels, which we leave out:
+
+raw.set_channel_types({"EEG061": "eog", "EEG062": "eog", "EEG063": "ecg"})
+raw.pick(["meg", "eog", "ecg", "stim"])
 print(raw.get_data().shape)
 
 #%%
-# We can detect events using mne.find_events. Each trigger code is associated to a condition:
-#
-# - 5: famous face - first presentation
-# - 6: famous face- immediate repetition
-# - 7: famous face - last repetition
-# - 13: unfamiliar face - first presentation
-# - 14: unfamiliar face - immediate repetition
-# - 15: unfamiliar face - last repetition
-# - 17: scrambled face - first presentation
-# - 18: scrambled face - immediate repetition
-# - 19: scrambled face - last repetition
-# 
-# We'll ignore all events that are too short.
+# The stimulus channel has a trigger for each picture, with a code for its type
+# (a famous, unfamiliar or scrambled face) and whether it is shown for the first
+# time, again immediately, or again later. ``min_duration`` ignores triggers
+# that are too short to be real:
 
-# Detect events
+event_id = {
+    "famous/first": 5, "famous/immediate": 6, "famous/last": 7,
+    "unfamiliar/first": 13, "unfamiliar/immediate": 14, "unfamiliar/last": 15,
+    "scrambled/first": 17, "scrambled/immediate": 18, "scrambled/last": 19,
+}
 events = mne.find_events(raw, min_duration=0.005)
-event_color = {}
-event_dict = {'famous/first': 5, 'famous/immediate': 6, 'famous/last': 7, 'unfamiliar/first': 13, 
-              'unfamiliar/immediate': 14, 'unfamiliar/last': 15, 'scrambled/first': 17, 
-              'scrambled/immediate': 18, 'scrambled/last': 19}
-
-fig, ax = plt.subplots(1,1, figsize=(8,6))
-fig = mne.viz.plot_events(events, sfreq=raw.info['sfreq'], event_id=event_dict, on_missing='ignore', verbose='error', axes=ax)
+mne.viz.plot_events(events, raw.info["sfreq"], raw.first_samp, event_id=event_id, on_missing="ignore")
 
 #%%
-# Let's now visualize the data. We can browse through the channels and time using the arrow key (you may need to click on the figure first). 
-# Before we plot the data, we set the EOG and ECG channels so we don't have to remember this. The recording also has 70 EEG channels; in this tutorial we keep only the MEG, with the EOG, ECG and trigger channels.
+# Browse the recording: the arrow keys move through time and channels.
 
-raw.set_channel_types({"EEG061": "eog", "EEG062": "eog", "EEG063": "ecg"})
-raw = raw.pick(["meg", "eog", "ecg", "stim"])
-fig = raw.plot(n_channels=20)
+raw.plot(n_channels=20)
 
-#%% 
-# Preprocessing
-# ^^^^^^^^^^^^^
-# It's important to keep in mind what our goal is in preprocessing the data. We want to remove artifacts or other 
-# sources of variance that are not of interest to us (for example because they are related to the environment). 
-# Generally, we refer to these sources of variance as "noise". This is challenging because it's not always clear 
-# which parts of the data are noise and which are not. If we preprocess our data too rigorously, we might risk 
-# throwing out the baby with the bathwater. For this reason, we are cautious and interact with the data when we 
-# develop our preprocessing pipeline. Some of the things that are useful to look at for checking the data quality 
-# are the variance of the data (over time, and over channels), the time domain signal traces, and the frequency 
-# domain power spectral density (PSD, or power).
-
-# Let's create a function with which we can easily look at the variance of the data
-def plot_var(raw):
-    """Plot the variance of the data over time and channels."""
-    mag = raw.get_data(picks='mag', reject_by_annotation='NaN')
-    grad = raw.get_data(picks='grad', reject_by_annotation='NaN')
-
-    fig, ax = plt.subplots(2,2)
-    plt.axes(ax[0,0])
-    plt.plot(raw.times, np.nanvar(grad, axis=0)), plt.title('Variance over time (GRAD)'),  plt.xlabel('Time (s)'), plt.ylabel('Variance (T/m)')
-    plt.axes(ax[1,0])
-    plt.plot(raw.times, np.nanvar(mag, axis=0)), plt.title('Variance over time (MAG)'), plt.xlabel('Time (s)'), plt.ylabel('Variance (T)')
+#%%
+# The variance over time and over channels is a quick way to find artifacts. We
+# will look at it after each step, so we write a function for it:
 
 
-    im,_ = mne.viz.plot_topomap(np.nanvar(grad, axis=1), raw.copy().pick('grad').info, axes=ax[0,1], show=False)
-    ax[0,1].set_title('Variance over gradiometers')
-    cax =  ax[0,1].inset_axes([1.1, 0, 0.05, 0.8])
-    plt.colorbar(im, cax=cax, label='Variance (T/m)', orientation='vertical')
-    
-    im,_ = mne.viz.plot_topomap(np.nanvar(mag, axis=1), raw.copy().pick('mag').info, axes=ax[1,1], show=False)
-    ax[1,1].set_title('Variance over magnetometers')
-    cax =  ax[1,1].inset_axes([1.1, 0, 0.05, 0.8])
-    plt.colorbar(im, cax=cax, label='Variance (T/m)', orientation='vertical')
-    
-    plt.tight_layout()
+def plot_variance(raw):
+    """Plot the variance of the good data over time and over the sensors."""
+    fig, axes = plt.subplots(2, 2, figsize=(9, 6))
+    for row, (ch_type, unit) in zip(axes, (("grad", "(T/m)²"), ("mag", "T²"))):
+        data = raw.get_data(picks=ch_type, reject_by_annotation="NaN")
+        row[0].plot(raw.times, np.nanvar(data, axis=0))
+        row[0].set(title=f"{ch_type}: over time", xlabel="Time (s)", ylabel=f"Variance {unit}")
+        info = raw.copy().pick(ch_type).info
+        im, _ = mne.viz.plot_topomap(np.nanvar(data, axis=1), info, axes=row[1], show=False)
+        row[1].set_title(f"{ch_type}: over sensors")
+        fig.colorbar(im, ax=row[1], label=f"Variance {unit}")
+    fig.tight_layout()
     plt.show()
-    return fig, ax 
+
+
+plot_variance(raw)
 
 #%%
-# Now plot the variance over time and over channels - separately for each channel type. Note the large peak in variance at about 20 s: the first 20 s of each run were recorded before the head position coils (cHPI) were switched on.
-
-# Plot variance over time and over channels
-fig, ax = plot_var(raw)
-
-#%%
-# We'll also plot the power spectrum using MNE-Python functions. The data were recorded at 1100 Hz with a low-pass filter at about 350 Hz, so the spectrum goes up to 550 Hz. The narrow peaks around 300 Hz are the head position coils.
-
-psd = raw.compute_psd(picks='meg')
-fig, ax = plt.subplots(2,1, figsize = (8,6))
-fig = psd.plot(axes=ax)
-plt.suptitle('Note the peaks at 50 Hz and 100 Hz in the plots - this corresponds to line noise')
-
-#%%
-# Filtering: band-pass and notch filtering
-# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-# Some preprocessing options are relatively standard, because they deal with artifacts that are always expected. 
-# One such artifact is line noise (originating from the A/C output at 50 Hz in Europe, or 60 Hz in the USA), as can be seen in the power spectrum above.
-# We can remove this with a filter (i.e. a notch filter). Another artifact that can easily be removed using filters is high frequency noise (low pass filter).
-# Note that the filter cut off depends on your sampling frequency, and the analyses you intend to do and the hypotheses you have.
-# It is good practice to filter your data before downsampling, because doing it the other way around can introduce `aliasing issues <https://en.wikipedia.org/wiki/Anti-aliasing_filter>`_. We will downsample after the filters.
-# Let's band-pass filter the signal and remove line noise, looking at the effect on the power spectrum every time (up to 150 Hz, with the same y-axis for each channel type).
+# There is a large peak at about 20 s, when the head position coils were
+# switched on.
 #
-# :note: The method ``raw.compute_psd()`` returns MNE-Python's Spectrum class. See more `here <https://mne.tools/stable/generated/mne.time_frequency.Spectrum.html>`_.
-#
-# We start with the band-pass (BP) filter (a combination of a low- and high-pass filter).
-# The high pass filter is used to remove slow drifts in the signal, which are often present in M/EEG data.
-# The low pass filter is used to remove high frequency noise (like muscle activity).
-#
-# :warning: In Python, if we assign a variable to an existing one, like ``raw_new = raw```, the two variables stay linked and the data is not actually copied. This means that if we manipulate ``raw_new```, it will also manipulate ``raw``. Thus, we should explicitly copy ``raw`` as follows: ``raw_new = raw.copy()``.
+# The power spectrum shows other artifacts: line noise at 50 Hz and its
+# harmonics, and the head position coils around 300 Hz. The recording was
+# sampled at 1100 Hz, so the spectrum goes up to 550 Hz:
 
-
-psd = raw.compute_psd(picks='meg', fmax=150)
-fig, ax = plt.subplots(2,2, figsize = (10,6), sharey='row')
-psd.plot(axes=ax[:,0])
-ax[0,0].set_title('Raw data \n Gradiometers (204 channels)')
-
-raw_bp = raw.copy().filter(l_freq=0.25, h_freq=100)
-psd_bp = raw_bp.compute_psd(picks='meg', fmax=150)
-
-psd_bp.plot(axes=ax[:,1])
-ax[0,1].set_title('After band-pass (BP) filter \n Gradiometers (204 channels)')
-
-#%%
-# We can clearly see the spectral power steeply decrease above 100 Hz. It's not as easy to see the effect of the high-pass filter in the power spectrum plot (we would if we zoomed in to the 0-1 Hz range), but it is very clear if we look at the time domain signal. Here we just visualize the entire data from a single channel, before and after BP filtering.
-
-fig, ax = plt.subplots(1,2)
-ax[0].plot(raw.times[:], raw.get_data()[0,:])
-ax[0].set_xlabel('Time (s)')
-ax[0].set_title('There is a slow drift \n in the raw signal')
-ax[1].plot(raw.times[:], raw_bp.get_data()[0,:])
-ax[1].set_xlabel('Time (s)')
-ax[1].set_title('The slow drift is removed \n after BP-filtering')
+raw.compute_psd(picks="meg").plot()
 plt.show()
 
 #%%
-# Now use a notch filter and plot again. (Note that we first copy the raw data so that we keep an original copy).
+# 2. Filtering and downsampling
+# *****************************
+#
+# Three filters remove artifacts that are in every recording:
+#
+# - a **high-pass** filter removes slow drifts;
+# - a **low-pass** filter removes high-frequency noise, such as muscle activity;
+# - a **notch** filter removes line noise (50 Hz in Europe, 60 Hz in the USA).
+#
+# The cut-offs depend on your question: keep the frequencies you want to
+# analyze. ``raw.filter`` changes the data in place, so we filter a copy to
+# compare before and after:
 
-freqs = (50, 100)
-raw_notch = raw_bp.copy().notch_filter(freqs=freqs, picks='meg')
-psd_notch = raw_notch.compute_psd(picks='meg', fmax=150)
+raw_filt = raw.copy().filter(l_freq=0.25, h_freq=100)
+raw_filt.notch_filter(freqs=(50, 100), picks="meg")
 
-# Plot the previous two figures again
-fig, ax = plt.subplots(2,3, figsize = (10,6), sharey='row')
-psd.plot(axes=ax[:,0])
-ax[0,0].set_title('Raw data \n Gradiometers (204 channels)')
-psd_bp.plot(axes=ax[:,1])
-ax[0,1].set_title('After band-pass (BP) filter \n Gradiometers (204 channels)')
-
-# Plot the BP + notch filtered PSD
-psd_notch.plot(axes=ax[:,2]) # See the plot above
-ax[0,2].set_title('After BP and notch filter \n Gradiometers (204 channels)')
-
-#%%
-# We can see that the notch filter did a good job in removing the line noise. Now that nothing above 100 Hz is left, we can downsample to 250 Hz without aliasing. This makes the rest of the analysis faster and the data four times smaller. Passing the events converts their sample numbers to the new sampling rate.
-
-raw_notch, events = raw_notch.resample(sfreq=250, events=events)
-
-#%%
-# By this stage we have already manipulated the data quite a bit. As mentioned when we set out with this tutorial, the goal of preprocessing is to remove variance from the data in which we are not interested. Let's have a look at the variance of our data so far. The spatial, and temporal variance have changed quite dramatically!
-
-fig, ax = plot_var(raw_notch)
+fig, axes = plt.subplots(2, 2, figsize=(10, 6), sharey="row")
+for column, (data, title) in enumerate(((raw, "before"), (raw_filt, "after"))):
+    data.compute_psd(picks="meg", fmax=150).plot(axes=axes[:, column], show=False)
+    axes[0, column].set_title(f"Gradiometers, {title}")
+    axes[1, column].set_title(f"Magnetometers, {title}")
+plt.show()
 
 #%%
-# Automated bad segment/channel detection
-# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-# Even after filtering there can be large artifacts left in the data, for example resulting from head and eye movements, muscle twitches, and other (unknown) physiological sources. Hence, we next perform bad segment/channel detection. This can be done manually, i.e., by going through the data and manually selecting bad segments/channels (e.g., the gradiometer segment right after the start of the recording in the top left plot above). Alternatively, we can use automatic detection using osl-ephys tools (``osl_ephys.preproc.detect_bad_segments``, ``osl_ephys.preproc.detect_bad_channels``). These tools use a `Generalized ESD test (Rosner, 1983) <https://www.jstor.org/stable/1268549>`_ - a procedure for removing outliers in univariate data that approximately follows a normal distribution. 
+# The line noise has gone, and the power drops above 100 Hz. The effect of the
+# high-pass filter is easier to see in the time course of a channel:
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3), sharey=True)
+for ax, (data, title) in zip(axes, ((raw, "before"), (raw_filt, "after"))):
+    ax.plot(data.times, data.get_data(picks=[0])[0])
+    ax.set(title=f"{raw.ch_names[0]}, {title}", xlabel="Time (s)")
+plt.show()
 
 #%%
-# Bad segments
-# ************
-raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_notch.copy(), picks='grad')
-raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_badseg, picks='mag')
-fig, ax = plot_var(raw_badseg)
+# With nothing left above 100 Hz, we can downsample to 250 Hz, which makes
+# everything that follows faster. Always downsample *after* the low-pass filter:
+# frequencies above half the new sampling rate would otherwise appear as lower
+# ones (`aliasing <https://en.wikipedia.org/wiki/Aliasing>`_). Passing the
+# events converts them to the new sampling rate.
+
+raw_filt, events = raw_filt.resample(sfreq=250, events=events)
+plot_variance(raw_filt)
 
 #%%
-# In the bad segment detection above we used the default parameters. This is a good start: it has removed the high variance event at about 20 s, but there are still some time points with high variance. This illustrates that different datasets and artifact types might require different settings, or even running bad segment detection multiple times with different settings. 
-# By default, bad segment detection is run on 1000 sample segments, and with a significance level of 0.05. 
-# :Exercise Try running the bad segment detection with different settings. For example, try a smaller segment length (e.g., 50, 100, 500, 2000 samples) and a higher significance level (e.g., 0.1). Play around with this until you are satisfied with the results before continuing (i.e., the variance looks equally distributed over time). Often it can also help to run the bad segment detection on the temporal derivative of the data (use mode='diff'), or on the variance or kurtosis, rather than the standard deviation (metric=...)):
+# 3. Detecting bad segments and channels
+# **************************************
+#
+# Large artifacts are left, for example from movements and muscle twitches.
+# You can mark them by hand, or detect them:
+# :py:func:`osl_ephys.preproc.detect_bad_segments` splits the recording into
+# segments and looks for outliers in their standard deviation with a
+# `generalized ESD test <https://www.jstor.org/stable/1268549>`_. We run it on
+# each channel type, as their units differ:
 
-
-#%%
-# We found that using a segment length of 100, and a significance of 0.05 does a reasonable job. Keep in mind that there is not necessarily one correct answer, and in any case we'll have to see how well these settings generalize to other datasets later. Doing these steps on multiple datasets will guide us to find the best general settings for this dataset.
-raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_notch.copy(), picks='grad', segment_len=100)
-raw_badseg = osl_ephys.preproc.detect_bad_segments(raw_badseg, picks='mag', segment_len=100)
-
-#%%
-# The variance looks a lot more equally distributed over time now. Next, let's do the bad channel detection. In the variance topography plots we can see that the variance range is small and there are no clear outliers. In other datasets there might be, so we'll build bad channel detection into our pipeline anyway.
-
-#%%
-# Bad channels
-# ************
-raw_badchan = osl_ephys.preproc.detect_bad_channels(raw_badseg.copy(), picks='grad')
-raw_badchan = osl_ephys.preproc.detect_bad_channels(raw_badchan, picks='mag')
-print(f"These channels were marked as bad: {raw_badchan.info['bads']}")
-fig, ax = plot_var(raw_badchan)
+raw_bads = osl_ephys.preproc.detect_bad_segments(raw_filt.copy(), picks="grad")
+raw_bads = osl_ephys.preproc.detect_bad_segments(raw_bads, picks="mag")
+plot_variance(raw_bads)
 
 #%%
-# The bad channel detection found no bad channels in this recording. Usually the amount of bad channels in MEG data is quite limited, because we don't expect individual channels to misbehave. This is different in EEG, where the conductance of certain channels might be particularly bad.
-# Let's visualize the data again. The segments that we detected before are annotated as bad. This means they are not removed from the data, but an annotation is saved as meta info. Further MNE/osl-ephys-functions have different ways of handling this, e.g. by replacing those segments with NaN's, omitting the data, etc. In the plot below, the bad segments are annotated in red, bad channels are gray.
-# We can interact with this figure for manually annotating segments (dragging a window over a time period) or channels (clicking on a channel).
-    
-fig = raw_badchan.plot(duration=100, n_channels=50)
+# With the default settings (segments of 1000 samples, significance level 0.05)
+# the peak at 20 s has gone, but some shorter ones are left. Shorter segments
+# find them:
+
+raw_bads = osl_ephys.preproc.detect_bad_segments(raw_filt.copy(), picks="grad", segment_len=100)
+raw_bads = osl_ephys.preproc.detect_bad_segments(raw_bads, picks="mag", segment_len=100)
+plot_variance(raw_bads)
 
 #%%
-# Removing cardiac and ocular artifacts with ICA
-# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-# Even after removing the bad segments, the data contain artifacts that last the whole recording: the heartbeat and eye blinks. The heartbeat is a cardiac signal (the heart contains an electrical pacemaker, and is also a muscle), which has a strong effect on the MEG signal (less so in EEG). Since this is a regular signal that is present in many channels, removing it with bad segment/channel detection is unfeasible. Instead, Independent Component Analysis is a common technique for removing this type of noise.
-# Similarly, eye blink and saccades have a big influence on the MEG (and EEG) data. Again due to eye muscle activity, but also because the eye itself is polarized (the cornea is net positive, and the retina net negative), and thus moving the eye changes the magnetic field.
-# When running ICA, it is recommended to have a high pass filter beforehand, because ICA doesn't work well when there are slow drifts in the signal. A 1 Hz high pass is thus used below. Further, we have to specify the number of components. MaxFilter has reduced the rank of the data from 306 (all MEG channels) to about 70, and it doesn't make sense to fit more components than that: we fit 60 (see the :doc:`ICA tutorial <1-3_preprocessing_ica>` for how to choose).
-# Fitting takes a minute or two. Fixing ``random_state`` makes the decomposition the same each time it is run.
+# There is no single right answer: try other settings until the variance looks
+# even over time. Besides ``segment_len`` and ``significance_level``, try
+# ``mode="diff"`` (outliers in how fast the signal changes) and ``metric``.
+#
+# Bad channels are detected in the same way. This recording has none, which is
+# common in MEG and less so in EEG:
+
+raw_bads = osl_ephys.preproc.detect_bad_channels(raw_bads, picks="grad")
+raw_bads = osl_ephys.preproc.detect_bad_channels(raw_bads, picks="mag")
+print("Bad channels:", raw_bads.info["bads"])
+
+#%%
+# Nothing has been deleted: bad segments are annotations, and bad channels are
+# listed in ``raw.info["bads"]``. MNE-Python and osl-ephys functions leave them
+# out. The browser shows bad segments in red and bad channels in gray, and you
+# can add to them: click a channel, or press ``a`` and drag over a period.
+
+raw_bads.plot(duration=100, n_channels=50)
+
+#%%
+# 4. Removing heart and eye artifacts with ICA
+# ********************************************
+#
+# Heartbeats and blinks last the whole recording, so we cannot leave those
+# segments out. Independent component analysis (ICA) separates the data into
+# components; we find the ones that hold these artifacts and remove them. The
+# :doc:`ICA tutorial <1-3_preprocessing_ica>` explains each choice below.
+#
+# We fit the ICA on a copy high-pass filtered at 1 Hz, as slow drifts make it
+# less reliable. ``random_state`` makes the result the same each time. The fit
+# takes a minute or two.
 
 ica = mne.preprocessing.ICA(n_components=60, random_state=42)
-ica.fit(raw_badchan.copy().filter(l_freq=1, h_freq=None))
+ica.fit(raw_bads.copy().filter(l_freq=1, h_freq=None))
 
 #%%
-# We now have to label the components that we think correspond to cardiac/ocular activity. Generally, there are two strategies to use here (also see `MNE-Python's tutorial on this <https://mne.tools/stable/auto_tutorials/preprocessing/40_artifact_correction_ica.html#sphx-glr-auto-tutorials-preprocessing-40-artifact-correction-ica-py>`_):
-#
-# 1. Correlating component time courses with the recorded ECG and EOG data. Those components that have a high correlation likely correspond to these types of noise.
-# 2. Visualizing the component time course and spatial topography and use our knowledge of the biophysics of these signals to manually detect components corresponding to these types of noise.
-# 
-# We recommend a combination of the above. The first option tends to give a good first pass, but it sometimes misses components. This is especially detrimental if it does a better job in one subject group versus another (e.g. healthy population vs. patient group), or when the EOG/ECG recording is missing or of bad quality.
-# We will first use the correlation with ECG and EOG to find (potential) artifact related ICs. We'll then go through the components manually to see whether the automatic detection was accuracte and sufficient.
+# The components that correlate with the ECG and EOG channels are the likely
+# artifacts:
 
-
-# Correlating component time courses with the recorded ECG and EOG data
-ecg_indices, ecg_scores = ica.find_bads_ecg(raw, ch_name='EEG063', method='correlation', threshold='auto')
-print(ecg_indices)
+ecg_components, _ = ica.find_bads_ecg(raw_bads, ch_name="EEG063", method="correlation")
+eog_components, _ = ica.find_bads_eog(raw_bads, ch_name=["EEG061", "EEG062"])
+print("Heart:", ecg_components)
+print("Eyes:", eog_components)
 
 #%%
-# The automatic detection found 2 components that are likely to be related to the ECG. It is typical in MEG data to have 1-3 components related to the ECG, and 1-2 components related to EOG. Note that this is only a rule of thumb. In EEG data, it is not uncommon to not find any components related to the ECG.
-# Add the components indices to ica.exclude
-ica.exclude = ecg_indices
+# In MEG, expect 1-3 components for the heart and 1-2 for the eyes. The
+# detection can miss components or flag wrong ones, so always check them by eye:
+
+ica.exclude = sorted(set(ecg_components + eog_components))
+ica.plot_properties(raw_bads, picks=ica.exclude)
 
 #%%
-# Now we do the equivalent for ocular artifacts.
-
-eog_indices, eog_scores = ica.find_bads_eog(raw, ch_name=['EEG061', 'EEG062'])
-print(eog_indices)
-
-# Add these to ica.exclude
-ica.exclude += eog_indices
-
-print(ica.exclude)
-
-#%%
-# Before removing the components, check them by eye: look at each one's topography, time course and spectrum, and add or remove components from ``ica.exclude``. osl-ephys's ICA browser shows the topographies on the left (one per channel type) and the time courses on the right; clicking a time course labels the component as bad, and after clicking, the keys 1-5 say what type of artifact it is (saved in ``ica.labels_``). Run it in an interactive Python session (it does not work well inside a Jupyter notebook):
+# To change the selection, edit ``ica.exclude``, or click the components in
+# osl-ephys's ICA window (from a Python session, not a notebook):
 #
 # .. code-block:: python
 #
 #     from osl_ephys.preproc.ica import plot_ica
-#     plot_ica(ica, raw_badchan)
+#     plot_ica(ica, raw_bads)
 #
-# The :doc:`config tutorial <1-2_preprocessing_config>` shows the ``osl-ephys ica review`` command, which does the same for saved data, and the :doc:`ICA tutorial <1-3_preprocessing_ica>` explains what each type of component looks like.
-#
-# :note: The components are only removed from the data after calling ``ica.apply(raw)``. When we are happy with our preprocessing and are ready to save the clean data, we can do so with ``clean.save(filepath)`` (see `here <https://mne.tools/stable/generated/mne.io.Raw.html#mne.io.Raw.save>`_).
+# ``ica.apply`` then removes the components from the data:
 
-print(f'The following components are labeled as bad: {ica.exclude}')
+clean = ica.apply(raw_bads.copy())
 
-# Remove the bad components from the data
-clean = ica.apply(raw_badchan.copy())
-
-# Save the ICA object and the clean data
 ica.save(os.path.join(outdir, "sub-01_run-01_ica.fif"), overwrite=True)
 clean.save(os.path.join(outdir, "sub-01_run-01_preproc-raw.fif"), overwrite=True)
 
 #%%
-# Creating Epochs
-# ^^^^^^^^^^^^^^^
-# We now have clean, continuous data. We've already looked for events earlier, which we can now use to epoch our data, using MNE-Python's Epochs class. This creates epochs for all events, running from 0.5 seconds before till 1.5 seconds after the event. For more info on the Epochs class, see `here <https://mne.tools/stable/auto_tutorials/epochs/10_epochs_overview.html>`_.
+# 5. Epoching
+# ***********
+#
+# Finally, we cut the clean data into epochs, from 0.5 s before to 1.5 s after
+# each picture. Epochs that overlap a bad segment are dropped:
 
-epochs = mne.Epochs(clean, events, tmin=-0.5, tmax=1.5, event_id=event_dict)
+epochs = mne.Epochs(clean, events, tmin=-0.5, tmax=1.5, event_id=event_id, preload=True)
 print(epochs)
-print(f"epochs has the following size [epoch x channel x time]: {epochs.get_data().shape}")
 
 #%%
-# We can select different events with epochs["event_name"]. So for example epochs["famous/first"], but conveniently, we can also select all famous events at once:
+# We also drop the epochs in which a channel's peak-to-peak amplitude is too
+# large: an artifact we missed, or a large eye movement in the EOG.
 
-epochs['famous']
-
-#%%
-# Lastly, we'll remove epochs with particularly high peak-to-peak amplitudes, as this indicates there might still be segments in the data with high variance, that we didn't find earlier. We also include EOG peak-to-peak amplitude, as high amplitudes indicate sacades.
-# Note that we have to specify the peak-to-peak amplitude in SI units for each channel type
-
-epochs.drop_bad({"eog": 6e-4, "mag": 4e-11, "grad": 4e-10}) # units: V, T, T/m 
-
+epochs.drop_bad({"eog": 6e-4, "mag": 4e-11, "grad": 4e-10})  # in V, T and T/m
 epochs.save(os.path.join(outdir, "sub-01_run-01_epo.fif"), overwrite=True)
 
 #%%
-# Concluding remarks
-# ^^^^^^^^^^^^^^^^^^
-# In this tutorial we have built a preprocessing pipeline by manipulating the data step by step. We have used quite a few techniques for cleaning up the data, but note that this is not exhaustive. For example, if we expect some bad channels in every subject (as in EEG), we might want to interpolate bad channels. Or, you might have artifacts that are specific to your environment (e.g. interference from air conditioning) or study population (e.g. subjects containing metal artifacts). Thus, always think about the sources of noise you expect in your data, and what preprocessing option this requires. Then, keep interacting with your data to find a pipeline that cleans up the data satisfactorily.
-# In the next tutorial, we will make a config dictionary that contains all these preprocessing steps in one place, and then apply all steps in sequence using a single function call to osl-ephys.
+# The names of the events select epochs: ``epochs["famous/first"]``, or all the
+# famous faces with ``epochs["famous"]``. Their average is the evoked response:
+
+epochs["famous"].average(picks="meg").plot()
+
+#%%
+# These steps are a starting point. Your data may need others, such as
+# interpolating bad channels in EEG, so keep looking at it. The :doc:`next
+# tutorial <1-2_preprocessing_config>` writes these steps as a config and runs
+# them with one function.

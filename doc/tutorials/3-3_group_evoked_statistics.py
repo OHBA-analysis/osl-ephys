@@ -47,7 +47,7 @@ epochs = mne.read_epochs(data_dir / "sub-01_run-01-epo.fif")
 print(epochs)
 
 #%%
-# 2. The First-Level GLMs
+# 2. The first-level GLMs
 # ***********************
 #
 # There are three types of picture: famous faces, unfamiliar faces and
@@ -80,7 +80,7 @@ design_config.add_contrast(
 # - **The time axis shifted**. In this dataset a picture appears on the screen
 #   34 ms after its trigger.
 # - **A baseline correction**: subtracting the mean of the 200 ms before the
-#   picture. We do it ourselves, because MNE's ``apply_baseline`` leaves
+#   picture. We do it ourselves, because MNE-Python's ``apply_baseline`` leaves
 #   ``misc`` channels, which is what parcels are stored as, unchanged and does
 #   not say so.
 #
@@ -118,7 +118,7 @@ for subject in subjects:
 fig = first_levels[-1].design.plot_summary()
 
 #%%
-# 3. The Group GLM
+# 3. The group GLM
 # ****************
 #
 # The group GLM takes each subject's contrast estimates (COPEs) as its data:
@@ -152,25 +152,21 @@ group.plot_joint_contrast(gcontrast=0, fcontrast=0, metric="tstats")
 plt.show()
 
 #%%
-# The largest response is about 180 ms after the picture. But look at the
-# lines that already move away from zero at or before 0 s, when the picture
-# has only just appeared and no response could have reached the brain. There are
-# two reasons:
+# The largest response is about 180 ms after the picture. But some lines already
+# move away from zero at or before 0 s, too early for a response. This is a small
+# artifact of the trigger, 34 ms before the picture, and slow drifts as people
+# anticipate the next one. They are tiny, but so similar from person to person
+# that their t-statistics are large.
 #
-# - a small artifact of the trigger itself, 34 ms before the picture;
-# - slow drifts, as people anticipate the next picture.
-#
-# Both are tiny, but so similar from person to person that their t-statistics
-# are large. A comparison with the baseline picks up anything that is
-# time-locked to the trial, not only the response to the picture. Both are also
-# the same whatever the picture, so they cancel in a contrast *between*
-# pictures. That is one reason to test a difference between conditions:
+# So a comparison with the baseline picks up anything time-locked to the trial.
+# Both effects are the same whatever the picture, so they cancel in a contrast
+# *between* pictures, which is a good reason to test one:
 
 group.plot_joint_contrast(gcontrast=0, fcontrast=1, metric="tstats")
 plt.show()
 
 #%%
-# 4. A Permutation Test
+# 4. A permutation test
 # *********************
 #
 # We have a t-statistic for each of 52 parcels and 176 time points, so some will
@@ -199,7 +195,7 @@ permutation.plot_sig_clusters(95)
 plt.show()
 
 #%%
-# The grey bands mark the significant times. Which parcels are these?
+# The gray bands mark the significant times. Which parcels are these?
 # :py:func:`~osl_ephys.parcellation.parcellation.parcel_centers` gives the MNI coordinates of
 # the parcels.
 
@@ -230,7 +226,7 @@ for parcel in np.flatnonzero(np.any(np.abs(tstats[:, tested]) > threshold, axis=
 # say that there is none at the others, nor when the effect starts and ends: the
 # threshold is strict, and only the peaks get above it.
 #
-# 5. The Response in One Parcel
+# 5. The response in one parcel
 # *****************************
 #
 # T-statistics hide the size and shape of a response, so always look at the
@@ -251,7 +247,7 @@ for i, name in enumerate(["Famous", "Unfamiliar", "Scrambled"]):
     axes[0].fill_between(times, mean - error, mean + error, alpha=0.2)
 axes[0].legend()
 axes[0].set_title("Response to each type (mean and standard error)")
-axes[1].plot(times, difference.T, color="grey", linewidth=0.6)
+axes[1].plot(times, difference.T, color="gray", linewidth=0.6)
 axes[1].plot(times, difference.mean(axis=0), color="black", linewidth=2)
 axes[1].set_title("Faces - scrambled, per subject")
 for ax in axes:
@@ -262,7 +258,7 @@ fig.tight_layout()
 plt.show()
 
 #%%
-# 6. The Same GLMs in a Config
+# 6. The same GLMs in a config
 # ****************************
 #
 # Both levels can also be stages of the pipeline, so that ``run_batch`` goes

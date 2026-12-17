@@ -2,615 +2,304 @@
 The GLM-Spectrum on MEG data
 ============================
 
-In the previous tutorial we introduced the concepts behind spectrum estimation and how this can be extended with General Linear Modeling. Here, we apply these principles to real MEG datasets.
+We apply the GLM-Spectrum of the :doc:`previous tutorial
+<3-1_glm_spectrum_simulations>` to resting-state MEG, at two levels:
 
-We will analyze the power spectra of resting-state recordings from the Cam-CAN dataset: one recording for the first-level analysis, then first-level results of 557 participants for the group analysis.
+1. Downloading the data
+2. The spectrum of one recording
+3. A **first-level** model: how that spectrum changes over time and with artifacts
+4. A **group-level** model: how the spectra of 557 people change with age
+5. A permutation test of the age effect
 
-We start with some preparation, let's import our modules as make the default font size for figures a little larger.
+1. Downloading the data
+***********************
+
+The data are from the `Cam-CAN <https://camcan-archive.mrc-cbu.cam.ac.uk/dataaccess/>`_
+study of healthy ageing (18 to 88 years), on the `OSL workshop project on OSF
+<https://osf.io/zxb6c/>`_. :py:func:`osl_ephys.datasets.osf` downloads them the
+first time (about 730 MB): a preprocessed recording, and the first-level results of
+all the participants.
 """
 
 import os
 
-import glmtools as glm
-import matplotlib
+import matplotlib.pyplot as plt
 import mne
 import numpy as np
 import pandas as pd
 
-import osl_ephys
-
-font = {'size' : '18'}
-
-matplotlib.rc('font', **font)
-import matplotlib.pyplot as plt
-
-#%%
-# Downloading and importing an example dataset
-# ********************************************
-# We're going to use two datasets in this practical. One preprocessed MEG dataset to illustrate first-level GLM-Spectrum estimation, and one folder of fitted first level GLM-Spectra to illustrate group-level GLM-Spectra.
-#
-# Both come from the `Cam-CAN <https://camcan-archive.mrc-cbu.cam.ac.uk/dataaccess/>`_ dataset and are hosted on the `OSL workshop OSF project <https://osf.io/zxb6c/>`_. :py:func:`osl_ephys.datasets.osf` downloads them the first time (about 700 MB) and returns the directory they were unzipped to; a second call finds them on disk.
-
 from osl_ephys import datasets
+from osl_ephys import glm as osl_glm
 
-basedir = os.path.join(datasets.osf("camcan_glm"), "data")
-name = "mf2pt2_sub-CC110037_ses-rest_task-rest_megtransdef_preproc-raw.fif"
+plt.rcParams["font.size"] = 14
 
+data_dir = os.path.join(datasets.osf("camcan_glm"), "data")
 
-#%%
-# ``preprocessed_meg`` is now a path to a ``fif`` file containing a processed dataset and ``first_levels`` is osl-ephys study object which contains all first-level GLM-Spectra.
-#
-# Let's get started!
-#
-# A single data recording : first-level analysis
-# **********************************************
-# Our first analysis in this tutorial will involve a single MEG recording. We'll fit a separate GLM-Spectrum to each channel of our dataset. Remembering that single GLM-Spectrum already fits a separate GLM for each frequency bin, we see that we can easily end up fitting several hundreds of GLMs on each single dataset.
-#
-# The same theory and principles from the simulations apply here. We'll plot the standard Welch's perioidogram before briefly explore the effect of changing the sliding window segment length (`nperseg`) on our real dataset. We will then build a more complex model that quantifies trends over time and accounts for how EOG artifacts might appear in our recording.
-#
-# We'll start by loading a single file and doing a little preparation. We're going to look at the resting-state recording of participant CC110037 - but do come back and run through this section with the other recording (``mf2pt2_sub-CC220999_ses-rest_task-rest_megtransdef_preproc-raw.fif``) to get an idea of between subject variability.
-
-
-# Load in the recording of one participant
-raw = mne.io.read_raw_fif(os.path.join(basedir, name), preload=True)
-
-# Extract and filter the EOG - we'll use this later...
-eogs = raw.copy().pick_types(meg=False, eog=True)
-eogs = eogs.filter(l_freq=3, h_freq=20, picks='eog').get_data()
-
-# Extract only the gradiometers
-raw = raw.copy().pick_types(meg='grad')
+raw = mne.io.read_raw_fif(
+    os.path.join(data_dir, "mf2pt2_sub-CC110037_ses-rest_task-rest_megtransdef_preproc-raw.fif"),
+    preload=True,
+)
+eog = raw.copy().pick("eog").filter(l_freq=3, h_freq=20, picks="eog").get_data()
+raw.pick("grad")
 
 #%%
-# Let's get started by computing the standard spectrum using Welch's method. The default parameters for ``osl_ephys.glm.glm_spectrum`` do this for us.
+# 2. The spectrum of one recording
+# ********************************
 #
-# We'll truncate the spectrum to values between 1.5Hz and 95Hz to clip parts of the spectrum that have been affected by bandpass filtering during preprocessing
+# :func:`~osl_ephys.glm.glm_spectrum` takes an MNE-Python ``Raw`` object and fits a GLM to
+# each channel and frequency. Without regressors it gives Welch's spectrum. We use
+# windows of 2 s, and ``standardize_data`` scales each recording to a standard
+# deviation of 1, so that people can be compared later.
 
+sample_rate = raw.info["sfreq"]
+options = dict(
+    nperseg=int(2 * sample_rate), fmin=1, fmax=95, mode="magnitude", standardize_data=True
+)
+welch = osl_glm.glm_spectrum(raw, **options)
 
-glmspec1 = osl_ephys.glm.glm_spectrum(raw, fmin=1, fmax=95,
-                                      nperseg=int(raw.info['sfreq']*2),
-                                      mode='magnitude', standardize_data=True,)
+fig, ax = plt.subplots(figsize=(9, 6))
+welch.plot_joint_spectrum(freqs=[5, 11, 22], base=0.5, ax=ax)
+plt.show()
 
 #%%
-# The GLM equivalent to this approach is to fit a model with a single constant regressor. Let's take a look at the design matrix to confirm that the model is as expected
-
-
-
-fig = glmspec1.design.plot_summary()
-
-#%%
-# Good - we have a single regressor and a single contrast.
+# Each line is a channel, colored by its position, with a map of the sensors at the
+# frequencies we asked for. ``base=0.5`` spaces the frequencies by their square root,
+# to make room for the low ones. There is an alpha peak at about 11 Hz.
 #
-# Next, we can visualize our spectrum. ``osl-ephys`` help us out with this. If we pass in a ``Raw`` object to ``osl_ephys.glm.glm_spectrum`` then the output GLM-Spectrum retains some information about the sensors and data structure. In particular, the GLM-Spectrum output contains a copy of the ``Raw.info`` configuration.
-
-
-
-
-glmspec1.info
-
-#%%
-# This output object can use the sensor information to build intuitive plots of GLM-Spectra computed on sensorspacee datasets. For example, we can plot the power spectrum using ``MNE``'s spatial color scheme to label sensor positions.
-
-
-
-
-plt.figure(figsize=(9,6))
-ax = plt.subplot(111)
-glmspec1.plot_sensor_spectrum(0, ax=ax, sensor_proj=True)
-
-#%%
-# Linear spacings on the x-axis of power spectra can squash the key information into the left hand side of the figure. A square-root frequency axis can decompress things a little by making the series of squares (1, 4, 9, 16, ...) equally spaced on the x-axis. We can adjust our plot to this scaling by specifying ``base=0.5``.
-
-
-plt.figure(figsize=(9,6))
-ax = plt.subplot(111)
-glmspec1.plot_sensor_spectrum(0, ax=ax, sensor_proj=True, base=0.5)
-
-#%%
-# Finally, we can make a ``joint`` plot which includes both the spectrum and a series of topoplots displaying the spatial topography at key frequencies in the spectrum. This is computed using ``plot_joint_spectrum``. Let's visualize the spatial maps at the two prominent peaks around 10.5Hz and 15Hz.
-
-
-
-plt.figure(figsize=(9,6))
-ax = plt.subplot(111)
-glmspec1.plot_joint_spectrum(freqs=[5, 11, 15, 22], base=0.5, ax=ax)
-
-#%%
-# As shown in the simulations, the critical choice for determining the resolution of a sliding window based spectrum is the sliding window length set by ``nperseg``. By default, ``glm_spectrum`` will set the sliding window length to be equivalent to the data sampling rate if a ``Raw`` object is passed as the input - though we can override this default by specifying our own value for ``nperseg``.
-#
-# Let's compute Welch's periodogram using three different sliding window lengths to see its effect.
-
-
-
-
-plt.figure(figsize=(18,6))
-plt.subplots_adjust(wspace=0.3)
-
-sample_rate = raw.info['sfreq']
-npersegs = np.array([sample_rate//2, sample_rate, sample_rate*4], dtype=int)
-
-for ii in range(3):
-    plt.figure(figsize=(9,6))
-    ax = plt.subplot(111)
-    glmspec1 = osl_ephys.glm.glm_spectrum(raw, fmin=1.5, fmax=95, nperseg=npersegs[ii])
-    glmspec1.plot_joint_spectrum(contrast=0, freqs=[3, 10, 15], ax=ax)
-    ax.set_title('Window Length : {}'.format(npersegs[ii]))
-
-#%%
-# As we saw with the simulations, longer window lengths give higher resolution spectrum estimates containing more frequency bins per Hz.
-#
-# The default of setting the sliding window length to the sample rate provides a sensible starting point. This will give 1 frequency bin per Hz.
-#
-# GLM-Spectrum estimation
-# ***********************
-# So far in this tutorial, we've looked at the 'standard' Welch's periodogram method for computing spectra. Next, we're going to explore the utility of the GLM-Spectrum on real data.
-#
-# Let's start by defining three additional regressors to add into our model. One zero-mean covariate that quantifies a linear trend in time and two non-zero-mean confound regressors that quantify the effect of the EOG channel and the bad segments identified in the dataset.
-#
-# Our regressors will be processed differently. The zero-mean covariate will be passed into the keyword argument `reg_ztrans` to be z-transformed, whilst the confound regressors are passed into `reg_unitmax` to be scaled between zero and one.
-
-
-
-
-# Compute a time-series indicating where bad segments appear in the data
-bads = np.zeros((raw.n_times,))
-for an in raw.annotations:
-    if an['description'].startswith('bad'):
-        start = raw.time_as_index(an['onset'])[0] - raw.first_samp
-        duration = int(an['duration'] * raw.info['sfreq'])
-        bads[start:start+duration] = 1
-
-# Define dictionaries containing the covariate terms
-covs = {'Linear': np.linspace(0, 1, raw.times.shape[0])}
-cons = {'EOG': np.abs(eogs)[1, :],
-        'BadSegs': bads}
-
-# Compute the GLM-Spectrum
-glmspec2 = osl_ephys.glm.glm_spectrum(raw, fmin=1, fmax=95, nperseg=int(raw.info['sfreq']*2),
-                                      mode='magnitude', standardize_data=True,
-                                      reg_ztrans=covs, reg_unitmax=cons)
-
-
-# First, let's check the design matrix of our new model.
-
-
-
-fig = glmspec2.design.plot_summary()
-
-#%%
-# Our four regressors are present as expected. Note that only the 'Linear' regressor contains any negative values.
-#
-# We should also check the y-axis labels here to see the number of observations going into our model fit. This corresponds to the number of sliding window data segments computed in our Short-Time Fourier Transform. In this case, we have quite a long recording with over 900 sliding window segments to use to fit our model. This is plenty for four regressors.
-#
-# Let's take a look at the GLM cope-spectra for each of the four contrasts. We'll use ``plot_joint_spectrum`` to visualize both the spectrum and the topography of the spectrum at a few key frequencies.
-
-
-
-plt.figure(figsize=(18,15))
-plt.subplots_adjust(wspace=0.3, hspace=0.3)
-
-for ii in range(4):
-    ax = plt.subplot(2, 2, ii+1)
-    glmspec2.plot_joint_spectrum(contrast=ii, freqs=[3, 11, 15], ax=ax, base=0.5)
-    plt.title(glmspec2.design.contrast_names[ii])
-
-#%%
-# Quite a bit to unpack from this plot! Let's break it down.
-#
-#  - The ``'Mean'`` spectrum corresponds to our constant regressor (though this actually computes an intercept as we've included other non-zero regressors in the model - see theory and simulation tutorial for more details). this contains the familiar 1/f-type power spectrum shape with a prominent alpha and beta peak around 10 and 15Hz respectively.
-#
-#  - The ``'Linear'`` regressor has a sharp negative deflection around 9Hz which appears centered around occipital cortex. This suggests that occipital alpha power is decreasing over time during the data recording.
-#
-#  - The ``'EOG'`` confound regressor has largest values at low frequencies around bilateral frontal sensors close to the eyes. Though we have done ICA cleaning on this data, we can see that some residual variabilty in low frequencies can still be associated with eye movements.
-#
-#  - The ``'BadSegs'`` regressor also has its largest values around low frequencies but has a less structured topography than the EOGs.
-#
-# The GLM-Spectrum has quantified all these effects in one shot across all sensors and all frequencies. Critically, this is a multiple regression so the parameter estimates for each regressor are partialled from the other regressors and only quantify the unique contribution of that regressor in describing the data.
-#
-# We can explore the relationship between our regressors by exploring the 'efficiency' of the design matrix.
-#
-
-
-fig = glmspec2.design.plot_efficiency()
-
-#%%
-# The three subplots of the design efficiency show
-#
-# - **The correlation matrix** of the model regressors (with the constant term blanked out as it has no variance). There is some feint structure here but no large correlations.
-#
-# - **The Singular-Value spectrum** of the design matrix (Singular-values are computed by the singular value decomposition and are conceptually similar to eigenvalues in PCA). The profile of singular values indicates how close our design is to being 'low-rank'. A perfectly orthogonal and efficient design will have a flat set of singular values all around 1, where as a low-rank model will have some singular values very close or equal to zero. A low-rank model indicates that certain combinations of the regression parameters will be hard to estimate.  While the statistics we use will account for this by inflating the relevant variances, it is good to be aware when this is happening. For example, this could help stop us from being misled by the results of any affected statistical tests, and in some cases may help motivate a change in the design.
-#
-# - **The Variance-Inflation Factor** describes the extent to which each regressor can be predicted by the other regressors in the model. Typically, values above 5 (or sometimes 2 if you're being cautious) are taken as an indiction that a regressor might be co-linear with something else in the design matrix.
-#
-# Together these factors indicate how 'efficient' our design is - in other words, how well we're going to be able to estimate the parameters of the model. The singular-value spectrum indicates this most closely. If this contains any zeros then there is no matrix inverse of our design, which means our parameter estimates will be 'minimum-norm' estimates. This can be ok, in some cases we might accept inflated variance around our estimates if there is good reason to keep the design matrix as it is. In other case, this is an indication to changes something in the design.
-#
-# If you do want to change the design, the correlation matrix and VIF scores indicate where any co-linearity in the model is likely to be. If there are large correlations and VIF values for a particular set of regressors, you may want to consider merging them or removing some of them.
-#
-# In this case, we have a pretty well formed design matrix and are happy to continue!
-#
-#
-# So far, we've only looked at the point estimates of our GLM-Spectra - but we will often want to view the spectrum of t-values for each contrast as well. This accounts for the standard error around the estimate of each parameter. If we have a large parameter estimate that also has a large uncertainty around its value, then this will be reflected in its low t-statistic. In contrast, we may have a small parameter estimate that the model is confident about - this will have a high t-statistic even though the parameter estimate is small.
-#
-# Let's take a look at the t-value spectra for our four contrasts.
-
-
-
-plt.figure(figsize=(18,15))
-plt.subplots_adjust(wspace=0.3, hspace=0.3)
-
-for ii in range(4):
-    ax = plt.subplot(2, 2, ii+1)
-    glmspec2.plot_joint_spectrum(contrast=ii, freqs=[3, 10, 15], ax=ax, base=0.5, metric='tstats')
-    plt.title(glmspec2.design.contrast_names[ii])
-
-#%%
-# This is quite different to the point estimates in the cope-spectra!
-#
-# The mean t-spectrum is now a very strange shape with much of the structure flattened. This is as mean and intercept terms of spectrum estimates will have all positive values. The t-test quantifing whether the point estimate is different form zero is then not very informative..
-#
-# Much of the structure in the other three regressors has also flattened a bit. In particular, the large alpha effect in the 'Linear' regressor has pretty much gone - indicating that this estimate had a large standard error.
-#
-# The strong frontal effect the low-frequencies of the EOG regressor remains, indicating that this effect is very strong.
-#
-# Group analysis - combining multiple datasets
-# ********************************************
-#
-# It is rarely the case that we want to study a single data recording. Though this can be interesting in and of itself, we typically want to combine results across multiple (or many!) recordings to try and identify if there are consistent effects that might generalize to a wider population.
-#
-# A group analysis serves this purpose. In the context of General Linear Modeling, a group analysis takes in the results from 'first-level' analyses of single datasets and combines them with a 'second-level' or 'group-level' analysis. In the case of our GLM-Spectra, our second level dataset is the set of parameter estimates fitted across all individual recordngs. We describe variability across participants in this group dataset with a group design matrix to provide a final set of results.
-#
-# As a example - let's say we fit first-level models with 4 regressors across 100 frequencies and 306 sensors. The copes for each first-level result would be a matrix of shape ``(4, 100, 306)``. If our second level analysis combines results across 48 participants, the first level results would be combined into a group-dataset of shape ``(48, 4, 100, 306)``. A group design matrix might then contain 2 regressors describing between subject variability. So, the final fitted model will be a matrix of shape `(2, 4, 100, 306)` containing (2 group contrasts, 4 first level contrasts, 100 frequencies, 306 sensors).
-#
-# As the second level is still just a GLM, the same principles about varability and t-statistics that we saw in the previous section still apply to group analyses.
-#
-# Let's run a group analysis to illustrate these principles. We start by finding the our datafiles on disk. These files contain first-level GLM-Spectra that have already been fitted for you.
-
-# Load the precomputed first level data for all datasets.
-fl_data = np.load(os.path.join(basedir, "camcan_fl_data.npy"))
-fl_contrast_names = ['Intercept', 'LinearTime', 'HeartRate', 'VEOG', 'BadSegments']
-
-# Load the MNE info and frequency vector for this data
-# We take 'mags' as this group analysis was run on combined gradiometers so we only have 102 channels.
-name = "mf2pt2_sub-CC220999_ses-rest_task-rest_megtransdef_preproc-raw.fif"
-ginfo = mne.io.read_raw_fif(os.path.join(basedir, name), preload=False).pick_types(meg='mag').info
-# We can use the same frequency vector as for the first levels
-gfreq = glmspec2.f
-
-#%%
-# We can visualize the individual results of the first run of the first 25 subjects. Note that the spectra are extremely variable between recordings. It can be hard to see whether there is anything consistent happening by eye. This is why we need the second group level model.
-
-
-contrast = 0  # The first contrast refers to the 'Constant' regressor
-
-plt.figure(figsize=(18,18))
-plt.subplots_adjust(hspace=0.5)
-for ii in range(25):
-    ax = plt.subplot(5, 5, ii+1)
-    osl_ephys.glm.plot_sensor_spectrum(gfreq, fl_data[ii, contrast, :, :].T, ginfo, ax=ax)
-    ax.set_ylim(0, 0.002)
-    ax.set_yticklabels([])
-    if np.remainder(ii+1, 5) != 1:
-        ax.set_yticklabels([])
-plt.suptitle('First level spectrum for 25 participants')
-
-
-#%%
-# The overall GLM-Spectra are already variable across datasets, but remember that we've modeled 4 regressors the first level. We can also visualse these in the same way.
-#
-# Our group model will describe how the first level COPEs vary over subjects, at, for example, each sensor and frequency. We're not just looking for consistency in the mean-spectrum, but can also look for group effects of the first-level effect of EOG. Let's take a look at the first level EOG spectra next.
-
-
-contrast = 3
-
-plt.figure(figsize=(18,18))
-plt.subplots_adjust(hspace=0.5)
-for ii in range(25):
-    ax = plt.subplot(5, 5, ii+1)
-    osl_ephys.glm.plot_sensor_spectrum(gfreq, fl_data[ii, contrast, :, :].T, ginfo, ax=ax)
-    ax.set_ylim(-0.0025, 0.0025)
-    if np.remainder(ii+1, 5) != 1:
-        ax.set_yticklabels([])
-plt.suptitle('First level EOG effect for 25 participants')
-
-
-#%%
-# Again, there is lot of variability, some runs show a strong positive effect in low frequencies in green/yellow channels (these correspond to frontal sensors). Potentially suggesting that some of the eye movement artifact has not been removed during preprocessing.
-#
-# Try taking a look at the other first level effects using these indices:
-# - 0 : average spectrum
-# - 1 : linear effect over time
-# - 2 : Heart rate
-# - 3 : VEOG
-# - 4 : marked bad segments in the data
-#
-# You might have to adjust the y-axis limits to clearly see the patterns for some predictors.
-
-#%%
-# Building a group model
+# 3. A first-level model
 # **********************
 #
-# Next we're going to specify our group level design matrix. We have 557 datasets in this analysis: one resting-state recording from each of 557 Cam-CAN participants, aged 18 to 88. ``camcan_group_covs.csv`` has a row per participant with their age and brain volumes, which we load into a dictionary.
+# We add three regressors, with a value per sample of the recording:
+#
+# - **Linear**, a trend over time, standardized (``reg_ztrans``), so it does not
+#   change the mean;
+# - **EOG**, the size of the vertical EOG, and **BadSegs**, the segments marked bad.
+#   These are artifacts, so we scale them between 0 and 1 (``reg_unitmax``): the
+#   constant then estimates the spectrum without them.
 
+bad_segments = np.zeros(raw.n_times)
+for annotation in raw.annotations:
+    if annotation["description"].startswith("bad"):
+        start = raw.time_as_index(annotation["onset"])[0] - raw.first_samp
+        bad_segments[start : start + int(annotation["duration"] * sample_rate)] = 1
 
-group_covs = pd.read_csv(os.path.join(basedir, "camcan_group_covs.csv")).to_dict(orient='list')
-
-# The main covariate that we will use contains the age of each participant
-print(group_covs['age'])
-
-plt.figure(figsize=(7, 7))
-plt.hist(group_covs['age'])
-plt.xlabel('Age')
-plt.ylabel('Frequency')
-
+first_level = osl_glm.glm_spectrum(
+    raw,
+    reg_ztrans={"Linear": np.linspace(0, 1, raw.n_times)},
+    reg_unitmax={"EOG": np.abs(eog[1]), "BadSegs": bad_segments},
+    **options,
+)
+fig = first_level.design.plot_summary()
 
 #%%
-# We'll use this information to create our group level design. First, we need to specify a config that outlines how the design matrix will be constructed.
-#
-# We'll add a single intercept term into the model and a parametric regressor containing the participants ages.
+# The design matrix has a row per window and a column per regressor. Before looking
+# at the results, check that the regressors are not too similar, as the model could
+# not tell their effects apart:
 
+fig = first_level.design.plot_efficiency()
+
+#%%
+# - **Correlations** between the regressors: none should be close to 1 or -1. Here
+#   the linear trend and the bad segments are somewhat correlated, as most bad
+#   segments are at the end.
+# - **Singular values**: one at zero means that a regressor is a combination of the
+#   others.
+# - **Variance inflation factor**: how well the others predict a regressor. Above
+#   about 5, consider removing or merging regressors.
+#
+# This design is fine. Now the estimates of each regressor (copes), then their
+# t-statistics:
+
+
+def plot_first_level(metric):
+    fig, axes = plt.subplots(2, 2, figsize=(16, 13))
+    for i, ax in enumerate(axes.flat):
+        first_level.plot_joint_spectrum(contrast=i, freqs=[3, 11, 22], base=0.5, ax=ax, metric=metric)
+        ax.set_title(first_level.design.contrast_names[i])
+    plt.show()
+
+
+plot_first_level("copes")
+
+#%%
+plot_first_level("tstats")
+
+#%%
+# The copes have the units of the spectrum; the t-statistics compare them with their
+# uncertainty.
+#
+# - **Constant**: the spectrum without the artifacts. Its t-statistics say little, as
+#   a magnitude is always above zero.
+# - **Linear**: alpha power, at about 11 Hz, decreased during the recording.
+# - **EOG**: more power at low frequencies in the frontal sensors, so some of the eye
+#   movements are left after ICA.
+# - **BadSegs**: the segments marked bad have more power at high frequencies, as
+#   expected of muscle activity, but also more alpha. Most of them are at the end of
+#   the recording, so this may be a difference between its end and the rest.
+#
+# Each effect is the part that the other regressors do not explain.
+#
+# 4. A group-level model
+# **********************
+#
+# The group model is another GLM, with the first-level copes as its data and a row
+# per person. We load the copes of 557 people, fitted in the same way but with a
+# heart rate regressor too, and averaged over each pair of gradiometers:
+
+fl_data = np.load(os.path.join(data_dir, "camcan_fl_data.npy"))
+fl_contrasts = ["Constant", "Linear", "Heart rate", "EOG", "BadSegs"]
+print("(people, first-level contrasts, channels, frequencies) =", fl_data.shape)
+
+people = pd.read_csv(os.path.join(data_dir, "camcan_group_covs.csv")).to_dict(orient="list")
+print("Ages:", min(people["age"]), "to", max(people["age"]))
+
+# The positions of the 102 sensors, from any recording of the same scanner
+group_info = mne.io.read_raw_fif(
+    os.path.join(data_dir, "mf2pt2_sub-CC220999_ses-rest_task-rest_megtransdef_preproc-raw.fif")
+).pick("mag").info
+
+#%%
+# The spectra differ a lot between people, which is why we need a group model:
+
+fig, axes = plt.subplots(2, 4, figsize=(18, 8), sharey=True)
+for person, ax in enumerate(axes.flat):
+    osl_glm.plot_sensor_spectrum(first_level.f, fl_data[person, 0].T, group_info, ax=ax)
+    ax.set_title(f"Age {people['age'][person]}")
+fig.tight_layout()
+plt.show()
+
+#%%
+# The design has a constant, for the group mean, and the age, standardized:
 
 from glmtools.design import DesignConfig
 
-DC = DesignConfig()
-DC.add_regressor(name='Intercept', rtype='Constant')
-DC.add_regressor(name='Age', rtype='Parametric', datainfo='age', preproc='z')
-DC.add_simple_contrasts()
+design = DesignConfig()
+design.add_regressor(name="Mean", rtype="Constant")
+design.add_regressor(name="Age", rtype="Parametric", datainfo="age", preproc="z")
+design.add_simple_contrasts()
 
-
-#%%
-# Now we can fit our model!
-#
-# We use ``osl_ephys.glm.group_glm_spectrum`` to compute a group model. This takes a list of first-level models (a list of either the models themselves or the file paths of pickle files containing the models) as the first argument. These models are loaded into memory and concatenated to create the group dataset.
-#
-# We'll also pass in the design config and the group info, these variables will be combined to make the group design. Finally, the model is fitted and the result returned in an object.
-
-
-gglmsp = osl_ephys.glm.group_glm_spectrum_from_array(fl_data,
-                                                     design_config=DC,
-                                                     datainfo=group_covs,
-                                                     spectrum_config=glmspec2.config,
-                                                     info=ginfo)
+group = osl_glm.group_glm_spectrum_from_array(
+    fl_data,
+    design_config=design,
+    datainfo=people,
+    spectrum_config=first_level.config,
+    info=group_info,
+    fl_contrast_names=fl_contrasts,
+)
+print("(group contrasts, first-level contrasts, channels, frequencies) =", group.model.copes.shape)
 
 #%%
-# Let's explore that in more detail. First, we'll visualize the group design matrix (making some tweaks to the plotting as this is a big design matrix...)
+# With first-level models of your own, pass a list of them, or of their files, to
+# :func:`~osl_ephys.glm.group_glm_spectrum` instead.
+#
+# Every first-level contrast now has a group mean and an effect of age. First the
+# t-statistics of the group means:
 
 
+def plot_group(gcontrast):
+    fig, axes = plt.subplots(2, 3, figsize=(20, 13))
+    for i, ax in enumerate(axes.flat[:5]):
+        group.plot_joint_spectrum(
+            gcontrast=gcontrast, fcontrast=i, freqs=[3, 10, 20], base=0.5, metric="tstats",
+            ylabel="t-statistic", ax=ax,
+        )
+    axes.flat[5].axis("off")
+    plt.show()
 
-figargs = {'figsize': (18, 9)}
-with plt.rc_context({'font.size': 10}):
-    fig = gglmsp.design.plot_summary(figargs=figargs)
+
+plot_group(0)
 
 #%%
-# The design matrix has 557 rows as expected, one for each dataset.
+# These effects are consistent from person to person:
 #
-# We see our two regressors: the intercept, which models the group average, and the participants' z-scored age, which models how the spectra change with age. The first contrast isolates the intercept (the group average) and the second the age effect.
+# - **Linear**: during a recording, alpha and beta power fall at the back of the head,
+#   and power below 5 Hz rises.
+# - **EOG**: low-frequency power at the front and sides of the head rises with eye
+#   movements, even after ICA.
+# - **BadSegs**: there is more power in bad segments, at low and high frequencies.
 #
-# Next we can take a look at the group data.
+# And the effects of age:
 
-
-
-print(gglmsp.data.data.shape)
+plot_group(1)
 
 #%%
-# This is our 4-dimensional group data. We have 557 datasets, 5 first-level contrasts, 102 channels and 189 frequencies in this dataset.
+# Age changes the average spectrum (**Constant**) the most, with t-statistics from
+# about -13 to 11. Its effects on the other contrasts are smaller.
 #
-# We can do a quick check to see if any of the 557 datasets are an obvious outlier. The ``plot_outliers`` function computes the variability across the final three dimensions to visualize a vector with one number per dataset. We can see that the variability within each of the 557 datasets is pretty comparable across the group. There would be much more variability if we hadn't chose the ``standardize_data`` option during the first level analysis.
-
-
-
-
-fig = gglmsp.data.plot_outliers()
-
-
-# So, we've seen the ingredients. Let's take a look at the group model.
+# 5. A permutation test of the age effect
+# ***************************************
 #
-# The 4-dimensonal array of group results has the expected shape. This is the same as the group data, but the 557 datasets in the first dimension have been reduced to 2 group level contrasts.
+# We have a t-statistic for 102 channels and 189 frequencies, so some will be large
+# by chance. A permutation test corrects for that. If age made no difference, we
+# could shuffle the ages between people without changing the result. So we shuffle
+# them, refit the model, and keep the largest absolute t-statistic over all channels
+# and frequencies. Repeating this gives the distribution of the largest t-statistic
+# when there is no effect.
+#
+# We do 100 permutations to save time; use at least 1000 for a publication.
+# ``nprocesses`` runs them in parallel.
 
+permutation = osl_glm.MaxStatPermuteGLMSpectrum(
+    group, 1, 0, nperms=100, nprocesses=1  # group contrast 1 (Age), first-level contrast 0 (Constant)
+)
+threshold = permutation.perms.get_thresh(95)
+print(f"Threshold for p < 0.05: |t| > {threshold:.1f}")
 
-
-print(gglmsp.model.copes.shape)
-
-
-# The group GLM-Spectra themselves can be visualized using similar figures the first levels. Here we use ``plot_joint_spectrum``` to visualize the group average (group contrast 0) of each of the first level contrasts in turn.
-
-
-plt.figure(figsize=(12,12))
-plt.subplots_adjust(wspace=0.3, hspace=0.4)
-
-for ii in range(5):
-    ax = plt.subplot(2, 3, ii+1)
-    ylabel = 'Magnitude' if ii == 0 else ''
-    gglmsp.plot_joint_spectrum(gcontrast=0, fcontrast=ii, freqs=[3, 10, 15], ax=ax, base=0.5, ylabel=ylabel)
+plt.figure(figsize=(8, 5))
+plt.hist(permutation.perms.nulls, 40)
+plt.axvline(threshold, color="k", linestyle="--", label="95th percentile")
+plt.xlabel("Largest |t|")
+plt.ylabel("Permutations")
+plt.legend()
+plt.show()
 
 #%%
-# There is lots of structure in these group averages. We can see
-#
-# - The overall average has a familiar 1/f-type slope interrupted by a prominent alpha peak around 9Hz, and a prominent beta peak around 15-30Hz.
-#
-# - The linear trend response has a broad peak between 5 and 9Hz covering bilateral temporal sensors. This indicates that the low alpha/theta power in these sensors increased over time within each recording.
-#
-# - The EOG spectrum has a very strong bilateral frontal increase indicating increases in power associated with increased eye movement.
-#
-# - The bad segments show the strongest response at low frequencies across a range of channels.
-#
-# A lot going on but these are still only the point estimates of each regressor. We need to look at the t-statistics to get an idea of of the size of any statistical effect.
-#
-# Let's repeat our plot but using the t-stats rather than the copes.
+# The one value far to the right is the real data, which always counts as one of the
+# permutations. The 95th percentile is the threshold for p < 0.05, corrected for all
+# channels and frequencies. We draw it on the t-statistics:
 
-
-
-plt.figure(figsize=(16, 9))
-plt.subplots_adjust(wspace=0.3, hspace=0.4)
-
-for ii in range(5):
-    ax = plt.subplot(2, 3, ii+1)
-    gglmsp.plot_joint_spectrum(gcontrast=0, fcontrast=ii,
-                               freqs=[3, 10, 15], ax=ax,
-                               base=0.5, ylabel='t-stat',
-                               metric='tstats')
+fig, ax = plt.subplots(figsize=(9, 6))
+osl_glm.plot_sensor_spectrum(group.f, group.model.tstats[1, 0].T, group.info, base=0.5, ax=ax, sensor_proj=True)
+for value in (threshold, -threshold):
+    ax.axhline(value, color="k", linestyle="--")
+ax.set_ylabel("t-statistic of age")
+plt.show()
 
 #%%
-# Again lots of structure, but now we can make a stronger interpretation of the units on the y-axis. These are t-statistics which show the magnitude of an effect as a ratio with its standard error. t-stats close to zero indicate that any effect is insubstantial compared to its variance.
+# Many effects are above the threshold. Older people have less power below 6 Hz. At the
+# back of the head they have less power at 10-11 Hz but more at about 8 Hz: their
+# alpha peak is at a lower frequency. They also have more beta power, at about 15 Hz.
 #
-# We see a broadly similar structure to the point estimates but now can see that the low frequency EOG effect is likely to be very strong. The linear trend and bad-segment effects are still substantial but have much smaller t-statistics.
-#
-# Finally, we can also explore how our first level parameter estimates change with age. Let's repeat our plot one more time but selecting the second group level contrast, the age effect.
-
-
-plt.figure(figsize=(16, 9))
-plt.subplots_adjust(wspace=0.3, hspace=0.4)
-
-for ii in range(5):
-    ax = plt.subplot(2, 4, ii+1)
-    gglmsp.plot_joint_spectrum(gcontrast=1, fcontrast=ii,
-                              freqs=[3, 10, 15], ax=ax,
-                              base=0.5, ylabel='t-stat',
-                              metric='tstats')
-
-#%%
-# The age effect is strongest in the average spectrum (the first first-level contrast), with t-values from about -12 to +11 in the theta, alpha and beta ranges. The other first-level effects change much less with age.
-#
-# To formally assess an effect we need more than the t-value. It may have been the case that we were just lucky to observe a given effect with our data - but how can we quantify whether an effect was likely to have occurred by chance?
-#
-# We assess this using non-parametric permutation statistics. This is a numerical method for quantifying how often a particular result could have occurred according to a particular null hypothesis. This is a pragmatic approach which simulates models that remove structure in the design matrix in accordance with the null hypothesis. We can compute hundreds or thousands of these null models and place their statistical estimates into a 'null' distribution. Our observed statistic can then be compared to this null to create an estimate of how likely our result could have happened by chance.
-#
-# Let's take the effect of age on the average spectrum as a specific example. Our null hypothesis is that the spectra are unrelated to the participants' ages. If this were true, then it would not matter which age belongs to which participant: shuffling the ages between participants would not change the group result.
-#
-# So, to assess this, we'll compute many 'null' models in which we shuffle the rows of the age regressor. If the real age effect is no different from what shuffled ages give, then its value should fall well within this null distribution. If our real result would be very unlikely to have occurred by chances, then it should fall on the tails of the null distribution.
-#
-# Here, we show an example permuted design matrix for a single 'null' model.
-
-
-perm_design = glm.permutations.permute_design_matrix(gglmsp.design, [1], 'row-shuffle')
-
-# Remember that the ages have been z-transformed!
-print('Original Ages : {}'.format(gglmsp.design.design_matrix[:10, 1]))
-print('Permutated Ages : {}'.format(perm_design.design_matrix[:10, 1]))
-
-#%%
-# Notice that the ages have been shuffled between participants. Try running the previous cell multiple times to see how the permutations change.
-#
-# Now we run our stats themselves. We'll create 50 null models and use the maximum statistic to control for multiple comparisons. For each null we will
-#
-# - Permute the design matrix
-# - Re-fit the group model
-# - Take the largest t-value statistic (ignoring the sign of the t-values)  and add it to the null distribution
-#
-# Then, we assess significance by
-#
-# - Computing the observed statistics
-# - Compare the observed t-values to the percentiles of the null distribution (again, ignoring their sign)
-#
-# Let's run the permutations for the age effect:
-
-group_contrast = 1  # Age
-firstlevel_contrast = 0  # Mean spectrum
-
-P = osl_ephys.glm.MaxStatPermuteGLMSpectrum(gglmsp, group_contrast, firstlevel_contrast, nperms=50, nprocesses=1)
-
-
-#%%
-# Depending on your computer and how quickly 50 permutation runs, you can increase the number of permutation and/or the number of CPU processes to compute in parallel. Generally we'd want 1000+ permutations for a published result and several hundred for a reasonable analysis. The 50 we do here are ok for a quick teaching demonstration.
-#
-# Once the permutations are complete - we can visualize the null distribution
-
-plt.figure(figsize=(7, 7))
-plt.hist(P.perms.nulls, 32)
-plt.xlabel('Maximum t-statistic')
-plt.ylabel('Frequency')
-
-#%%
-# Most of the maximum statistics are between 2 and 4 but there is one massive one, about 13! this is our observed maximum statistics from the unpermuted design matrix. The original data is always included in the null distribution during non-parametric permutations.
-#
-# We can compute the threshold for significance from the percentiles of this distribution. Let's use a standard alpha value of 5% and compute the critical value.
-
-critical_value = P.perms.get_thresh(100 - 5)
-print(critical_value)
-
-#%%
-# The 95th percentile of the null distribution is around 3.9 (your precise value might vary..). Any observed t-values larger than this can be considered statistically significant in our test. We can apply this threshold to both tails of the data distribution eg a value of +5 and a value of -5 would be considered significant.
-#
-# Next, we can overlay the whole distribution of observed t-values next to the null distribution to see how they line up. Notice again that we're plotting the absolute value of the t-statistics here which will combine the positive and negative t-values. We treat these the same to compute the equivalent of a two-tailed test.
-
-plt.figure(figsize=(10, 7))
-plt.hist(np.abs(gglmsp.model.tstats[1, 0, :, :].reshape(-1)), 48, density=True, alpha=0.5)
-plt.hist(P.perms.nulls, 48, density=True, alpha=0.5)
-plt.legend(['Abs t-statistics', 'Permutation Maximum statistics'], frameon=False )
-plt.xlabel('Maximum t-statistic')
-plt.ylabel('Frequency')
-
-#%%
-# Most of the observed values lie well below the null distribution of maximum statistics but there are a good proportion look like they're above the critical value. We have some significant effects!
-
-# Once the permutations are complete - we can visualize the t-value spectrum alongside the critical thresholds for significance.
-plt.figure(figsize=(9, 9))
-ax = plt.subplot(111)
-
-osl_ephys.glm.plot_sensor_spectrum(gglmsp.f, gglmsp.model.tstats[1, 0, :, :].T,
-                                   gglmsp.info, base=0.5, ax=ax)
-
-xl = ax.get_xlim()
-
-critical_value = P.perms.get_thresh(100 - 5)
-ax.hlines(critical_value, xl[0], xl[1], 'k')
-ax.hlines(-critical_value, xl[0], xl[1], 'k')
-
-critical_value = P.perms.get_thresh(100 - 1)
-ax.hlines(critical_value, xl[0], xl[1], 'r')
-ax.hlines(-critical_value, xl[0], xl[1], 'r')
-
-
-#%%
-# Several regions show a significant effect, including low frequencies, low, alpha, high alpha and beta ranges.#
-#
-
-#%%
-# Challenge
-# *********
-#
-# Which parts of the spectrum show a statistically significant group average
-# for the first level effect of the VEOG channel?
+# **Challenge**: at which frequencies, and where, is the group mean of the EOG effect
+# significant?
 #
 # .. dropdown:: Solution
 #
-#    Run the permutations for the group mean (group contrast 0) of the VEOG
-#    effect (first-level contrast 3), and plot its t-spectrum with the
-#    thresholds:
+#    Test group contrast 0 (the mean) of first-level contrast 3 (EOG):
 #
 #    .. code-block:: python
 #
-#        group_contrast = 0  # Group mean
-#        firstlevel_contrast = 3  # VEOG
+#        permutation = osl_glm.MaxStatPermuteGLMSpectrum(group, 0, 3, nperms=100, nprocesses=1)
+#        threshold = permutation.perms.get_thresh(95)
 #
-#        P = osl_ephys.glm.MaxStatPermuteGLMSpectrum(
-#            gglmsp, group_contrast, firstlevel_contrast, nperms=50, nprocesses=1
+#        fig, ax = plt.subplots(figsize=(9, 6))
+#        osl_glm.plot_sensor_spectrum(
+#            group.f, group.model.tstats[0, 3].T, group.info, base=0.5, ax=ax, sensor_proj=True
 #        )
+#        for value in (threshold, -threshold):
+#            ax.axhline(value, color="k", linestyle="--")
+#        plt.show()
 #
-#        plt.figure(figsize=(9, 9))
-#        ax = plt.subplot(111)
-#        osl_ephys.glm.plot_sensor_spectrum(
-#            gglmsp.f,
-#            gglmsp.model.tstats[group_contrast, firstlevel_contrast, :, :].T,
-#            gglmsp.info,
-#            base=0.5,
-#            ax=ax,
-#            sensor_proj=True,
-#        )
-#        xl = ax.get_xlim()
-#        for percentile, color in ((95, "k"), (99, "r")):
-#            critical_value = P.perms.get_thresh(percentile)
-#            ax.hlines([critical_value, -critical_value], xl[0], xl[1], color)
-#        ax.set_ylim(-20, 20)
+#    The effect is very widespread. It is largest in the frontal sensors, below
+#    about 15 Hz.
 #
-#    The changes are very widespread: the peak is in frontal sensors, at
-#    frequencies below about 15 Hz.
-
-#%%
-# Further Reading
-# ***************
+# References
+# **********
 #
-# Taylor, J.R., Williams, N., Cusack, R., Auer, T., Shafto, M.A., Dixon, M., Tyler, L.K., Cam-CAN, Henson, R.N. (2017). The Cambridge Centre for Ageing and Neuroscience (Cam-CAN) data repository: Structural and functional MRI, MEG, and cognitive data from a cross-sectional adult lifespan sample. NeuroImage. 144, 262-269. doi: https://doi.org/10.1016/j.neuroimage.2015.09.018.
-#
-# Shafto, M.A., Tyler, L.K., Dixon, M., Taylor, J.R., Rowe, J.B., Cusack, R., Calder, A.J., Marslen-Wilson, W.D., Duncan, J., Dalgleish, T., Henson, R.N., Brayne, C., Cam-CAN, & Matthews, F.E. (2014). The Cambridge Centre for Ageing and Neuroscience (Cam-CAN) study protocol: a cross-sectional, lifespan, multidisciplinary examination of healthy cognitive ageing. BMC Neurology, 14(204). doi:https://doi.org/10.1186/s12883-014-0204-1
-#
-# Andrew J. Quinn, Lauren Z. Atkinson, Chetan Gohil, Oliver Kohl, Jemma Pitt, Catharina Zich, Anna C. Nobre, Mark W. Woolrich; The GLM-spectrum: A multilevel framework for spectrum analysis with covariate and confound modeling. Imaging Neuroscience 2024; 2 1–26. doi: https://doi.org/10.1162/imag_a_00082
+# - Quinn et al. (2024). `The GLM-spectrum: A multilevel framework for spectrum
+#   analysis with covariate and confound modeling
+#   <https://doi.org/10.1162/imag_a_00082>`_. Imaging Neuroscience.
+# - Shafto et al. (2014). `The Cambridge Centre for Ageing and Neuroscience (Cam-CAN)
+#   study protocol <https://doi.org/10.1186/s12883-014-0204-1>`_. BMC Neurology.
+# - Taylor et al. (2017). `The Cambridge Centre for Ageing and Neuroscience (Cam-CAN)
+#   data repository <https://doi.org/10.1016/j.neuroimage.2015.09.018>`_. NeuroImage.

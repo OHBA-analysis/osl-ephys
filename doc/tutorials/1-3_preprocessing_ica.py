@@ -63,7 +63,7 @@ raw_file = session["raw_file"]
 # are stored as EEG channels: ``EEG061`` and ``EEG062`` are the horizontal and
 # vertical EOG, ``EEG063`` the ECG. Marking bad segments and channels matters
 # for ICA: a sensor jump has so much variance that it takes components for
-# itself. MNE's ICA leaves out the ``BAD_`` segments and the bad channels.
+# itself. The fit leaves out the bad segments and channels.
 
 from osl_ephys.pipeline import run_chain
 
@@ -149,11 +149,11 @@ print("Default tolerance:", mne.compute_rank(meg, rank=None))
 print("Relative tolerance:", mne.compute_rank(meg, rank=None, tol=1e-4, tol_kind="relative"))
 
 #%%
-# We use 60 components, a little below the rank: fewer merge artifacts with
-# other activity, more than the rank makes the fit unstable. Without MaxFilter
-# the rank is the number of good channels, and 40 to 64 components is common
-# for MEG. A rule of thumb (untested) asks for at least 20 times the square of
-# the number of components, in samples; the fit leaves out the bad segments:
+# We use 60 components, a little below the rank. Far fewer would merge artifacts
+# with other activity, and more than the rank makes the fit unstable. Without
+# MaxFilter the rank is the number of good channels, and 40 to 64 components is
+# common for MEG. The recording must also be long enough; a rule of thumb asks
+# for at least 20 samples per squared number of components:
 
 n_components = 60
 n_good = raw.get_data(picks="meg", reject_by_annotation="omit").shape[1]
@@ -171,11 +171,11 @@ print(f"{n_good} good samples ({n_good / raw.info['sfreq'] / 60:.1f} min); "
 # transformation, so it can be applied to data filtered differently.
 #
 # We use Picard (`Ablin et al., 2018 <https://arxiv.org/abs/1706.08171>`__),
-# which typically converges faster than FastICA (MNE's default) and Infomax;
+# which typically converges faster than FastICA (MNE-Python's default) and Infomax;
 # with ``ortho=False, extended=True`` it fits the extended Infomax model (see
 # :class:`mne.preprocessing.ICA`). Fix the seed so the decomposition, and any components
 # chosen by hand, can be reproduced. The magnetometers and gradiometers are
-# fitted together: MNE scales each channel type to unit variance first.
+# fitted together: MNE-Python scales each channel type to unit variance first.
 
 raw_fit = raw.copy().filter(l_freq=1, h_freq=None)
 
@@ -206,7 +206,7 @@ ica.plot_components(ch_type="grad", nrows=6, ncols=10)
 # - :meth:`~mne.preprocessing.ICA.find_bads_ecg` with ``method="ctps"``
 #   uses cross-trial phase statistics (`Dammers et al., 2008
 #   <https://doi.org/10.1109/TBME.2008.926677>`__): how consistent the phase
-#   of a component is across heartbeats, after filtering at 8-16 Hz. MNE's
+#   of a component is across heartbeats, after filtering at 8-16 Hz. MNE-Python's
 #   default threshold is 0.3.
 # - :meth:`~mne.preprocessing.ICA.find_bads_eog` correlates each component with
 #   each EOG channel, filtered at 1-10 Hz. We flag an absolute correlation
@@ -233,9 +233,6 @@ ica.plot_scores(eog_scores, exclude=eog_components, title="HEOG and VEOG (correl
 #
 # Without ECG or EOG channels, ``find_bads_ecg`` builds a synthetic ECG from
 # the magnetometers, and ``find_bads_eog`` can use a frontal MEG channel.
-# MEGnet (`Treacher et al., 2021 <https://doi.org/10.1016/j.neuroimage.2021.118402>`__), in mne-icalabel, labels MEG components with
-# a classifier trained on CTF and 4D data; on Elekta data treat its labels as
-# a second opinion.
 
 #%%
 # Checking the components by eye
@@ -592,9 +589,6 @@ print("Rank for the beamformer:", sss_info["nfree"] - len(ica.exclude))
 #   <https://doi.org/10.1038/s41593-020-00709-0>`__. Nature Neuroscience. The
 #   full recommendations are in the `COBIDAS MEEG report
 #   <https://osf.io/a8dhx/>`__.
-# - Treacher et al. (2021). `MEGnet: automatic ICA-based artifact removal for
-#   MEG using spatiotemporal convolutional neural networks
-#   <https://doi.org/10.1016/j.neuroimage.2021.118402>`__. NeuroImage.
 # - van Es et al. (2025). `osl-ephys: a Python toolbox for the analysis of
 #   electrophysiology data <https://doi.org/10.3389/fnins.2025.1522675>`__. Frontiers in Neuroscience.
 # - Winkler et al. (2015). `On the influence of high-pass filtering on ICA-based
