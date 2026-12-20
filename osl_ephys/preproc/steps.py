@@ -378,8 +378,9 @@ def ica_autoreject(dataset, userargs):
     ``find_bads_ecg`` flag, and remove them from the data (``apply: false``
     keeps them). Options: ``eogmeasure``, ``eogthreshold``, ``eogmethod``
     (None skips EOG), ``ecgmethod`` (None skips ECG), ``ecgthreshold``. An ECG
-    channel that finds fewer than 30 heartbeats a minute is not used: the
-    heartbeat is estimated from the magnetometers."""
+    channel that is flat or finds fewer than 30 heartbeats a minute is not used: the
+    heartbeat is estimated from the magnetometers, and the channel is ``misc``
+    in the data, so that later steps do the same."""
     userargs.pop("target", None)
     ica = _latest_ica(dataset)
     eog_measure = userargs.pop("eogmeasure", "correlation")
@@ -408,18 +409,19 @@ def ica_autoreject(dataset, userargs):
                 )
             )
     if ecg_method not in (None, "None"):
-        ecg_raw = dataset["raw"]
-        dead = functions._dead_ecg_channels(ecg_raw)
-        if dead:
-            ecg_raw = ecg_raw.copy().set_channel_types(
-                {name: "misc" for name in dead}, on_unit_change="ignore"
-            )
+        dead = functions._dead_ecg_channels(dataset["raw"])
+        dataset["raw"].set_channel_types(
+            {name: "misc" for name in dead}, on_unit_change="ignore"
+        )
         inds, ecg_scores = ica.find_bads_ecg(
-            ecg_raw, threshold=ecg_threshold, method=ecg_method
+            dataset["raw"], threshold=ecg_threshold, method=ecg_method
         )
         ica.exclude.extend(inds)
         logger.info(f"{len(inds)} ECG components")
-        channels = [ecg_raw.ch_names[i] for i in mne.pick_types(ecg_raw.info, ecg=True)]
+        channels = [
+            dataset["raw"].ch_names[i]
+            for i in mne.pick_types(dataset["raw"].info, ecg=True)
+        ]
         name = f"ECG ({channels[0]})" if channels else "ECG"
         scores.update(
             functions._scores(

@@ -48,3 +48,16 @@ def test_too_few_heartbeats_is_dead_with_magnetometers():
 def test_without_magnetometers_it_is_kept():
     raw = _raw(_artefacts(), ["eeg"] * 4 + ["ecg"])
     assert functions._dead_ecg_channels(raw, 30) == []
+
+
+def test_ica_returns_a_dead_ecg_as_misc():
+    raw = _raw(_artefacts(), ["mag"] * 4 + ["ecg"])
+    raw, _, _ = functions.ica_ecg_eog_correlation(raw, picks="mag", n_components=3)
+    assert raw.get_channel_types(picks="ECG063") == ["misc"]
+
+
+def test_a_flat_ecg_is_dead():
+    # Noise on a flat channel finds "heartbeats" at a plausible rate
+    flat = 1e-6 * np.random.default_rng(3).standard_normal(75000)
+    raw = _raw(flat, ["mag"] * 4 + ["ecg"])
+    assert functions._dead_ecg_channels(raw, 30) == ["ECG063"]

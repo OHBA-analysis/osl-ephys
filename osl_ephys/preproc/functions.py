@@ -578,19 +578,23 @@ def keep_ica_qc(ica, raw, scores=None):
     return ica
 
 
+_ECG_FLAT = 20e-6  # V: an ECG channel with a smaller standard deviation is not used
 _ECG_MIN_RATE = 30  # beats/min: an ECG channel finding fewer is not used
 
 
 def _dead_ecg_channels(raw, min_rate=_ECG_MIN_RATE):
-    """The ECG channels that find fewer than ``min_rate`` heartbeats a minute
-    over the good data: dead, or not recording the heart. Matching ICA
+    """The ECG channels that are flat (standard deviation below 20 uV; noise
+    on a flat channel finds "heartbeats") or find fewer than ``min_rate``
+    heartbeats a minute over the good data: dead, or not recording the
+    heart. Matching ICA
     components to a few spurious "beats" can label most of them cardiac.
     Without magnetometers to estimate the heartbeat from, such a channel is
     kept, with a warning."""
     dead = []
     for ch in mne.pick_types(raw.info, ecg=True):
         name = raw.ch_names[ch]
-        n_good = raw.get_data(picks=ch, reject_by_annotation="omit").shape[1]
+        ecg = raw.get_data(picks=ch, reject_by_annotation="omit")
+        n_good = ecg.shape[1]
         try:
             events, _, _ = mne.preprocessing.find_ecg_events(
                 raw, ch_name=name, reject_by_annotation=True, verbose=False
@@ -599,15 +603,19 @@ def _dead_ecg_channels(raw, min_rate=_ECG_MIN_RATE):
         except Exception:
             n_beats = 0
         rate = n_beats / (n_good / raw.info["sfreq"] / 60)
-        if rate >= min_rate:
+        std = ecg.std()
+        if std >= _ECG_FLAT and rate >= min_rate:
             continue
         found = (
-            f"{name} found {n_beats} heartbeats ({rate:.0f} a minute, fewer "
+            f"{name} is flat (std {std * 1e6:.1f} uV)"
+            if std < _ECG_FLAT
+            else f"{name} found {n_beats} heartbeats ({rate:.0f} a minute, fewer "
             f"than {min_rate:g})"
         )
         if len(mne.pick_types(raw.info, meg="mag")):
             logger.info(
-                f"{found}: not used, the heartbeat is estimated from the magnetometers"
+                f"{found}: not used (retyped misc), the heartbeat is estimated "
+                "from the magnetometers"
             )
             dead.append(name)
         else:
@@ -747,9 +755,12 @@ def ica_ecg_eog_correlation(
         ECG detection method; None skips it (needed for EEG without an ECG
         channel, as the synthetic ECG needs magnetometers).
     ecg_threshold : str or float, optional
-        Threshold of the ECG detection. An ECG channel that finds fewer than
-        30 heartbeats a minute (over the good data) is not used: the heartbeat
-        is estimated from the magnetometers, as when there is no ECG channel.
+        Threshold of the ECG detection. An ECG channel that is flat (standard
+        deviation below 20 uV) or finds fewer than 30 heartbeats a minute
+        (over the good data) is not used: the heartbeat
+        is estimated from the magnetometers, as when there is no ECG channel,
+        and the channel is ``misc`` in the returned data, so that later steps
+        (e.g. ECG SSP) do the same.
     eog_measure : {"correlation", "zscore"}, optional
         EOG detection measure.
     eog_threshold : float, optional
@@ -782,12 +793,10 @@ def ica_ecg_eog_correlation(
     logger.info(f"Fitted in {ica.n_iter_}/{ica.max_iter} iterations")
 
     ecg_indices, ecg_scores = [], np.zeros(ica.n_components_)
+    dead = _dead_ecg_channels(raw_fit) if ecg_method is not None else []
+    for inst in (raw_fit, raw):
+        inst.set_channel_types({name: "misc" for name in dead}, on_unit_change="ignore")
     if ecg_method is not None:
-        dead = _dead_ecg_channels(raw_fit)
-        if dead:
-            raw_fit.set_channel_types(
-                {name: "misc" for name in dead}, on_unit_change="ignore"
-            )
         try:
             ecg_indices, ecg_scores = ica.find_bads_ecg(
                 raw_fit, method=ecg_method, threshold=ecg_threshold, verbose=False
