@@ -578,6 +578,46 @@ def keep_ica_qc(ica, raw, scores=None):
     return ica
 
 
+_ECG_MIN_RATE = 30  # beats/min: an ECG channel finding fewer is not used
+
+
+def _dead_ecg_channels(raw, min_rate=_ECG_MIN_RATE):
+    """The ECG channels that find fewer than ``min_rate`` heartbeats a minute
+    over the good data: dead, or not recording the heart. Matching ICA
+    components to a few spurious "beats" can label most of them cardiac.
+    Without magnetometers to estimate the heartbeat from, such a channel is
+    kept, with a warning."""
+    dead = []
+    for ch in mne.pick_types(raw.info, ecg=True):
+        name = raw.ch_names[ch]
+        n_good = raw.get_data(picks=ch, reject_by_annotation="omit").shape[1]
+        try:
+            events, _, _ = mne.preprocessing.find_ecg_events(
+                raw, ch_name=name, reject_by_annotation=True, verbose=False
+            )
+            n_beats = len(events)
+        except Exception:
+            n_beats = 0
+        rate = n_beats / (n_good / raw.info["sfreq"] / 60)
+        if rate >= min_rate:
+            continue
+        found = (
+            f"{name} found {n_beats} heartbeats ({rate:.0f} a minute, fewer "
+            f"than {min_rate:g})"
+        )
+        if len(mne.pick_types(raw.info, meg="mag")):
+            logger.info(
+                f"{found}: not used, the heartbeat is estimated from the magnetometers"
+            )
+            dead.append(name)
+        else:
+            logger.warning(
+                f"{found}, but there are no magnetometers to estimate the "
+                "heartbeat from: used anyway"
+            )
+    return dead
+
+
 def _scores(name, values, threshold, measure):
     """Scores of the components, as keep_ica_qc keeps them."""
     return {
@@ -707,7 +747,9 @@ def ica_ecg_eog_correlation(
         ECG detection method; None skips it (needed for EEG without an ECG
         channel, as the synthetic ECG needs magnetometers).
     ecg_threshold : str or float, optional
-        Threshold of the ECG detection.
+        Threshold of the ECG detection. An ECG channel that finds fewer than
+        30 heartbeats a minute (over the good data) is not used: the heartbeat
+        is estimated from the magnetometers, as when there is no ECG channel.
     eog_measure : {"correlation", "zscore"}, optional
         EOG detection measure.
     eog_threshold : float, optional
@@ -741,6 +783,11 @@ def ica_ecg_eog_correlation(
 
     ecg_indices, ecg_scores = [], np.zeros(ica.n_components_)
     if ecg_method is not None:
+        dead = _dead_ecg_channels(raw_fit)
+        if dead:
+            raw_fit.set_channel_types(
+                {name: "misc" for name in dead}, on_unit_change="ignore"
+            )
         try:
             ecg_indices, ecg_scores = ica.find_bads_ecg(
                 raw_fit, method=ecg_method, threshold=ecg_threshold, verbose=False

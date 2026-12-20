@@ -57,3 +57,8 @@ def test_rank_keyed_by_a_channel_type_mne_does_not_use_is_an_error():
     with pytest.raises(ValueError, match="single 'meg' rank"):
         lcmv._check_data_rank(cov, {"mag": 5, "grad": 5}, info)
     assert lcmv._check_data_rank(cov, {"meg": 5}, info) == {"meg": 5}
+
+
+def test_rank_data_is_the_rank_of_the_data():
+    cov, info = _rank_deficient_cov(["mag", "grad"], rank=5)
+    assert lcmv._check_data_rank(cov, "data", info) == {"meg": 5}
