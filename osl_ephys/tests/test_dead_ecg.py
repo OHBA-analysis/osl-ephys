@@ -31,8 +31,8 @@ def test_a_heartbeat_is_kept():
     assert functions._dead_ecg_channels(raw, 30) == []
 
 
-def _artefacts(n=75000):
-    """No heartbeat: large artefacts in the first seconds (as when a lead is
+def _artifacts(n=75000):
+    """No heartbeat: large artifacts in the first seconds (as when a lead is
     loose) on noise. The R-peak detection takes its threshold from the first
     3 s, so it then finds only these."""
     ecg = 1e-6 * np.random.default_rng(2).standard_normal(n)
@@ -41,17 +41,17 @@ def _artefacts(n=75000):
 
 
 def test_too_few_heartbeats_is_dead_with_magnetometers():
-    raw = _raw(_artefacts(), ["mag"] * 4 + ["ecg"])
+    raw = _raw(_artifacts(), ["mag"] * 4 + ["ecg"])
     assert functions._dead_ecg_channels(raw, 30) == ["ECG063"]
 
 
 def test_without_magnetometers_it_is_kept():
-    raw = _raw(_artefacts(), ["eeg"] * 4 + ["ecg"])
+    raw = _raw(_artifacts(), ["eeg"] * 4 + ["ecg"])
     assert functions._dead_ecg_channels(raw, 30) == []
 
 
 def test_ica_returns_a_dead_ecg_as_misc():
-    raw = _raw(_artefacts(), ["mag"] * 4 + ["ecg"])
+    raw = _raw(_artifacts(), ["mag"] * 4 + ["ecg"])
     raw, _, _ = functions.ica_ecg_eog_correlation(raw, picks="mag", n_components=3)
     assert raw.get_channel_types(picks="ECG063") == ["misc"]
 
