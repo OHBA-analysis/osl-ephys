@@ -105,6 +105,11 @@ def maxfilter(dataset, userargs):
     the same, the others are ignored with a warning, and MNE-Python's own options
     can be added (e.g. ``int_order``).
 
+    At OHBA, a study recorded on several scanners can give each session its
+    scanner in a ``scanner`` column of the sessions (``VectorView``,
+    ``VectorView2`` or ``Neo``): it is used when the config has none of
+    ``scanner``, ``cal`` and ``ctc``.
+
     The result goes to the session's folder of the stage
     (``outdir/maxfilter/<id>``), or with ``save_with_raw: true`` next to the
     raw recording, and becomes the session's data for the sections that
@@ -116,6 +121,10 @@ def maxfilter(dataset, userargs):
             f"program must be one of {', '.join(PROGRAMS)}, got {program!r}."
         )
     userargs.pop("target", None)
+    # An OHBA session's own scanner, when the config gives no calibration files
+    scanner = dataset["session"].get("scanner")
+    if scanner and not any(k in userargs for k in ("scanner", "cal", "ctc")):
+        userargs["scanner"] = scanner
     save_with_raw = userargs.pop("save_with_raw", False)
     dryrun = bool(userargs.get("dryrun"))
     run = _run_mne if program == "mne" else _run_maxfilter

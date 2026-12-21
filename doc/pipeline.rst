@@ -193,6 +193,11 @@ With ``program: mne``, the options MNE-Python has work the same way
 :func:`osl_ephys.maxfilter.mne_maxwell.maxwell_filter`). The two give
 close but not identical results, so use one for a whole study.
 
+At OHBA, for a study recorded on several scanners, leave ``scanner`` out
+of the config and give each session its own in a ``scanner`` column of the
+sessions (e.g. ``{"id": "sub-01", "raw_file": ..., "scanner": "Neo"}``). It
+is used only when the config has none of ``scanner``, ``cal`` and ``ctc``.
+
 Either program writes the maxfiltered recording to the same place,
 ``maxfilter/<id>/``, named with BIDS's ``proc`` entity
 (``sub-01_task-rest_meg.fif`` becomes ``sub-01_task-rest_proc-tsss_meg.fif``,

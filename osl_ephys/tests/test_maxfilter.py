@@ -69,6 +69,39 @@ def test_the_step_in_a_dry_run(tmp_path, capsys):
     assert "-autobad on" in printed and "-st 10" in printed
 
 
+def test_the_scanner_of_the_session(tmp_path, capsys):
+    # A session's scanner column sets the calibration files, unless the
+    # config gives a scanner
+    from osl_ephys.maxfilter.maxfilter import _SCANNER_FILES
+
+    session = {
+        "id": "elekta",
+        "raw_file": str(files.test_data.elekta),
+        "scanner": "VectorView2",
+    }
+    stage = load_config({"maxfilter": ["maxfilter"]})["stages"][0]
+    paths = Layout(tmp_path).stage_paths(session, stage)
+
+    maxfilter_step({"session": session, "paths": paths}, {"dryrun": True})
+    printed = capsys.readouterr().out
+    assert f"-cal {_SCANNER_FILES['VectorView2']['cal']}" in printed
+
+    maxfilter_step(
+        {"session": session, "paths": paths}, {"scanner": "Neo", "dryrun": True}
+    )
+    printed = capsys.readouterr().out
+    assert f"-cal {_SCANNER_FILES['Neo']['cal']}" in printed
+    assert _SCANNER_FILES["VectorView2"]["cal"] not in printed
+
+    # Calibration files given in the config: the session's scanner is not used
+    maxfilter_step(
+        {"session": {**session, "scanner": "TRIUX"}, "paths": paths},
+        {"cal": "my_cal.dat", "ctc": "my_ctc.fif", "dryrun": True},
+    )
+    printed = capsys.readouterr().out
+    assert "-cal my_cal.dat" in printed and "-ctc my_ctc.fif" in printed
+
+
 def test_the_maxfilter_output_in_the_bids_layout(tmp_path):
     # MaxFilter's output goes in the session's data folder with BIDS's proc
     # entity (computed without running MaxFilter)
