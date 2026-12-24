@@ -174,6 +174,10 @@ def extract_surfaces(
     os.makedirs(outdir, exist_ok=True)
     surfaces = SurfaceFilenames(outdir)
 
+    # Make sure the space of a previous scaled MRI is not used
+    if os.path.exists(surfaces.mri_unscaled_file):
+        os.remove(surfaces.mri_unscaled_file)
+
     # Check mri_file
     mri_ext = "".join(Path(mri_file).suffixes)
     if mri_ext not in [".nii", ".nii.gz", ".hdr", ".mgz"]:

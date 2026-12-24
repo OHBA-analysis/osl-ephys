@@ -96,7 +96,7 @@ The test recordings in `osl-files <https://github.com/OHBA-analysis/osl-files/tr
      - bad_channels: {picks: mag}
    coreg:
      - extract_fiducials_and_headshape: {}
-     - coregister: {use_nose: false, allow_mri_scaling: true}
+     - coregister: {use_nose: false, allow_mri_scaling: headshape}
    source_recon:
      - forward_model: {model: Single Layer, gridstep: 10}
    parcellation:

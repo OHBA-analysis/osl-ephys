@@ -14,7 +14,7 @@ from mne.transforms import Transform, read_trans
 from mne.io.constants import FIFF
 from osl_ephys import files
 from osl_ephys.session import Session, SurfaceFilenames, check_up_to_date, save_params
-from osl_ephys.rhino._geometry import _xform_points
+from osl_ephys.rhino._geometry import _get_sform, _xform_points
 
 
 def forward_model(
@@ -354,11 +354,12 @@ def _mni_grid_coords(grid_file: str) -> np.ndarray:
 
 
 def _mni_to_mri(surfaces: SurfaceFilenames, coords_mni: np.ndarray) -> np.ndarray:
-    """Transform points from MNI space to (unscaled) MRI space.
+    """Transform points from MNI space to the space of surfaces.mri_file.
 
     Uses the nonlinear registration (FNIRT warp) if extract_surfaces was
     called with nonlinear_registration=True, otherwise the FLIRT affine
-    registration.
+    registration. If the MRI was scaled with scale_surfaces_to_headshape, the
+    scaling is applied after the warp.
 
     Parameters
     ----------
@@ -376,6 +377,10 @@ def _mni_to_mri(surfaces: SurfaceFilenames, coords_mni: np.ndarray) -> np.ndarra
         mni_mri_t = read_trans(surfaces.mni_mri_t_file)["trans"]
         return _xform_points(mni_mri_t, coords_mni.T).T
 
+    # The warp is defined in the space of the MRI before any scaling
+    is_scaled = os.path.exists(surfaces.mri_unscaled_file)
+    img_file = surfaces.mri_unscaled_file if is_scaled else surfaces.mri_file
+
     # std2imgcoord stops reading at a coordinate that repeats the one before
     # it, so each coordinate is passed once
     lines = [" ".join(f"{c:.6f}" for c in xyz) for xyz in coords_mni]
@@ -386,7 +391,7 @@ def _mni_to_mri(surfaces: SurfaceFilenames, coords_mni: np.ndarray) -> np.ndarra
     result = subprocess.run(
         [
             f"{surfaces.fsl_dir}/bin/std2imgcoord",
-            *["-img", surfaces.mri_file, "-std", surfaces.std_head_2mm_file],
+            *["-img", img_file, "-std", surfaces.std_head_2mm_file],
             *["-warp", surfaces.mri2mni_warp_file, "-mm", "-"],
         ],
         input="\n".join(unique_lines),
@@ -398,7 +403,15 @@ def _mni_to_mri(surfaces: SurfaceFilenames, coords_mni: np.ndarray) -> np.ndarra
     )
     if result.returncode != 0 or coords_mri.shape != (len(unique_lines), 3):
         raise RuntimeError(f"std2imgcoord failed:\n{result.stderr}")
-    return coords_mri[inverse]
+    coords_mri = coords_mri[inverse]
+
+    if is_scaled:
+        # The scaled and unscaled MRI have the same voxel grid
+        unscaled_sform = _get_sform(surfaces.mri_unscaled_file)["trans"]
+        scaled_sform = _get_sform(surfaces.mri_file)["trans"]
+        scaling_xform = scaled_sform @ np.linalg.inv(unscaled_sform)
+        coords_mri = _xform_points(scaling_xform, coords_mri.T).T
+    return coords_mri
 
 
 def _mni_to_scaledmri(session: Session, coords_mni: np.ndarray) -> np.ndarray:

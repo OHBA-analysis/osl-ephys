@@ -138,6 +138,66 @@ How do I coregister my MRI and MEG data?
 
 Coregistration maps between the MEG (device) space, the Polhemus (head) space of the fiducials and headshape points, the native space of the structural MRI and MNI space. See the :doc:`tutorials_build/2-1_coregistration` tutorial, and the ``coreg`` section of a config (surfaces, fiducials and headshape, coregistration).
 
+.. _no-structural-mri:
+
+What do I do without a structural MRI?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use a template head, scaled to the subject's digitized headshape during the coregistration. We recommend the MNI152 template, for all ages:
+
+.. code-block:: python
+
+    from osl_ephys import files, rhino
+    from osl_ephys.session import Session
+
+    session = Session(
+        outdir=outdir,
+        id=id,
+        preproc_file=preproc_file,
+        surfaces_dir=files.mni152_surfaces.directory,
+    )
+    rhino.extract_fiducials_and_headshape_from_fif(session)
+    rhino.remove_stray_headshape_points(session)
+    rhino.coregister_head_and_mri(session, use_nose=False, allow_mri_scaling="headshape")
+
+The options for :code:`allow_mri_scaling` in :func:`~osl_ephys.rhino.coregister_head_and_mri` are:
+
+- :code:`"headshape"`: fits the width, length and height of the head to the headshape points, which should cover the whole scalp.
+- :code:`"fiducials"`: fits one overall size to the fiducials. Use this if there are few headshape points.
+- :code:`True`: :code:`"headshape"`, or :code:`"fiducials"` (with a warning) if there are fewer than 10 headshape points.
+- :code:`False` (default): no scaling. Use this for a subject's own MRI.
+
+If some subjects have their own MRI, use the same kind of head model in every group you compare.
+
+In a config, sessions without an :code:`smri_file` use the MNI152 template: pass :code:`allow_mri_scaling: headshape` to :code:`coregister`. This applies to every session of the config, so run sessions with their own MRI separately.
+
+.. _age-matched-template:
+
+How do I use an age-matched template MRI?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The `Neurodevelopmental MRI Database <https://jerlab.sc.edu/projects/neurodevelopmental-mri-database/>`_ has average MRIs of healthy people from infancy to 89 years. It is free for non-commercial use, and is not included in osl-ephys.
+
+1. Join the `project on NITRC <https://www.nitrc.org/projects/neurodevdata/>`_, accept the terms of use, and download the archive for the ages you need.
+2. Pick the whole-head, bias-corrected T1 average for the subject's age, e.g. :code:`ANTS70-74Years3T_head_bias_corrected.nii.gz`. The brain-only averages cannot be used.
+3. Extract its surfaces with FSL, once per age:
+
+   .. code-block:: python
+
+       rhino.extract_surfaces(
+           mri_file="ANTS70-74Years3T_head_bias_corrected.nii.gz",
+           outdir="templates/70-74",
+           include_nose=False,
+       )
+
+   If the MRI is rejected because its sform code is 0, copy the qform to the sform first: :code:`fslorient -copyqform2sform <file>`.
+4. Check :code:`surfaces.png` and :code:`mni_registration.png` in the output folder.
+5. Follow the steps for the MNI152 template in :ref:`the previous question <no-structural-mri>`, with :code:`surfaces_dir="templates/70-74"`.
+
+Always coregister with :code:`use_nose=False`: the nose is not reliable in these templates. A template of healthy people does not capture atrophy due to disease, and choosing it by age can itself add differences between ages, so check that results across ages also hold with one template for everyone. Cite the papers listed on the database's page.
+
+In a config, give the template as the :code:`smri_file` of the session and pass :code:`allow_mri_scaling: headshape` to :code:`coregister`, again separately from sessions with their own MRI.
+
 .. _freesurfer-source-recon:
 
 How do I use FreeSurfer for source reconstruction?

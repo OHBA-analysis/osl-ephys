@@ -193,13 +193,19 @@ def coregister(
     session : Session
         Files of the session.
     allow_mri_scaling : bool, optional
-        Let the MRI be scaled to the head (for a template MRI).
+        Let the MRI be scaled to the head (for a template MRI). The
+        ``"headshape"`` and ``"fiducials"`` options are for RHINO only.
     n_init : int, optional
         ICP iterations.
     fit_fiducials, fit_icp : dict, optional
         Options for :meth:`mne.coreg.Coregistration.fit_fiducials` and
         :meth:`~mne.coreg.Coregistration.fit_icp`.
     """
+    if not isinstance(allow_mri_scaling, bool):
+        raise ValueError(
+            "allow_mri_scaling must be True or False on the FreeSurfer route, "
+            f"not {allow_mri_scaling!r}."
+        )
     fs = FreeSurferFilenames(session)
     fs.coreg_dir.mkdir(parents=True, exist_ok=True)
     info = mne.io.read_info(session.preproc_file, verbose=False)

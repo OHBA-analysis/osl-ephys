@@ -44,9 +44,10 @@ with one row per session:
     The recording.
 ``smri_file``
     The structural MRI, for source reconstruction. Without one, the MNI152
-    template brain is used. A subject can have several, e.g. one per visit
-    in a longitudinal study: the surfaces are made once per MRI, and the
-    sessions that have the same ``smri_file`` share them.
+    template brain is used (see :ref:`no-structural-mri`). A subject can
+    have several, e.g. one per visit in a longitudinal study: the surfaces
+    are made once per MRI, and the sessions that have the same ``smri_file``
+    share them.
 ``mri_id`` (optional)
     The name of a session's MRI, for its surfaces folder. By default it is
     the subject; for a subject with several MRIs it is

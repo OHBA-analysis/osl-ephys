@@ -291,6 +291,27 @@ def remove_stray_headshape_points(
         )
         return
 
+    hs = _drop_stray_headshape_points(hs, nas, lpa, rpa, nose, neck, far)
+
+    # Overwrite headshape file
+    print(f"Overwriting: {coreg.head_headshape_file}")
+    np.savetxt(coreg.head_headshape_file, hs)
+
+
+def _drop_stray_headshape_points(
+    headshape: np.ndarray,
+    nasion: np.ndarray,
+    lpa: np.ndarray,
+    rpa: np.ndarray,
+    nose: bool = True,
+    neck: bool = True,
+    far: bool = True,
+) -> np.ndarray:
+    """Drop headshape points on the nose and neck, and far from the head.
+
+    See :code:`remove_stray_headshape_points` for the options. The points,
+    (3, n_points), and the fiducials must be in the same space in mm.
+    """
     # Build a fiducial-derived coordinate system so the filtering logic
     # is independent of the original axis convention.
     #
@@ -302,7 +323,7 @@ def remove_stray_headshape_points(
     ax_lr = rpa - lpa
     ax_lr = ax_lr / np.linalg.norm(ax_lr)
 
-    nas_vec = nas - origin
+    nas_vec = nasion - origin
     ax_ant = nas_vec - np.dot(nas_vec, ax_lr) * ax_lr
     ax_ant = ax_ant / np.linalg.norm(ax_ant)
 
@@ -319,8 +340,8 @@ def remove_stray_headshape_points(
             ]
         )
 
-    hs_proj = _project(hs)
-    nas_proj = _project(nas[:, np.newaxis]).ravel()
+    hs_proj = _project(headshape)
+    nas_proj = _project(nasion[:, np.newaxis]).ravel()
     lpa_proj = _project(lpa[:, np.newaxis]).ravel()
     rpa_proj = _project(rpa[:, np.newaxis]).ravel()
 
@@ -331,13 +352,13 @@ def remove_stray_headshape_points(
             hs_proj[1] > max(lpa_proj[1], rpa_proj[1]),
             hs_proj[2] < nas_proj[2],
         )
-        hs = hs[:, ~remove]
+        headshape = headshape[:, ~remove]
         hs_proj = hs_proj[:, ~remove]
 
     if neck:
         # Remove headshape points on the neck
         remove = hs_proj[2] < min(lpa_proj[2], rpa_proj[2]) - 4
-        hs = hs[:, ~remove]
+        headshape = headshape[:, ~remove]
         hs_proj = hs_proj[:, ~remove]
 
     if far:
@@ -349,11 +370,8 @@ def remove_stray_headshape_points(
                 hs_proj[1] > nas_proj[1] + 5,
             ),
         )
-        hs = hs[:, ~remove]
-
-    # Overwrite headshape file
-    print(f"Overwriting: {coreg.head_headshape_file}")
-    np.savetxt(coreg.head_headshape_file, hs)
+        headshape = headshape[:, ~remove]
+    return headshape
 
 
 def delete_headshape_points(

@@ -90,7 +90,7 @@ def coregister(dataset, userargs):
     """Coregister the head (sensors and headshape) with the MRI.
 
     RHINO route options: ``use_headshape``, ``use_nose``,
-    ``allow_mri_scaling``, ``n_init``,
+    ``allow_mri_scaling`` (``headshape`` or ``fiducials``), ``n_init``,
     ``plot``, ``already_coregistered`` (just save the files RHINO
     needs). FreeSurfer route options: ``allow_mri_scaling``, ``n_init``,
     ``fit_fiducials``, ``fit_icp``.
